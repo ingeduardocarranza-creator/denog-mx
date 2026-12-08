@@ -58,9 +58,12 @@ export default function Empacado() {
     setCargando(false)
   }
 
-  // ── Agrupar pedidos activos de la entrega por cliente ──────────────
-  const clientes = useMemo(() => {
-    const activosEntrega = pedidos.filter(p => !['Entregado', 'Cancelado'].includes(p.estado))
+  // ── Agrupar pedidos de la entrega por cliente ──────────────────────
+  // Los pedidos 'Entregado' NO se descartan: el cliente sigue en la lista (con
+  // su pastilla "Entregado") para poder consultar después sus frágiles,
+  // pendientes y artículos que no llegaron. Sólo se excluyen los cancelados.
+  const clientesTodos = useMemo(() => {
+    const activosEntrega = pedidos.filter(p => p.estado !== 'Cancelado')
     const porCliente = {}
     activosEntrega.forEach(p => {
       const cid = p.cliente_id
@@ -83,18 +86,30 @@ export default function Empacado() {
       const piezasBolsa    = items.reduce((s, it) => s + (it.cantidad || 1), 0)
       const piezasFragil   = fragilItems.reduce((s, it) => s + (it.cantidad || 1), 0)
       let status
+      const entregado = (it) => it.estado === 'Entregado'
       if (items.length === 0 && fragilItems.length === 0 && pendienteItems.length === 0) status = 'sin_llegar'
-      else if (pendienteItems.length === 0 && items.every(it => it.estado === 'empacado')) status = 'empacado'
+      else if (pendienteItems.length === 0 && (items.length + fragilItems.length) > 0 && [...items, ...fragilItems].every(entregado)) status = 'entregado'
+      else if (pendienteItems.length === 0 && items.every(it => it.estado === 'empacado' || entregado(it))) status = 'empacado'
       else status = 'pendiente'
       const tipoEmpaque = items.find(it => it.tipo_empaque)?.tipo_empaque || null
       return { ...c, items, noLlegoItems, fragilItems, pendienteItems, piezasBolsa, piezasFragil, status, tipoEmpaque }
     }).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
   }, [pedidos])
 
+  // Opción para esconder a los ya entregados de la navegación. Un cliente
+  // entregado que todavía tiene pendientes o artículos sin llegar NUNCA se
+  // esconde: justo ésos son los que hay que seguir viendo.
+  const [ocultarEntregados, setOcultarEntregados] = useState(false)
+  const clientes = useMemo(() => {
+    if (!ocultarEntregados) return clientesTodos
+    return clientesTodos.filter(c => !(c.status === 'entregado' && c.noLlegoItems.length === 0 && c.pendienteItems.length === 0))
+  }, [clientesTodos, ocultarEntregados])
+
   const total           = clientes.length
   const countEmpacados  = clientes.filter(c => c.status === 'empacado').length
   const countSinLlegar  = clientes.filter(c => c.status === 'sin_llegar').length
-  const countPendientes = total - countEmpacados - countSinLlegar
+  const countEntregados = clientes.filter(c => c.status === 'entregado').length
+  const countPendientes = total - countEmpacados - countSinLlegar - countEntregados
   const pct = (n) => total > 0 ? `${(n / total) * 100}%` : '0%'
 
   const clamp = (i) => Math.max(0, Math.min(total - 1, i))
@@ -115,21 +130,21 @@ export default function Empacado() {
 
   const noLlegoTodos = useMemo(() => {
     const flat = []
-    clientes.forEach(c => c.noLlegoItems.forEach(it => flat.push({ ...it, clienteNombre: c.nombre })))
+    clientesTodos.forEach(c => c.noLlegoItems.forEach(it => flat.push({ ...it, clienteNombre: c.nombre })))
     return flat
-  }, [clientes])
+  }, [clientesTodos])
 
   const fragilTodos = useMemo(() => {
     const flat = []
-    clientes.forEach(c => c.fragilItems.forEach(it => flat.push({ ...it, clienteNombre: c.nombre })))
+    clientesTodos.forEach(c => c.fragilItems.forEach(it => flat.push({ ...it, clienteNombre: c.nombre })))
     return flat
-  }, [clientes])
+  }, [clientesTodos])
 
   const pendienteTodos = useMemo(() => {
     const flat = []
-    clientes.forEach(c => c.pendienteItems.forEach(it => flat.push({ ...it, clienteNombre: c.nombre })))
+    clientesTodos.forEach(c => c.pendienteItems.forEach(it => flat.push({ ...it, clienteNombre: c.nombre })))
     return flat
-  }, [clientes])
+  }, [clientesTodos])
 
   // Pide las fotos de lo que hay en pantalla y nada más: el cliente actual, el
   // siguiente (para que al avanzar ya estén), y las listas de las otras
@@ -204,15 +219,16 @@ export default function Empacado() {
     if (!cliente || procesando) return
     const nuevoTipo = cliente.tipoEmpaque === tipo ? null : tipo
     setProcesando(true)
-    await actualizarTodos(cliente.items, { tipo_empaque: nuevoTipo })
+    await actualizarTodos(cliente.items.filter(it => it.estado !== 'Entregado'), { tipo_empaque: nuevoTipo })
     setProcesando(false)
   }
 
   const marcarClienteEmpacado = async () => {
-    if (!cliente || procesando) return
+    if (!cliente || procesando || cliente.status === 'entregado') return
     setProcesando(true)
     const nuevoEstado = cliente.status === 'empacado' ? 'comprado' : 'empacado'
-    const bien = await actualizarTodos(cliente.items, { estado: nuevoEstado })
+    // Nunca se reescribe el estado de lo ya entregado.
+    const bien = await actualizarTodos(cliente.items.filter(it => it.estado !== 'Entregado'), { estado: nuevoEstado })
     setProcesando(false)
     // Sólo avanza si de verdad quedó empacado: pasar al siguiente después de un
     // error dejaría una bolsa a medias y nadie se enteraría.
@@ -248,7 +264,11 @@ export default function Empacado() {
     empacado:   { bg: 'rgba(52,211,153,0.15)', color: 'var(--verde)', label: '✅ Empacado' },
     pendiente:  { bg: 'rgba(250,204,21,0.15)', color: 'var(--ambar)', label: '🟡 Pendiente' },
     sin_llegar: { bg: 'var(--w08)', color: 'var(--w60)', label: '⏳ Sin llegar' },
+    entregado:  { bg: 'rgba(96,165,250,0.15)', color: 'var(--azul)', label: '🚚 Entregado' },
   }
+  const etiquetaEntregado = (
+    <span style={{ background: 'rgba(96,165,250,0.15)', color: 'var(--azul)', borderRadius: 999, padding: '3px 10px', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>🚚 Entregado</span>
+  )
 
   const navBtnStyle = { background: 'var(--w05)', color: 'var(--tinta)', border: '1px solid var(--w14)', borderRadius: 10, padding: '10px 14px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }
 
@@ -316,11 +336,13 @@ export default function Empacado() {
                     <span><span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: 'var(--verde)', marginRight: 7 }} />Empacados: <b>{countEmpacados}</b></span>
                     <span><span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: 'var(--ambar)', marginRight: 7 }} />Pendientes: <b>{countPendientes}</b></span>
                     <span><span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: 'var(--w35)', marginRight: 7 }} />Sin llegar: <b>{countSinLlegar}</b></span>
+                    <span><span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: 'var(--azul)', marginRight: 7 }} />Entregados: <b>{countEntregados}</b></span>
                   </div>
                 </div>
                 <div style={{ marginTop: 12, height: 8, borderRadius: 999, background: 'var(--w08)', overflow: 'hidden', display: 'flex' }}>
                   <div style={{ height: '100%', background: 'var(--verde)', width: pct(countEmpacados) }} />
                   <div style={{ height: '100%', background: 'var(--ambar)', width: pct(countPendientes) }} />
+                  <div style={{ height: '100%', background: 'var(--azul)', width: pct(countEntregados) }} />
                 </div>
               </div>
 
@@ -352,6 +374,14 @@ export default function Empacado() {
                     ))}
                   </div>
                 )}
+              </div>
+
+              <div style={{ maxWidth: 820, margin: '0 auto 14px', fontSize: 13, color: 'var(--w55)' }}>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                  <input type="checkbox" checked={ocultarEntregados}
+                    onChange={e => { setOcultarEntregados(e.target.checked); setIndice(0) }} />
+                  Ocultar clientes ya entregados (los que tienen pendientes o sin llegar siguen apareciendo)
+                </label>
               </div>
 
               {/* Navegación */}
@@ -446,6 +476,9 @@ export default function Empacado() {
                               <div style={{ fontSize: 13, color: 'var(--w50)', marginTop: 2 }}>Cantidad: {item.cantidad || 1} pza(s)</div>
                             </div>
                           </div>
+                          {item.estado === 'Entregado' ? (
+                            <div style={{ flex: 'none' }}>{etiquetaEntregado}</div>
+                          ) : (
                           <div style={{ display: 'flex', gap: 6, flex: 'none', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                             <button onClick={() => toggleFragil(item)}
                               style={{ background: 'rgba(250,204,21,0.08)', color: 'var(--ambar)', border: '1px solid rgba(250,204,21,0.3)', borderRadius: 10, padding: '8px 12px', fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
@@ -460,6 +493,7 @@ export default function Empacado() {
                               ❌ No llegó
                             </button>
                           </div>
+                          )}
                         </div>
                       </div>
                     ))}
@@ -483,10 +517,11 @@ export default function Empacado() {
                               onAmpliar={fotos[it.id] ? () => setFotoModal({ url: fotos[it.id], descripcion: it.descripcion }) : null} />
                             <div style={{ fontSize: 14, color: 'var(--ambar)', fontWeight: 600 }}>{it.descripcion} · ×{it.cantidad || 1}</div>
                           </div>
+                          {it.estado === 'Entregado' ? etiquetaEntregado : (
                           <button onClick={() => toggleFragil(it)}
                             style={{ background: 'transparent', color: 'var(--w60)', border: '1px solid var(--w20)', borderRadius: 8, padding: '6px 12px', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
                             ↩ Quitar frágil
-                          </button>
+                          </button>)}
                         </div>
                       ))}
                     </div>
@@ -533,6 +568,11 @@ export default function Empacado() {
                         ⚠️ {errorLote}
                       </div>
                     )}
+                    {cliente.status === 'entregado' ? (
+                      <div style={{ textAlign: 'center', background: 'rgba(96,165,250,0.12)', border: '1px solid rgba(96,165,250,0.35)', color: 'var(--azul)', borderRadius: 12, padding: 18, fontSize: 17, fontWeight: 800 }}>
+                        🚚 Pedido entregado
+                      </div>
+                    ) : (
                     <button onClick={marcarClienteEmpacado} disabled={procesando}
                       style={{
                         width: '100%', border: 'none', borderRadius: 12, padding: 18, fontSize: 18, fontWeight: 800, cursor: procesando ? 'wait' : 'pointer',
@@ -543,6 +583,7 @@ export default function Empacado() {
                       }}>
                       {cliente.status === 'empacado' ? '✅ Cliente empacado — clic para desmarcar' : '✅ Cliente empacado'}
                     </button>
+                    )}
                   </div>
                 </div>
               )}
@@ -574,10 +615,11 @@ export default function Empacado() {
                       </div>
                     </div>
                   </div>
+                  {row.estado === 'Entregado' ? etiquetaEntregado : (
                   <button onClick={() => toggleFragil(row)}
                     style={{ background: 'var(--w07)', color: 'var(--w70)', border: '1px solid var(--w20)', borderRadius: 10, padding: '11px 16px', fontSize: 14, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
                     ↩ Quitar frágil
-                  </button>
+                  </button>)}
                 </div>
               ))}
             </div>

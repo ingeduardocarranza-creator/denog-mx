@@ -318,6 +318,9 @@ export default function Borradores() {
   const [res, setRes] = useState([])
   const [error, setError] = useState('')
   const [filtro, setFiltro] = useState('pendientes')
+  const [link, setLink] = useState('')
+  const [leyendo, setLeyendo] = useState(false)
+  const [aviso, setAviso] = useState(null)
   const cargar = useCallback(async () => {
     const r = await fetch('/api/mercadolibre/borradores', { cache: 'no-store' })
     const d = await r.json()
@@ -333,6 +336,19 @@ export default function Borradores() {
     }, 350)
     return () => clearTimeout(t)
   }, [q])
+  async function desdeLink() {
+    if (!/^https?:\/\//i.test(link.trim())) { setAviso({ t: 'rojo', x: 'Pega la dirección completa del producto (empieza con https://).' }); return }
+    setLeyendo(true); setAviso(null)
+    try {
+      const d = await api({ accion: 'nuevo_desde_enlace', url: link.trim() })
+      if (!d.ok) { setAviso({ t: 'rojo', x: d.mensaje }); setLeyendo(false); return }
+      setLink(''); setFiltro('pendientes');
+      const costo = d.borrador.costo != null ? ` Te costaría ~$${Number(d.borrador.costo).toLocaleString('es-MX')} MXN.` : ''
+      setAviso({ t: 'verde', x: `Listo, leí ${d.tienda || 'la tienda'} y armé el borrador.${costo} Solo falta ponerle precio y revisar las medidas de la caja.${(d.aviso || []).length ? '\n• ' + d.aviso.join('\n• ') : ''}` })
+      await cargar()
+    } catch { setAviso({ t: 'rojo', x: 'No se pudo conectar. Intenta de nuevo.' }) }
+    setLeyendo(false)
+  }
   async function crear(p) {
     const d = await api({ accion: 'crear', producto_id: p.id })
     if (d.ok) { setQ(''); setRes([]); cargar() } else setError(d.mensaje)
@@ -344,6 +360,16 @@ export default function Borradores() {
         <p style={{ margin: '8px 0 0', fontSize: 15, lineHeight: 1.5, color: '#3b2f20', fontWeight: 600 }}>
           Elige un producto del catálogo, pon el precio y revisa. Nada se publica hasta que tú lo confirmes, y al crearse queda <b>en pausa</b>.
         </p>
+      </div>
+
+      <div style={{ ...tarjeta, padding: 20, border: `2px solid ${AMARILLO_ML}` }}>
+        <label style={{ ...etiqueta, fontSize: 16 }}>🔗 Pega el link del producto y yo armo la publicación</label>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <input style={{ ...campo, flex: '1 1 300px', minHeight: 52, fontSize: 16 }} value={link} onChange={e => setLink(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !leyendo) desdeLink() }} placeholder="https://www.walmart.com/ip/… (Amazon, Target, Costco…)" />
+          <button style={{ ...boton(AMARILLO_ML, leyendo || !link.trim()), minHeight: 52 }} disabled={leyendo || !link.trim()} onClick={desdeLink}>{leyendo ? 'Leyendo la tienda…' : 'Preparar publicación'}</button>
+        </div>
+        <div style={ayuda}>Trae el nombre, las fotos, la descripción en español y la categoría. Tú pones el precio; se crea en pausa hasta que lo confirmes.</div>
+        {aviso && <div style={{ whiteSpace: 'pre-wrap', marginTop: 10, fontWeight: 700, fontSize: 14, padding: '12px 14px', borderRadius: 12, lineHeight: 1.45, background: aviso.t === 'rojo' ? 'rgba(179,38,30,0.10)' : 'rgba(15,138,99,0.12)', color: aviso.t === 'rojo' ? ROJO : '#0b6b4d' }}>{aviso.x}</div>}
       </div>
 
       <div style={{ ...tarjeta, padding: 20 }}>

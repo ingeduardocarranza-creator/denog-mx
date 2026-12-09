@@ -3,6 +3,7 @@ import { requerirAdmin } from '@/lib/auth/session'
 import { clienteSupabaseServicio, obtenerAcceso } from '@/lib/mercadolibre/api'
 import { armarBorradorDeOportunidad } from '@/lib/mercadolibre/oportunidades'
 import { leerPaginaTienda, guardarFoto } from '@/lib/mercadolibre/tienda'
+import { armarBorradorDeEnlace } from '@/lib/mercadolibre/enlace'
 import { buscarEnCatalogoML, sugerirCategorias, atributosObligatorios, armarPayload, validarBorrador, publicarEnPausa } from '@/lib/mercadolibre/borradores'
 
 export const maxDuration = 60
@@ -76,6 +77,33 @@ export async function POST(req) {
       } catch {}
       await supabase.from('ml_oportunidades').update({ borrador_id: creado.id }).eq('oferta_id', op.oferta_id)
       return NextResponse.json({ ok: true, existente: false, borrador, validacion })
+    }
+
+    // Pega el enlace de una tienda y se arma el borrador completo (sin pasar por el catálogo del sitio).
+    if (b.accion === 'nuevo_desde_enlace') {
+      const pag = await leerPaginaTienda(b.url)
+      if (!pag.ok) return NextResponse.json({ ok: false, mensaje: pag.mensaje, bloqueada: Boolean(pag.bloqueada) })
+      // Si ya hay un borrador abierto con este mismo enlace, se reutiliza (no se duplica).
+      const { data: previo } = await supabase.from('ml_borradores').select('*').eq('enlace_compra', pag.url).neq('estado', 'descartado').limit(1).maybeSingle()
+      if (previo) return NextResponse.json({ ok: true, existente: true, borrador: previo, aviso: ['Ya tenías un borrador con este enlace; lo abrí.'] })
+      const { token } = await obtenerAcceso(supabase)
+      const { aviso, ...nuevo } = await armarBorradorDeEnlace(token, pag)
+      const { data: creado, error: errIns } = await supabase.from('ml_borradores').insert({ ...nuevo, producto_id: null, creado_por: sesion.nombre || String(sesion.id) }).select('*').single()
+      if (errIns) throw new Error(errIns.message)
+      const imagenes = []
+      for (let i = 0; i < pag.imagenes.length && imagenes.length < 8; i++) {
+        const url = await guardarFoto(supabase, pag.imagenes[i], String(creado.id), i, pag.url)
+        if (url) imagenes.push(url)
+      }
+      if (!imagenes.length) aviso.push('No pude copiar las fotos (la tienda las protege): súbelas a mano o pásame el enlace por el chat.')
+      let borrador = creado, validacion = null
+      const cambios = { imagenes, actualizado_en: new Date().toISOString() }
+      // MercadoLibre lo revisa SIN publicar; sin precio todavía no se puede, se avisa qué falta.
+      const base = { ...creado, ...cambios }
+      if (Number(base.precio) > 0 && imagenes.length) { try { validacion = await validarBorrador(token, base); cambios.validacion = validacion; cambios.estado = validacion.ok ? 'validado' : 'borrador' } catch {} }
+      const { data: act } = await supabase.from('ml_borradores').update(cambios).eq('id', creado.id).select('*').single()
+      if (act) borrador = act
+      return NextResponse.json({ ok: true, existente: false, borrador, aviso, tienda: pag.tienda, precio_usd: pag.precio_usd })
     }
 
     const id = Number(b.id)

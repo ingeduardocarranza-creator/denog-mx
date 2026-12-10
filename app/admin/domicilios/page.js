@@ -6,7 +6,6 @@ import ListaPreparacion from '../../components/domicilios/ListaPreparacion'
 import PrepararDomicilio from '../../components/domicilios/PrepararDomicilio'
 import ResumenDomicilio from '../../components/domicilios/ResumenDomicilio'
 import CamposRutaDomicilio from '../../components/domicilios/CamposRutaDomicilio'
-import ModoReparto from '../../components/domicilios/ModoReparto'
 
 export default function Domicilios() {
   const [domicilios, setDomicilios] = useState([])
@@ -14,7 +13,6 @@ export default function Domicilios() {
   const [cargando, setCargando] = useState(true)
   const [prep, setPrep] = useState({})   // { [domicilio_id]: { items, preparado } }
   const [cobrando, setCobrando] = useState(null)
-  const [modoReparto, setModoReparto] = useState(false)   // pantalla guiada para iPhone
   const [modalMetodo1, setModalMetodo1] = useState('Efectivo')
   const [modalMonto1, setModalMonto1] = useState('')
   const [modalRecibido, setModalRecibido] = useState('')
@@ -750,10 +748,6 @@ const horariosDelDia = (fecha) => {
             <input type="date" value={fecha} onChange={e => setFecha(e.target.value)}
               style={{ background: 'transparent', border: 'none', color: 'var(--tinta)', fontSize: 13, outline: 'none', cursor: 'pointer' }} />
           </div>
-          <button onClick={() => setModoReparto(true)}
-            style={{ background: '#14532d', border: '1px solid rgba(74,222,128,0.4)', borderRadius: 12, padding: '10px 18px', color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
-            🚗 Modo reparto
-          </button>
           <a href="/admin/domicilios/ruta"
             style={{ background: 'var(--w05)', border: '1px solid var(--w10)', borderRadius: 12, padding: '10px 18px', color: 'var(--tinta)', fontSize: 13, fontWeight: 600, textDecoration: 'none', display: 'flex', alignItems: 'center' }}>
             🗺️ Ruta del día
@@ -978,19 +972,6 @@ const horariosDelDia = (fecha) => {
         )}
       </div>
     </div>
-    {modoReparto && (
-      <ModoReparto
-        domicilios={domicilios} prep={prep} fecha={fecha}
-        nombre={getNombreCliente} totalAPagar={getTotalAPagar}
-        onSalir={() => setModoReparto(false)}
-        onEnCamino={(id) => cambiarEstado(id, 'en_camino')}
-        onEntregarSinCobro={(id) => cambiarEstado(id, 'entregado')}
-        onMarcarPreparado={marcarPreparado}
-        onCobrar={(d) => {
-          setCobrando(d.id)
-          setModalMonto1(''); setModalDosMetodos(false); setModalMetodo1('Efectivo'); setModalRecibido(''); setModalMetodo2('Transferencia')
-        }} />
-    )}
     {renderModalCobro()}
     </>
   )

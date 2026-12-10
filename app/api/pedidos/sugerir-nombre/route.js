@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { NextResponse } from 'next/server'
 import { requerirStaff } from '@/lib/auth/session'
+import { quitarTalla } from '@/lib/tallas'
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
 
@@ -24,7 +25,7 @@ export async function POST(req) {
               text: `Eres un asistente para una tienda de importaciones de EE.UU. (Ross, TJ Maxx, Marshalls, etc.).
 Analiza la foto de este producto y responde SOLO con JSON válido, sin texto adicional:
 {
-  "descripcion": "título descriptivo en español, máximo 60 caracteres, incluye marca si se ve, tipo de prenda/artículo, color, talla si aplica",
+  "descripcion": "título descriptivo en español, máximo 60 caracteres, incluye marca si se ve, tipo de prenda/artículo y color. NO incluyas la talla: la talla la indica la clienta por WhatsApp y se agrega aparte",
   "categoria": "una de estas opciones exactas: Ropa, Calzado, Comida / Snacks, Artículos de Hogar, Cuidado Personal, Electrónica, Juguetes, Otro"
 }`,
             },
@@ -36,7 +37,7 @@ Analiza la foto de este producto y responde SOLO con JSON válido, sin texto adi
     const raw = message.content[0]?.text?.trim() || ''
     const texto = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim()
     const json = JSON.parse(texto)
-    return NextResponse.json({ ok: true, descripcion: json.descripcion || '', categoria: json.categoria || '' })
+    return NextResponse.json({ ok: true, descripcion: quitarTalla(json.descripcion || ''), categoria: json.categoria || '' })
   } catch (err) {
     console.error('[sugerir-nombre] error:', err?.message, err?.status, err?.error)
     return NextResponse.json({ ok: false, mensaje: err?.message || 'No se pudo analizar la imagen.' })

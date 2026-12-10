@@ -43,7 +43,7 @@ function Fila({ it }) {
       )}
       <div style={{ flex: 1, minWidth: 0, fontSize: 15.5, fontWeight: 600, color: 'var(--tinta)', lineHeight: 1.3 }}>
         {it.nombre}
-        {it.fragil && <div style={{ marginTop: 4, fontSize: 13, fontWeight: 800, color: 'var(--ambar-t)' }}>⚠ Frágil</div>}
+        {it.fragil && <div style={{ display: 'inline-block', marginTop: 6, fontSize: 14, fontWeight: 800, color: 'var(--ambar-t)', background: 'rgba(251,191,36,0.22)', border: '2px solid var(--ambar)', borderRadius: 8, padding: '3px 10px' }}>⚠ FRÁGIL</div>}
       </div>
       <div style={{ flex: 'none', fontSize: 18, fontWeight: 800, color: 'var(--tinta)' }}>×{n}</div>
     </div>
@@ -69,7 +69,7 @@ function Entrega({ g }) {
           <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--tinta)' }}>{g.fecha ? `Entrega del ${diaMes(g.fecha)}` : g.titulo}</div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
             {t && <span style={pildora(t.fondo, t.color)}>{t.icon} {t.label}</span>}
-            {fragiles > 0 && <span style={pildora('rgba(251,191,36,0.25)', 'var(--ambar-t)')}>⚠ {plural(fragiles, 'frágil', 'frágiles')}</span>}
+            {fragiles > 0 && <span style={{ ...pildora('rgba(251,191,36,0.22)', 'var(--ambar-t)'), border: '2px solid var(--ambar)', borderRadius: 8 }}>⚠ {plural(fragiles, 'frágil', 'frágiles')}</span>}
           </div>
         </div>
         <span style={{ flex: 'none', fontSize: 22, color: 'var(--w40)' }}>{abierta ? '▴' : '▾'}</span>

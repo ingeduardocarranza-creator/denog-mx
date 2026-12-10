@@ -1,7 +1,9 @@
 'use client'
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, Fragment } from 'react'
 import FotoPedido from '../../components/FotoPedido'
 import { clay } from '../../../lib/theme/colors'
+import { zonaDe, ordenarPorZona, normalizar } from '../../../lib/zonas'
+import { separarTalla } from '../../../lib/tallas'
 
 const TIPO_EMPAQUE = {
   chico:   { label: 'Chico',   sub: 'Bolsa blanca o cartón', icon: '🥡', color: 'var(--azul)' },
@@ -258,6 +260,21 @@ export default function Empacado() {
       .map((c, i) => ({ ...c, indice: i }))
       .filter(c => c.nombre.toLowerCase().includes(q) || (c.telefono || '').includes(q))
       .slice(0, 8)
+  }, [clientes, busqueda])
+
+  // Artículos que coinciden (todas las palabras escritas, sin importar acentos).
+  // Salen con el cliente al que pertenecen y su zona; al tocarlos se salta a ese cliente.
+  const articulosCoinciden = useMemo(() => {
+    const palabras = normalizar(busqueda).split(/\s+/).filter(Boolean)
+    if (busqueda.trim().length < 2 || palabras.length === 0) return []
+    const hits = []
+    clientes.forEach((c, i) => {
+      c.todos.forEach(it => {
+        const texto = normalizar(`${it.descripcion || ''} ${it.notas || ''}`)
+        if (palabras.every(w => texto.includes(w))) hits.push({ it, cliente: c, indice: i })
+      })
+    })
+    return hits.slice(0, 12)
   }, [clientes, busqueda])
 
   const noLlegoTodos = useMemo(() => {
@@ -601,13 +618,13 @@ export default function Empacado() {
                   type="text"
                   value={busqueda}
                   onChange={e => setBusqueda(e.target.value)}
-                  placeholder="Buscar cliente por nombre o teléfono…"
+                  placeholder="Buscar cliente (nombre o teléfono) o artículo (marca, producto)…"
                   style={{ width: '100%', background: 'var(--sup)', border: '1px solid var(--w12)', borderRadius: 12, padding: '12px 16px', color: 'var(--tinta)', fontSize: 14, outline: 'none', boxSizing: 'border-box' }}
                 />
                 {busqueda.trim().length >= 2 && (
                   <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 6, background: 'var(--sup)', border: '1px solid var(--w12)', borderRadius: 12, boxShadow: 'var(--sombra)', zIndex: 20, overflow: 'hidden' }}>
-                    {coincidencias.length === 0 ? (
-                      <div style={{ padding: '12px 16px', fontSize: 13, color: 'var(--w45)' }}>Nadie coincide con “{busqueda.trim()}”.</div>
+                    {coincidencias.length === 0 && articulosCoinciden.length === 0 ? (
+                      <div style={{ padding: '12px 16px', fontSize: 13, color: 'var(--w45)' }}>Nada coincide con “{busqueda.trim()}”.</div>
                     ) : coincidencias.map(c => (
                       <button
                         key={c.cliente_id}
@@ -621,6 +638,28 @@ export default function Empacado() {
                         <span style={{ flex: 'none', fontSize: 11.5, color: 'var(--w40)', fontVariantNumeric: 'tabular-nums' }}>#{c.indice + 1}</span>
                       </button>
                     ))}
+                    {articulosCoinciden.length > 0 && (
+                      <div style={{ padding: '8px 16px 4px', fontSize: 11, fontWeight: 800, color: 'var(--w40)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Artículos</div>
+                    )}
+                    {articulosCoinciden.map(({ it, cliente: c, indice }) => {
+                      const z = zonaDe(it)
+                      const { nombre, talla } = separarTalla(it.descripcion)
+                      return (
+                        <button key={it.id} onClick={() => { irA(indice); setBusqueda('') }}
+                          style={{ width: '100%', textAlign: 'left', background: 'transparent', border: 'none', borderBottom: '1px solid var(--w05)', padding: '10px 16px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <span style={{ flex: 'none', fontSize: 18 }}>{z.emoji}</span>
+                          <span style={{ flex: 1, minWidth: 0 }}>
+                            <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700, color: 'var(--tinta)' }}>
+                              {nombre}{talla ? ` · talla ${talla}` : ''}{(it.cantidad || 1) > 1 ? ` · ×${it.cantidad}` : ''}
+                            </span>
+                            <span style={{ display: 'block', fontSize: 12, color: 'var(--w50)' }}>
+                              {c.nombre} · {z.nombre}{it.estado === 'empacado' ? ' · ya empacado' : it.estado === 'pendiente' ? ' · pendiente' : it.estado === 'no_llego' ? ' · no llegó' : ''}
+                            </span>
+                          </span>
+                          <span style={{ flex: 'none', fontSize: 11.5, color: 'var(--w40)', fontVariantNumeric: 'tabular-nums' }}>#{indice + 1}</span>
+                        </button>
+                      )
+                    })}
                   </div>
                 )}
               </div>
@@ -710,13 +749,24 @@ export default function Empacado() {
                     )}
 
                     {/* Lista de artículos normales: una casilla grande por pieza */}
-                    {cliente.items.map(item => {
+                    {ordenarPorZona(cliente.items).map((item, idxZ, arrZ) => {
+                      const zona = zonaDe(item)
+                      const primeroDeZona = idxZ === 0 || zonaDe(arrZ[idxZ - 1]).clave !== zona.clave
+                      const cuantosZona = arrZ.filter(x => zonaDe(x).clave === zona.clave).length
+                      const { nombre: nombreSinTalla, talla: tallaItem } = separarTalla(item.descripcion)
                       const n = item.cantidad || 1
                       const hechas = piezasContadas(item)
                       const completo = hechas >= n
                       const entregado = item.estado === 'Entregado'
                       return (
-                        <div key={item.id} style={{ padding: '14px', borderRadius: 14,
+                        <Fragment key={item.id}>
+                        {primeroDeZona && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 4px 0', fontSize: 13, fontWeight: 800, color: 'var(--w55)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                            <span style={{ fontSize: 20 }}>{zona.emoji}</span>{zona.nombre}
+                            <span style={{ background: 'var(--w08)', borderRadius: 999, padding: '1px 9px', fontSize: 12 }}>{cuantosZona}</span>
+                          </div>
+                        )}
+                        <div style={{ padding: '14px', borderRadius: 14,
                           background: completo ? 'rgba(15,138,99,0.06)' : 'var(--w04)',
                           border: entregado ? '1px solid var(--w10)' : (faltaContar && !completo) ? '2px solid var(--rojo)' : (n > 1 && !completo) ? `2px solid ${clay[500]}` : '1px solid var(--w10)' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
@@ -740,7 +790,14 @@ export default function Empacado() {
                                 </div>
                               ) : (
                                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-                                  <div style={{ flex: 1, minWidth: 0, fontSize: 18, fontWeight: 700, lineHeight: 1.25, color: 'var(--tinta)' }}>{item.descripcion}</div>
+                                  <div style={{ flex: 1, minWidth: 0 }}>
+                                    <div style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.25, color: 'var(--tinta)' }}>{nombreSinTalla}</div>
+                                    {tallaItem && (
+                                      <span style={{ display: 'inline-block', marginTop: 6, background: clay[500], color: '#fff', borderRadius: 10, padding: '4px 14px', fontSize: 20, fontWeight: 900 }}>
+                                        Talla {tallaItem}
+                                      </span>
+                                    )}
+                                  </div>
                                   {item.estado !== 'Entregado' && (
                                     <button type="button" aria-label="Corregir el nombre del producto" onClick={() => setEditando({ id: item.id, texto: item.descripcion || '', guardando: false, error: '' })}
                                       style={{ flex: 'none', minWidth: 44, minHeight: 44, borderRadius: 10, border: '1px solid var(--w14)', background: 'var(--w05)', fontSize: 18, cursor: 'pointer' }}>✏️</button>
@@ -826,6 +883,7 @@ export default function Empacado() {
                             </>
                           )}
                         </div>
+                        </Fragment>
                       )
                     })}
 

@@ -869,42 +869,84 @@ const horariosDelDia = (fecha) => {
           domicilios.map(d => (
             <div key={d.id} style={{ background: 'var(--w03)', border: `1px solid ${d.estado === 'cancelado' ? 'rgba(248,113,113,0.15)' : d.estado === 'entregado' ? 'rgba(74,222,128,0.15)' : d.estado === 'en_camino' ? 'rgba(251,191,36,0.15)' : d.estado === 'confirmado' ? 'rgba(16,185,129,0.15)' : 'rgba(245,158,11,0.15)'}`, borderRadius: 16, padding: 16, marginBottom: 10, opacity: d.estado === 'cancelado' ? 0.5 : 1 }}>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <div style={{ color: 'var(--tinta)', fontSize: 14, fontWeight: 600 }}>{getNombreCliente(d)}</div>
-                    {d.es_externo && (
-                      <span style={{ background: 'rgba(251,191,36,0.15)', color: 'var(--ambar)', fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 6, border: '1px solid rgba(251,191,36,0.3)' }}>
-                        🚲 Cliente externo
-                      </span>
-                    )}
-                  </div>
-                  <div style={{ color: 'var(--w40)', fontSize: 11, marginTop: 2 }}>📍 {d.direccion}, Col. {d.colonia}</div>
-                  <div style={{ color: 'var(--w30)', fontSize: 11 }}>📝 {d.referencias}</div>
-                  <div style={{ color: 'var(--w30)', fontSize: 11 }}>📱 {d.celular_contacto}</div>
-                  <div style={{ color: 'var(--w30)', fontSize: 11 }}>📅 {formatearFecha(d.fecha_preferida)} · 🕐 {d.horario}</div>
-                  {d.notas && <div style={{ color: 'var(--w30)', fontSize: 11 }}>📝 {d.notas}</div>}
-                  {d.es_externo && d.items_tienda?.length > 0 && (
-                    <div style={{ marginTop: 6 }}>
-                      {d.items_tienda.map((it, i) => (
-                        <div key={i} style={{ color: 'var(--w45)', fontSize: 11 }}>
-                          • {it.nombre} ×{it.cantidad} — {fmt(it.precio * it.cantidad)}
-                        </div>
-                      ))}
-                      {d.es_externo && d.forma_pago_ext === 'anticipado' && d.pago_anticipado_ext > 0 && (
-                        <div style={{ color: 'var(--verde)', fontSize: 11, marginTop: 3 }}>✅ Anticipo: {fmt(d.pago_anticipado_ext)} ({d.metodo_pago_ext})</div>
-                      )}
-                    </div>
+              {/* Encabezado: cliente y estado */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 12 }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ color: 'var(--tinta)', fontSize: 19, fontWeight: 800, lineHeight: 1.2 }}>{getNombreCliente(d)}</div>
+                  {d.es_externo && (
+                    <span style={{ display: 'inline-block', marginTop: 6, background: 'rgba(251,191,36,0.15)', color: 'var(--ambar-t)', fontSize: 13, fontWeight: 700, padding: '3px 10px', borderRadius: 8, border: '1px solid rgba(251,191,36,0.4)' }}>
+                      🚲 Cliente externo
+                    </span>
                   )}
                 </div>
-                <div style={{ textAlign: 'right', flexShrink: 0, marginLeft: 10 }}>
-                  <div style={{ color: d.estado === 'cancelado' ? 'var(--rojo-t)' : d.estado === 'entregado' ? 'var(--verde)' : d.estado === 'en_camino' ? 'var(--ambar)' : d.estado === 'confirmado' ? 'var(--verde)' : 'var(--ambar)', fontSize: 11, fontWeight: 600, marginBottom: 4 }}>
-                    {d.estado === 'cancelado' ? '❌ Cancelado' : d.estado === 'entregado' ? '✅ Entregado' : d.estado === 'en_camino' ? '🚚 En camino' : d.estado === 'confirmado' ? '✅ Confirmado' : '⏳ Por confirmar'}
-                  </div>
-                  {d.costo_envio && <div style={{ color: 'var(--ambar)', fontSize: 12 }}>{fmt(d.costo_envio)} envío</div>}
-                  {d.total && <div style={{ color: 'var(--tinta)', fontSize: 15, fontWeight: 800 }}>{fmt(getTotalAPagar(d))} por pagar</div>}
-                </div>
+                <span style={{ flexShrink: 0, fontSize: 14, fontWeight: 800, padding: '6px 12px', borderRadius: 999,
+                  background: d.estado === 'cancelado' ? 'rgba(248,113,113,0.15)' : d.estado === 'entregado' || d.estado === 'confirmado' ? 'rgba(74,222,128,0.18)' : 'rgba(251,191,36,0.2)',
+                  color: d.estado === 'cancelado' ? 'var(--rojo-t)' : d.estado === 'entregado' || d.estado === 'confirmado' ? 'var(--verde)' : 'var(--ambar-t)' }}>
+                  {d.estado === 'cancelado' ? '❌ Cancelado' : d.estado === 'entregado' ? '✅ Entregado' : d.estado === 'en_camino' ? '🚚 En camino' : d.estado === 'confirmado' ? '✅ Confirmado' : '⏳ Por confirmar'}
+                </span>
               </div>
+
+              {/* Cuándo y dónde */}
+              <div style={{ background: 'var(--sup, #fffaf3)', border: '1px solid var(--w10)', borderRadius: 14, padding: '12px 14px', marginBottom: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <span style={{ fontSize: 22 }}>🕐</span>
+                  <div>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--tinta)', lineHeight: 1.1 }}>{d.horario || 'Sin horario'}</div>
+                    <div style={{ fontSize: 13.5, color: 'var(--w60)' }}>{formatearFecha(d.fecha_preferida)}</div>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--w06)' }}>
+                  <span style={{ fontSize: 22 }}>📍</span>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--tinta)', lineHeight: 1.3 }}>{d.direccion}{d.colonia ? `, Col. ${d.colonia}` : ''}</div>
+                    {d.referencias && <div style={{ fontSize: 14, color: 'var(--w60)', marginTop: 3 }}>{d.referencias}</div>}
+                  </div>
+                </div>
+                {d.celular_contacto && (
+                  <a href={`tel:${String(d.celular_contacto).replace(/[^\d+]/g, '')}`} style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--w06)', textDecoration: 'none' }}>
+                    <span style={{ fontSize: 22 }}>📱</span>
+                    <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--tinta)' }}>{d.celular_contacto}</span>
+                  </a>
+                )}
+                {d.notas && (
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--w06)' }}>
+                    <span style={{ fontSize: 22 }}>📝</span>
+                    <span style={{ fontSize: 14.5, color: 'var(--tinta)', lineHeight: 1.35 }}>{d.notas}</span>
+                  </div>
+                )}
+              </div>
+
+              {d.es_externo && d.items_tienda?.length > 0 && (
+                <div style={{ background: 'var(--w03)', border: '1px solid var(--w10)', borderRadius: 14, padding: '10px 14px', marginBottom: 10 }}>
+                  {d.items_tienda.map((it, i) => (
+                    <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 15, color: 'var(--tinta)', padding: '4px 0' }}>
+                      <span>{it.nombre} <b>×{it.cantidad}</b></span>
+                      <span style={{ fontWeight: 700 }}>{fmt(it.precio * it.cantidad)}</span>
+                    </div>
+                  ))}
+                  {d.forma_pago_ext === 'anticipado' && d.pago_anticipado_ext > 0 && (
+                    <div style={{ color: 'var(--verde)', fontSize: 14, fontWeight: 700, marginTop: 4 }}>✅ Anticipo: {fmt(d.pago_anticipado_ext)} ({d.metodo_pago_ext})</div>
+                  )}
+                </div>
+              )}
+
+              {/* Dinero */}
+              {(d.costo_envio || d.total) && (
+                <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+                  {d.costo_envio ? (
+                    <div style={{ flex: 1, background: 'var(--w04)', border: '1px solid var(--w10)', borderRadius: 14, padding: '10px 14px' }}>
+                      <div style={{ fontSize: 13, color: 'var(--w60)', fontWeight: 600 }}>🚚 Envío</div>
+                      <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--tinta)' }}>{fmt(d.costo_envio)}</div>
+                    </div>
+                  ) : null}
+                  {d.total ? (
+                    <div style={{ flex: 1.4, background: 'rgba(74,222,128,0.12)', border: '1px solid rgba(74,222,128,0.4)', borderRadius: 14, padding: '10px 14px' }}>
+                      <div style={{ fontSize: 13, color: 'var(--w60)', fontWeight: 600 }}>💵 Por pagar</div>
+                      <div style={{ fontSize: 26, fontWeight: 900, color: 'var(--tinta)' }}>{fmt(getTotalAPagar(d))}</div>
+                    </div>
+                  ) : null}
+                </div>
+              )}
 
               {['pendiente', 'confirmado', 'en_camino'].includes(d.estado) && prep[d.id] && (
                 <PrepararDomicilio preparado={!!prep[d.id].preparado} items={prep[d.id].items} onMarcar={(v) => marcarPreparado(d.id, v)} />
@@ -912,40 +954,40 @@ const horariosDelDia = (fecha) => {
 
               {d.estado === 'pendiente' && (
                 <div style={{ marginBottom: 8 }}>
-                  <div style={{ color: 'var(--w40)', fontSize: 10, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>Elige el costo de envío</div>
+                  <div style={{ color: 'var(--tinta)', fontSize: 15, fontWeight: 800, marginBottom: 8 }}>Elige el costo de envío</div>
                   {d.distancia_km != null && (
-                    <div style={{ fontSize: 12, marginBottom: 8, color: Number(d.distancia_km) > 15 ? 'var(--rojo-t)' : 'var(--tinta)' }}>
+                    <div style={{ fontSize: 14.5, marginBottom: 10, color: Number(d.distancia_km) > 15 ? 'var(--rojo-t)' : 'var(--tinta)' }}>
                       📏 {Number(d.distancia_km)} km desde la tienda · {Number(d.distancia_km) > 15 ? 'fuera de la zona de cobertura' : <>sugerido <strong>{Number(d.distancia_km) <= 5 ? '$50' : '$70'}</strong></>}
                     </div>
                   )}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
                     <button onClick={() => confirmarCosto(d, 50)}
-                      style={{ background: 'rgba(16,185,129,0.1)', border: d.distancia_km != null && Number(d.distancia_km) <= 5 ? '2px solid var(--verde)' : '1px solid rgba(16,185,129,0.2)', borderRadius: 10, padding: '12px', cursor: 'pointer' }}>
-                      <div style={{ color: 'var(--verde)', fontSize: 20, fontWeight: 800 }}>$50</div>
-                      <div style={{ color: 'var(--w40)', fontSize: 10 }}>Zona corta · 0-5 km</div>
+                      style={{ background: 'rgba(16,185,129,0.12)', border: d.distancia_km != null && Number(d.distancia_km) <= 5 ? '3px solid var(--verde)' : '1px solid rgba(16,185,129,0.3)', borderRadius: 14, padding: '16px 8px', cursor: 'pointer' }}>
+                      <div style={{ color: 'var(--verde)', fontSize: 30, fontWeight: 900 }}>$50</div>
+                      <div style={{ color: 'var(--w60)', fontSize: 13, fontWeight: 600 }}>Zona corta · 0-5 km</div>
                     </button>
                     <button onClick={() => confirmarCosto(d, 70)}
-                      style={{ background: 'rgba(99,102,241,0.1)', border: d.distancia_km != null && Number(d.distancia_km) > 5 && Number(d.distancia_km) <= 15 ? '2px solid #818cf8' : '1px solid rgba(99,102,241,0.2)', borderRadius: 10, padding: '12px', cursor: 'pointer' }}>
-                      <div style={{ color: '#818cf8', fontSize: 20, fontWeight: 800 }}>$70</div>
-                      <div style={{ color: 'var(--w40)', fontSize: 10 }}>Zona larga · 5.1+ km</div>
+                      style={{ background: 'rgba(99,102,241,0.12)', border: d.distancia_km != null && Number(d.distancia_km) > 5 && Number(d.distancia_km) <= 15 ? '3px solid #818cf8' : '1px solid rgba(99,102,241,0.3)', borderRadius: 14, padding: '16px 8px', cursor: 'pointer' }}>
+                      <div style={{ color: '#6366f1', fontSize: 30, fontWeight: 900 }}>$70</div>
+                      <div style={{ color: 'var(--w60)', fontSize: 13, fontWeight: 600 }}>Zona larga · 5.1+ km</div>
                     </button>
                   </div>
                   <button onClick={() => cancelarDomicilio(d)}
-                    style={{ width: '100%', background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.15)', borderRadius: 8, padding: '7px', color: 'var(--rojo-t)', fontSize: 11, cursor: 'pointer' }}>
+                    style={{ width: '100%', minHeight: 46, background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.3)', borderRadius: 12, color: 'var(--rojo-t)', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
                     ❌ Cancelar domicilio
                   </button>
                 </div>
               )}
 
               {d.estado === 'confirmado' && (
-                <div style={{ display: 'flex', gap: 8 }}>
+                <div style={{ display: 'flex', gap: 10 }}>
                   <button onClick={() => cambiarEstado(d.id, 'en_camino')}
-                    style={{ flex: 1, background: 'rgba(251,191,36,0.1)', border: '1px solid rgba(251,191,36,0.2)', borderRadius: 8, padding: '8px', color: 'var(--ambar)', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
+                    style={{ flex: 1, minHeight: 54, background: 'rgba(251,191,36,0.2)', border: '2px solid var(--ambar)', borderRadius: 12, color: 'var(--ambar-t)', fontSize: 17, fontWeight: 800, cursor: 'pointer' }}>
                     🚚 Marcar en camino
                   </button>
                   <button onClick={() => cancelarDomicilio(d)}
-                    style={{ background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.15)', borderRadius: 8, padding: '8px 12px', color: 'var(--rojo-t)', fontSize: 11, cursor: 'pointer' }}>
-                    ❌ Cancelar
+                    style={{ minHeight: 54, background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.3)', borderRadius: 12, padding: '0 16px', color: 'var(--rojo-t)', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
+                    ❌
                   </button>
                 </div>
               )}
@@ -953,7 +995,7 @@ const horariosDelDia = (fecha) => {
               {d.estado === 'en_camino' && cobrando !== d.id && (
                 d.es_externo && d.forma_pago_ext === 'anticipado' ? (
                   <button onClick={() => cambiarEstado(d.id, 'entregado')}
-                    style={{ width: '100%', background: 'rgba(74,222,128,0.1)', border: '1px solid rgba(74,222,128,0.2)', borderRadius: 8, padding: '10px', color: 'var(--verde)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+                    style={{ width: '100%', minHeight: 56, background: 'rgba(74,222,128,0.2)', border: '2px solid rgba(74,222,128,0.6)', borderRadius: 12, color: 'var(--verde)', fontSize: 17, fontWeight: 800, cursor: 'pointer' }}>
                     ✅ Marcar como entregado (ya pagó anticipado)
                   </button>
                 ) : (
@@ -961,7 +1003,7 @@ const horariosDelDia = (fecha) => {
                     setCobrando(d.id)
                     setModalMonto1(''); setModalDosMetodos(false); setModalMetodo1('Efectivo'); setModalRecibido(''); setModalMetodo2('Transferencia')
                   }}
-                    style={{ width: '100%', background: 'rgba(74,222,128,0.1)', border: '1px solid rgba(74,222,128,0.2)', borderRadius: 8, padding: '10px', color: 'var(--verde)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+                    style={{ width: '100%', minHeight: 56, background: 'rgba(74,222,128,0.2)', border: '2px solid rgba(74,222,128,0.6)', borderRadius: 12, color: 'var(--verde)', fontSize: 17, fontWeight: 800, cursor: 'pointer' }}>
                     {getTotalAPagar(d) === 0 ? '✅ Marcar como entregado (cubierto por anticipos)' : '💳 Registrar cobro y marcar entregado'}
                   </button>
                 )

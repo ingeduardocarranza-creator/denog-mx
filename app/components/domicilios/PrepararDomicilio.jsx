@@ -56,7 +56,8 @@ function Fila({ it }) {
         {it.nombre}
         {it.fragil && <div style={{ display: 'inline-block', marginTop: 6, fontSize: 14, fontWeight: 800, color: 'var(--ambar-t)', background: 'rgba(251,191,36,0.22)', border: '2px solid var(--ambar)', borderRadius: 8, padding: '3px 10px' }}>⚠ FRÁGIL</div>}
       </div>
-      <div style={{ flex: 'none', fontSize: 18, fontWeight: 800, color: 'var(--tinta)' }}>×{n}</div>
+      <div style={{ flex: 'none', minWidth: 46, textAlign: 'center', fontSize: 20, fontWeight: 900, padding: '6px 10px', borderRadius: 10,
+        background: n > 1 ? 'var(--marca)' : 'var(--azul-suave)', color: n > 1 ? 'white' : 'var(--azul-t)', border: n > 1 ? '2px solid var(--marca)' : '2px solid var(--azul-borde)' }}>×{n}</div>
     </div>
   )
 }

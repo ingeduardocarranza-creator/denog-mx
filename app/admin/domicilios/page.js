@@ -577,8 +577,10 @@ const horariosDelDia = (fecha) => {
                 {piezas.length > 0 && (
                   <div style={{ paddingBottom: 8, marginBottom: 8, borderBottom: '1px solid var(--w08)' }}>
                     {piezas.map((it, i) => (
-                      <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 15, padding: '2px 0', color: 'var(--tinta)' }}>
-                        <span>{it.fragil ? '⚠ ' : ''}{it.nombre}</span><b>×{it.cantidad}</b>
+                      <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 15, padding: '4px 0', alignItems: 'center', color: 'var(--tinta)' }}>
+                        <span>{it.fragil ? '⚠ ' : ''}{it.nombre}</span>
+                        <b style={{ flex: 'none', minWidth: 40, textAlign: 'center', fontSize: 17, fontWeight: 900, padding: '3px 9px', borderRadius: 8,
+                          background: it.cantidad > 1 ? 'var(--marca)' : 'var(--azul-suave)', color: it.cantidad > 1 ? 'white' : 'var(--azul-t)', border: it.cantidad > 1 ? '2px solid var(--marca)' : '2px solid var(--azul-borde)' }}>×{it.cantidad}</b>
                       </div>
                     ))}
                   </div>

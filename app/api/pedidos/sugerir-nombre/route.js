@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { NextResponse } from 'next/server'
 import { requerirStaff } from '@/lib/auth/session'
 import { quitarTalla } from '@/lib/tallas'
+import { categoriaDe } from '@/lib/zonas'
 import { armarPromptFoto } from '@/lib/whatsapp/promptFoto'
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
@@ -33,7 +34,8 @@ export async function POST(req) {
     const raw = message.content[0]?.text?.trim() || ''
     const texto = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim()
     const json = JSON.parse(texto)
-    return NextResponse.json({ ok: true, descripcion: quitarTalla(json.descripcion || ''), categoria: json.categoria || '' })
+    const descripcion = quitarTalla(json.descripcion || '')
+    return NextResponse.json({ ok: true, descripcion, categoria: descripcion ? categoriaDe({ descripcion, categoria: json.categoria }) : (json.categoria || '') })
   } catch (err) {
     console.error('[sugerir-nombre] error:', err?.message, err?.status, err?.error)
     return NextResponse.json({ ok: false, mensaje: err?.message || 'No se pudo analizar la imagen.' })

@@ -285,7 +285,12 @@ export default function EstadosCuenta() {
 
     if (grupos.length === 0) { setCargando(false); return }
 
-    setDatos([{ cliente: { id: clienteId, nombre: cl?.nombre || '', telefono: cl?.telefono || '', codigoRecoleccion: cl?.codigo_recoleccion || '' }, grupos }])
+    // Lo que no llegó o está pendiente: no se cobra, pero se le avisa al cliente.
+    const sinLlegar = (pedsRes.pedidos || [])
+      .filter(p => (p.estado === 'no_llego' || p.estado === 'pendiente') && (!entregaId || String(p.entrega_id) === String(entregaId)))
+      .map(p => ({ descripcion: p.descripcion || 'Artículo', cantidad: p.cantidad || 1 }))
+
+    setDatos([{ cliente: { id: clienteId, nombre: cl?.nombre || '', telefono: cl?.telefono || '', codigoRecoleccion: cl?.codigo_recoleccion || '', sinLlegar }, grupos }])
     setIndice(0)
     setCargando(false)
   }

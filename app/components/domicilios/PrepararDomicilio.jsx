@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import { bolsaDe } from '../../../lib/domicilios/bolsas'
 
 // Preparación de un domicilio dentro de su tarjeta: etiqueta "Por preparar" /
 // "Preparado", la lista de piezas con foto (frágiles primero) y el botón para
@@ -9,13 +10,6 @@ const chip = (bg, color) => ({ background: bg, color, fontSize: 10.5, fontWeight
 
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 const fechaCorta = (f) => { if (!f) return ''; const [y, m, d] = f.split('-').map(Number); return `${d} ${MESES[m - 1]} ${y}` }
-// Mismos tipos de bolsa que la pantalla de Empacado (app/admin/empacado/page.js).
-const TIPO_EMPAQUE = {
-  chico:   { label: 'Chico',   sub: 'Bolsa blanca o cartón', icon: '🥡', color: '#2563eb', fondo: 'rgba(37,99,235,0.12)' },
-  mediano: { label: 'Mediano', sub: 'Bolsa blanca',          icon: '🛍️', color: '#d97706', fondo: 'rgba(245,158,11,0.16)' },
-  grande:  { label: 'Grande',  sub: 'Bolsa TJ Maxx',         icon: '🛒', color: '#ea580c', fondo: 'rgba(249,115,22,0.16)' },
-}
-const bolsaDe = (items) => TIPO_EMPAQUE[(items || []).find(i => i.tipo_empaque)?.tipo_empaque] || null
 const piezasDe = (arr) => arr.reduce((s, i) => s + (i.cantidad || 1), 0)
 
 // Agrupa las piezas por entrega (la más antigua primero); lo que no viene de

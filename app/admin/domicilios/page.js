@@ -6,6 +6,7 @@ import ListaPreparacion from '../../components/domicilios/ListaPreparacion'
 import PrepararDomicilio from '../../components/domicilios/PrepararDomicilio'
 import ResumenDomicilio from '../../components/domicilios/ResumenDomicilio'
 import CamposRutaDomicilio from '../../components/domicilios/CamposRutaDomicilio'
+import ModoReparto from '../../components/domicilios/ModoReparto'
 
 export default function Domicilios() {
   const [domicilios, setDomicilios] = useState([])
@@ -13,6 +14,7 @@ export default function Domicilios() {
   const [cargando, setCargando] = useState(true)
   const [prep, setPrep] = useState({})   // { [domicilio_id]: { items, preparado } }
   const [cobrando, setCobrando] = useState(null)
+  const [modoReparto, setModoReparto] = useState(false)   // pantalla guiada para iPhone
   const [modalMetodo1, setModalMetodo1] = useState('Efectivo')
   const [modalMonto1, setModalMonto1] = useState('')
   const [modalRecibido, setModalRecibido] = useState('')
@@ -563,15 +565,25 @@ const horariosDelDia = (fecha) => {
                   <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
                     {['Efectivo', 'Transferencia', 'Terminal'].map(m => (
                       <button key={m} onClick={() => { setModalMetodo1(m); setModalRecibido('') }}
-                        style={{ flex: 1, padding: '14px 8px', borderRadius: 14, border: `2px solid ${modalMetodo1 === m ? 'rgba(74,222,128,0.5)' : 'var(--w08)'}`, background: modalMetodo1 === m ? 'rgba(74,222,128,0.12)' : 'var(--w03)', color: modalMetodo1 === m ? 'var(--verde)' : 'var(--w40)', fontSize: 13, fontWeight: modalMetodo1 === m ? 700 : 400, cursor: 'pointer' }}>
+                        style={{ flex: 1, padding: '22px 6px', borderRadius: 16, border: `2px solid ${modalMetodo1 === m ? 'rgba(74,222,128,0.5)' : 'var(--w08)'}`, background: modalMetodo1 === m ? 'rgba(74,222,128,0.12)' : 'var(--w03)', color: modalMetodo1 === m ? 'var(--verde)' : 'var(--w40)', fontSize: 17, fontWeight: modalMetodo1 === m ? 800 : 500, cursor: 'pointer' }}>
                         {m}
                       </button>
                     ))}
                   </div>
                   {modalMetodo1 === 'Efectivo' && (
-                    <input type="number" value={modalRecibido} onChange={e => setModalRecibido(e.target.value)}
+                    <>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 10 }}>
+                      <button onClick={() => setModalRecibido(String(totalAPagar))}
+                        style={{ padding: '16px 4px', borderRadius: 14, border: '2px solid rgba(74,222,128,0.5)', background: 'rgba(74,222,128,0.12)', color: 'var(--verde)', fontSize: 15, fontWeight: 800, cursor: 'pointer' }}>Exacto</button>
+                      {[200, 500, 1000].map(v => (
+                        <button key={v} onClick={() => setModalRecibido(String(v))}
+                          style={{ padding: '16px 4px', borderRadius: 14, border: '2px solid var(--w10)', background: 'var(--w03)', color: 'var(--tinta)', fontSize: 16, fontWeight: 700, cursor: 'pointer' }}>${v}</button>
+                      ))}
+                    </div>
+                    <input type="number" inputMode="decimal" value={modalRecibido} onChange={e => setModalRecibido(e.target.value)}
                       placeholder="Con cuánto pagó"
-                      style={{ width: '100%', background: 'var(--w06)', border: '1px solid var(--w12)', borderRadius: 12, padding: '12px 16px', color: 'var(--tinta)', fontSize: 15, outline: 'none', boxSizing: 'border-box', fontFamily: 'monospace', marginBottom: 10 }} />
+                      style={{ width: '100%', background: 'var(--w06)', border: '1px solid var(--w12)', borderRadius: 14, padding: '16px 18px', color: 'var(--tinta)', fontSize: 26, fontWeight: 800, outline: 'none', boxSizing: 'border-box', fontFamily: 'monospace', marginBottom: 10 }} />
+                    </>
                   )}
                   {modalMetodo1 === 'Efectivo' && modalRecibido && cambio !== 0 && (
                     <div style={{ background: cambio > 0 ? 'rgba(74,222,128,0.15)' : 'rgba(239,68,68,0.1)', border: `2px solid ${cambio > 0 ? 'rgba(74,222,128,0.5)' : 'rgba(239,68,68,0.4)'}`, borderRadius: 14, padding: 16, marginBottom: 14, textAlign: 'center' }}>
@@ -646,7 +658,7 @@ const horariosDelDia = (fecha) => {
               monto2: modalDosMetodos ? restoM2 : 0
             })}
             disabled={confirmarDeshabilitado}
-            style={{ width: '100%', background: confirmarDeshabilitado ? 'var(--w05)' : '#14532d', border: `1px solid ${confirmarDeshabilitado ? 'var(--w10)' : 'rgba(74,222,128,0.35)'}`, borderRadius: 14, padding: '14px', color: confirmarDeshabilitado ? 'var(--w30)' : 'var(--verde)', fontSize: 15, fontWeight: 800, cursor: confirmarDeshabilitado ? 'not-allowed' : 'pointer' }}>
+            style={{ width: '100%', background: confirmarDeshabilitado ? 'var(--w05)' : '#14532d', border: `1px solid ${confirmarDeshabilitado ? 'var(--w10)' : 'rgba(74,222,128,0.35)'}`, borderRadius: 16, padding: '22px', color: confirmarDeshabilitado ? 'var(--w30)' : 'var(--verde)', fontSize: 20, fontWeight: 800, cursor: confirmarDeshabilitado ? 'not-allowed' : 'pointer' }}>
             {totalAPagar === 0 ? '✅ Confirmar entrega' : '✅ Confirmar cobro'}
           </button>
 
@@ -738,6 +750,10 @@ const horariosDelDia = (fecha) => {
             <input type="date" value={fecha} onChange={e => setFecha(e.target.value)}
               style={{ background: 'transparent', border: 'none', color: 'var(--tinta)', fontSize: 13, outline: 'none', cursor: 'pointer' }} />
           </div>
+          <button onClick={() => setModoReparto(true)}
+            style={{ background: '#14532d', border: '1px solid rgba(74,222,128,0.4)', borderRadius: 12, padding: '10px 18px', color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
+            🚗 Modo reparto
+          </button>
           <a href="/admin/domicilios/ruta"
             style={{ background: 'var(--w05)', border: '1px solid var(--w10)', borderRadius: 12, padding: '10px 18px', color: 'var(--tinta)', fontSize: 13, fontWeight: 600, textDecoration: 'none', display: 'flex', alignItems: 'center' }}>
             🗺️ Ruta del día
@@ -962,6 +978,19 @@ const horariosDelDia = (fecha) => {
         )}
       </div>
     </div>
+    {modoReparto && (
+      <ModoReparto
+        domicilios={domicilios} prep={prep} fecha={fecha}
+        nombre={getNombreCliente} totalAPagar={getTotalAPagar}
+        onSalir={() => setModoReparto(false)}
+        onEnCamino={(id) => cambiarEstado(id, 'en_camino')}
+        onEntregarSinCobro={(id) => cambiarEstado(id, 'entregado')}
+        onMarcarPreparado={marcarPreparado}
+        onCobrar={(d) => {
+          setCobrando(d.id)
+          setModalMonto1(''); setModalDosMetodos(false); setModalMetodo1('Efectivo'); setModalRecibido(''); setModalMetodo2('Transferencia')
+        }} />
+    )}
     {renderModalCobro()}
     </>
   )

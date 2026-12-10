@@ -348,6 +348,8 @@ export default function Empacado() {
     const n = editPiezas?.n
     if (!Number.isInteger(n) || n < 1 || n > 99) { setEditPiezas(e => ({ ...e, error: 'Pon un número de 1 a 99' })); return }
     if (n === (item.cantidad || 1)) { setEditPiezas(null); return }
+    // Doble confirmación: el primer toque solo pide confirmar; el segundo guarda.
+    if (!editPiezas?.confirmar) { setEditPiezas(e => ({ ...e, confirmar: true, error: '' })); return }
     setEditPiezas(e => ({ ...e, guardando: true, error: '' }))
     escribiendo.current += 1
     try {
@@ -675,32 +677,6 @@ export default function Empacado() {
                     </div>
                   )}
 
-                  {/* Selector de tipo de empaque */}
-                  <div style={{ padding: '16px 20px 0' }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--w50)', marginBottom: 8 }}>Tipo de empaque de esta bolsa</div>
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      {Object.entries(TIPO_EMPAQUE).map(([key, meta]) => {
-                        const activo = cliente.tipoEmpaque === key
-                        return (
-                          <button key={key} onClick={() => setTipoEmpaqueCliente(key)}
-                            style={{
-                              flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                              padding: '12px 10px', borderRadius: 12, cursor: 'pointer',
-                              background: activo ? `${meta.color}26` : 'var(--w04)',
-                              border: `1.5px solid ${activo ? meta.color : 'var(--w14)'}`,
-                              color: activo ? meta.color : 'var(--w70)',
-                            }}>
-                            <span style={{ fontSize: 18 }}>{meta.icon}</span>
-                            <span style={{ textAlign: 'left' }}>
-                              <div style={{ fontSize: 14, fontWeight: 800, lineHeight: 1.2 }}>{meta.label}</div>
-                              <div style={{ fontSize: 11, fontWeight: 500, opacity: 0.75, lineHeight: 1.2 }}>{meta.sub}</div>
-                            </span>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-
                   {/* Items */}
                   <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {/* Banner de piezas */}
@@ -790,12 +766,12 @@ export default function Empacado() {
                               <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: 'var(--sup)', border: `2px solid ${clay[500]}` }}>
                                 <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 8 }}>¿Cuántas piezas son en realidad?</div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                  <button type="button" onClick={() => setEditPiezas({ ...editPiezas, n: Math.max(1, (ok ? nv : 1) - 1), error: '' })}
+                                  <button type="button" onClick={() => setEditPiezas({ ...editPiezas, n: Math.max(1, (ok ? nv : 1) - 1), confirmar: false, error: '' })}
                                     style={{ width: 56, height: 56, borderRadius: 12, border: '2px solid var(--w20)', background: 'var(--w05)', fontSize: 28, fontWeight: 800, cursor: 'pointer' }}>−</button>
                                   <input type="number" inputMode="numeric" min={1} max={99} value={Number.isNaN(nv) ? '' : nv}
-                                    onChange={e => setEditPiezas({ ...editPiezas, n: e.target.value === '' ? NaN : parseInt(e.target.value, 10), error: '' })}
+                                    onChange={e => setEditPiezas({ ...editPiezas, n: e.target.value === '' ? NaN : parseInt(e.target.value, 10), confirmar: false, error: '' })}
                                     style={{ width: 90, height: 56, textAlign: 'center', fontSize: 28, fontWeight: 900, borderRadius: 12, border: `2px solid ${clay[500]}`, background: 'var(--sup)', color: 'var(--tinta)' }} />
-                                  <button type="button" onClick={() => setEditPiezas({ ...editPiezas, n: Math.min(99, (ok ? nv : 0) + 1), error: '' })}
+                                  <button type="button" onClick={() => setEditPiezas({ ...editPiezas, n: Math.min(99, (ok ? nv : 0) + 1), confirmar: false, error: '' })}
                                     style={{ width: 56, height: 56, borderRadius: 12, border: '2px solid var(--w20)', background: 'var(--w05)', fontSize: 28, fontWeight: 800, cursor: 'pointer' }}>+</button>
                                 </div>
                                 {ok && nv !== n && (unitVenta != null || unitCosto != null) && (
@@ -805,11 +781,12 @@ export default function Empacado() {
                                   </div>
                                 )}
                                 {item.estado === 'empacado' && ok && nv !== n && <div style={{ marginTop: 8, fontSize: 13, fontWeight: 700, color: 'var(--ambar)' }}>Este artículo ya estaba empacado: habrá que contar sus piezas otra vez.</div>}
+                                {editPiezas.confirmar && ok && nv !== n && <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 10, background: 'rgba(239,68,68,0.1)', border: '2px solid var(--rojo)', fontSize: 15, fontWeight: 800, color: 'var(--rojo-t)' }}>⚠️ ¿Seguro? Vas a cambiar de ×{n} a ×{nv} piezas y se modifican venta, costo y utilidad. Toca de nuevo para confirmar.</div>}
                                 {editPiezas.error && <div style={{ marginTop: 8, fontSize: 13, fontWeight: 700, color: 'var(--rojo-t)' }}>{editPiezas.error}</div>}
                                 <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                                   <button type="button" disabled={editPiezas.guardando} onClick={() => guardarPiezas(item)}
-                                    style={{ flex: 1, minHeight: 50, borderRadius: 10, border: 'none', background: 'var(--verde)', color: '#fff', fontSize: 16, fontWeight: 800, cursor: 'pointer', opacity: editPiezas.guardando ? 0.6 : 1 }}>
-                                    {editPiezas.guardando ? 'Guardando…' : '✓ Guardar cantidad'}
+                                    style={{ flex: 1, minHeight: 50, borderRadius: 10, border: 'none', background: editPiezas.confirmar ? 'var(--rojo)' : 'var(--verde)', color: '#fff', fontSize: 16, fontWeight: 800, cursor: 'pointer', opacity: editPiezas.guardando ? 0.6 : 1 }}>
+                                    {editPiezas.guardando ? 'Guardando…' : editPiezas.confirmar ? '⚠️ Sí, cambiar a ' + nv + ' piezas' : '✓ Guardar cantidad'}
                                   </button>
                                   <button type="button" onClick={() => setEditPiezas(null)}
                                     style={{ minHeight: 50, padding: '0 16px', borderRadius: 10, border: '1px solid var(--w20)', background: 'transparent', color: 'var(--w60)', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>Cancelar</button>
@@ -914,6 +891,32 @@ export default function Empacado() {
                       ))}
                     </div>
                   )}
+
+                  {/* Selector de tipo de empaque (al final: primero se recolecta, luego se elige la bolsa) */}
+                  <div style={{ padding: '4px 20px 14px' }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--w50)', marginBottom: 8 }}>Ahora elige el tipo de empaque de esta bolsa</div>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      {Object.entries(TIPO_EMPAQUE).map(([key, meta]) => {
+                        const activo = cliente.tipoEmpaque === key
+                        return (
+                          <button key={key} onClick={() => setTipoEmpaqueCliente(key)}
+                            style={{
+                              flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                              padding: '12px 10px', borderRadius: 12, cursor: 'pointer',
+                              background: activo ? `${meta.color}26` : 'var(--w04)',
+                              border: `1.5px solid ${activo ? meta.color : 'var(--w14)'}`,
+                              color: activo ? meta.color : 'var(--w70)',
+                            }}>
+                            <span style={{ fontSize: 18 }}>{meta.icon}</span>
+                            <span style={{ textAlign: 'left' }}>
+                              <div style={{ fontSize: 14, fontWeight: 800, lineHeight: 1.2 }}>{meta.label}</div>
+                              <div style={{ fontSize: 11, fontWeight: 500, opacity: 0.75, lineHeight: 1.2 }}>{meta.sub}</div>
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
 
                   {/* Acción */}
                   <div style={{ padding: '8px 20px 24px' }}>

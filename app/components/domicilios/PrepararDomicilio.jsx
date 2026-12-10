@@ -9,6 +9,12 @@ const chip = (bg, color) => ({ background: bg, color, fontSize: 10.5, fontWeight
 
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 const fechaCorta = (f) => { if (!f) return ''; const [y, m, d] = f.split('-').map(Number); return `${d} ${MESES[m - 1]} ${y}` }
+// Mismos tipos de bolsa que la pantalla de Empacado (app/admin/empacado/page.js).
+const TIPO_EMPAQUE = {
+  chico:   { label: 'Chico',   sub: 'Bolsa blanca o cartón', icon: '🥡' },
+  mediano: { label: 'Mediano', sub: 'Bolsa blanca',          icon: '🛍️' },
+  grande:  { label: 'Grande',  sub: 'Bolsa TJ Maxx',         icon: '🛒' },
+}
 const piezasDe = (arr) => arr.reduce((s, i) => s + (i.cantidad || 1), 0)
 
 // Agrupa las piezas por entrega (la más antigua primero); lo que no viene de
@@ -82,6 +88,14 @@ export default function PrepararDomicilio({ preparado, items, onMarcar }) {
                     {g.fecha ? `ENTREGA: ${fechaCorta(g.fecha).toUpperCase()}` : g.titulo.toUpperCase()}
                   </span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    {g.fecha && (() => {
+                      // El tipo de bolsa se guarda en cada pedido; en Empacado se
+                      // le pone a todos los de la bolsa, así que basta el primero.
+                      const t = TIPO_EMPAQUE[g.items.find(i => i.tipo_empaque)?.tipo_empaque]
+                      return t
+                        ? <span style={chip('var(--w05)', 'var(--tinta)')}>{t.icon} Bolsa {t.label.toLowerCase()} · {t.sub}</span>
+                        : <span style={chip('var(--w05)', 'var(--w50)')}>Sin tipo de bolsa</span>
+                    })()}
                     {fr > 0 && <span style={chip('rgba(251,191,36,0.18)', 'var(--ambar-t)')}>⚠ {fr} frágil{fr === 1 ? '' : 'es'}</span>}
                     {sin > 0
                       ? <span style={chip('rgba(248,113,113,0.15)', 'var(--rojo-t)')}>{sin} sin empacar</span>

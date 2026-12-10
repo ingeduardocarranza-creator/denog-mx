@@ -36,7 +36,7 @@ export async function GET(req) {
       // Mismo criterio que /api/domicilios/listar: sin borradores ni descartados.
       const { data: pedidos } = await supabase
         .from('pedidos')
-        .select('id, descripcion, cantidad, apartado_fragil, estado, imagen_url, entrega_id, entregas(fecha_entrega)')
+        .select('id, descripcion, cantidad, apartado_fragil, estado, imagen_url, tipo_empaque, entrega_id, entregas(fecha_entrega)')
         .eq('cliente_id', d.cliente_id)
         .in('entrega_id', d.entrega_ids)
         .eq('pendiente_aprobacion', false)
@@ -50,6 +50,8 @@ export async function GET(req) {
           nombre: p.descripcion,
           cantidad: p.cantidad || 1,
           fragil: !!p.apartado_fragil,
+          // Tipo de bolsa que se eligió en Empacado (chico / mediano / grande).
+          tipo_empaque: p.tipo_empaque || null,
           empacado: String(p.estado || '').toLowerCase() === 'empacado',
           foto: !p.imagen_url ? null : p.imagen_url.startsWith('http') ? p.imagen_url : (firmadas[p.imagen_url] || null),
         })

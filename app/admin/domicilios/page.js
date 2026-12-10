@@ -550,6 +550,33 @@ const horariosDelDia = (fecha) => {
             </button>
           </div>
 
+          {/* Qué se entrega y cómo sale la cuenta */}
+          {(() => {
+            const piezas = d.es_externo
+              ? (d.items_tienda || []).map(it => ({ nombre: it.nombre, cantidad: it.cantidad || 1 }))
+              : (prep[d.id]?.items || []).map(it => ({ nombre: it.nombre, cantidad: it.cantidad || 1, fragil: it.fragil }))
+            const envio = d.costo_envio || 0
+            const articulos = Math.max(0, (d.total || 0) - envio)
+            const anticipos = d.es_externo ? (d.pago_anticipado_ext || 0) : getTotalAnticipos(d)
+            const fila = { display: 'flex', justifyContent: 'space-between', fontSize: 16, padding: '3px 0', color: 'var(--tinta)' }
+            return (
+              <div style={{ background: 'var(--w04)', border: '1px solid var(--w10)', borderRadius: 14, padding: '10px 14px', marginBottom: 14 }}>
+                {piezas.length > 0 && (
+                  <div style={{ paddingBottom: 8, marginBottom: 8, borderBottom: '1px solid var(--w08)' }}>
+                    {piezas.map((it, i) => (
+                      <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 15, padding: '2px 0', color: 'var(--tinta)' }}>
+                        <span>{it.fragil ? '⚠ ' : ''}{it.nombre}</span><b>×{it.cantidad}</b>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div style={fila}><span>Artículos</span><b>{fmt(articulos)}</b></div>
+                {envio > 0 && <div style={fila}><span>Envío</span><b>{fmt(envio)}</b></div>}
+                {anticipos > 0 && <div style={{ ...fila, color: 'var(--verde)' }}><span>Anticipos</span><b>−{fmt(anticipos)}</b></div>}
+              </div>
+            )
+          })()}
+
           {totalAPagar === 0 ? (
             <div style={{ background: 'rgba(74,222,128,0.08)', border: '1px solid rgba(74,222,128,0.25)', borderRadius: 14, padding: 16, marginBottom: 20, textAlign: 'center' }}>
               <div style={{ color: 'var(--verde)', fontSize: 15, fontWeight: 700 }}>✅ Pagado con anticipos</div>
@@ -867,12 +894,12 @@ const horariosDelDia = (fecha) => {
           </div>
         ) : (
           domicilios.map(d => (
-            <div key={d.id} style={{ background: 'var(--w03)', border: `1px solid ${d.estado === 'cancelado' ? 'rgba(248,113,113,0.15)' : d.estado === 'entregado' ? 'rgba(74,222,128,0.15)' : d.estado === 'en_camino' ? 'rgba(251,191,36,0.15)' : d.estado === 'confirmado' ? 'rgba(16,185,129,0.15)' : 'rgba(245,158,11,0.15)'}`, borderRadius: 16, padding: 16, marginBottom: 10, opacity: d.estado === 'cancelado' ? 0.5 : 1 }}>
+            <div key={d.id} style={{ background: 'var(--w03)', border: `1px solid ${d.estado === 'cancelado' ? 'rgba(248,113,113,0.15)' : d.estado === 'entregado' ? 'rgba(74,222,128,0.15)' : d.estado === 'en_camino' ? 'rgba(251,191,36,0.15)' : d.estado === 'confirmado' ? 'rgba(16,185,129,0.15)' : 'rgba(245,158,11,0.15)'}`, borderRadius: 16, padding: 12, marginBottom: 10, opacity: d.estado === 'cancelado' ? 0.5 : 1 }}>
 
               {/* Encabezado: cliente y estado */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 12 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 8 }}>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ color: 'var(--tinta)', fontSize: 19, fontWeight: 800, lineHeight: 1.2 }}>{getNombreCliente(d)}</div>
+                  <div style={{ color: 'var(--tinta)', fontSize: 18, fontWeight: 800, lineHeight: 1.2 }}>{getNombreCliente(d)}</div>
                   {d.es_externo && (
                     <span style={{ display: 'inline-block', marginTop: 6, background: 'rgba(251,191,36,0.15)', color: 'var(--ambar-t)', fontSize: 13, fontWeight: 700, padding: '3px 10px', borderRadius: 8, border: '1px solid rgba(251,191,36,0.4)' }}>
                       🚲 Cliente externo
@@ -886,67 +913,49 @@ const horariosDelDia = (fecha) => {
                 </span>
               </div>
 
-              {/* Cuándo y dónde */}
-              <div style={{ background: 'var(--sup, #fffaf3)', border: '1px solid var(--w10)', borderRadius: 14, padding: '12px 14px', marginBottom: 10 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <span style={{ fontSize: 22 }}>🕐</span>
-                  <div>
-                    <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--tinta)', lineHeight: 1.1 }}>{d.horario || 'Sin horario'}</div>
-                    <div style={{ fontSize: 13.5, color: 'var(--w60)' }}>{formatearFecha(d.fecha_preferida)}</div>
-                  </div>
+              {/* Cuándo y dónde (compacto) */}
+              <div style={{ background: 'var(--sup, #fffaf3)', border: '1px solid var(--w10)', borderRadius: 12, padding: '8px 12px', marginBottom: 8, display: 'grid', gap: 6 }}>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 16 }}>🕐</span>
+                  <span style={{ fontSize: 17, fontWeight: 800, color: 'var(--tinta)' }}>{d.horario || 'Sin horario'}</span>
+                  <span style={{ fontSize: 13, color: 'var(--w60)' }}>{formatearFecha(d.fecha_preferida)}</span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--w06)' }}>
-                  <span style={{ fontSize: 22 }}>📍</span>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--tinta)', lineHeight: 1.3 }}>{d.direccion}{d.colonia ? `, Col. ${d.colonia}` : ''}</div>
-                    {d.referencias && <div style={{ fontSize: 14, color: 'var(--w60)', marginTop: 3 }}>{d.referencias}</div>}
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                  <span style={{ fontSize: 16 }}>📍</span>
+                  <div style={{ minWidth: 0, fontSize: 15, fontWeight: 700, color: 'var(--tinta)', lineHeight: 1.25 }}>
+                    {d.direccion}{d.colonia ? `, Col. ${d.colonia}` : ''}
+                    {d.referencias && <span style={{ fontWeight: 500, color: 'var(--w60)', fontSize: 13.5 }}> · {d.referencias}</span>}
                   </div>
                 </div>
                 {d.celular_contacto && (
-                  <a href={`tel:${String(d.celular_contacto).replace(/[^\d+]/g, '')}`} style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--w06)', textDecoration: 'none' }}>
-                    <span style={{ fontSize: 22 }}>📱</span>
-                    <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--tinta)' }}>{d.celular_contacto}</span>
+                  <a href={`tel:${String(d.celular_contacto).replace(/[^\d+]/g, '')}`} style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}>
+                    <span style={{ fontSize: 16 }}>📱</span>
+                    <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--tinta)' }}>{d.celular_contacto}</span>
                   </a>
                 )}
                 {d.notas && (
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--w06)' }}>
-                    <span style={{ fontSize: 22 }}>📝</span>
-                    <span style={{ fontSize: 14.5, color: 'var(--tinta)', lineHeight: 1.35 }}>{d.notas}</span>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                    <span style={{ fontSize: 16 }}>📝</span>
+                    <span style={{ fontSize: 14, color: 'var(--tinta)', lineHeight: 1.3 }}>{d.notas}</span>
                   </div>
                 )}
               </div>
 
               {d.es_externo && d.items_tienda?.length > 0 && (
-                <div style={{ background: 'var(--w03)', border: '1px solid var(--w10)', borderRadius: 14, padding: '10px 14px', marginBottom: 10 }}>
+                <div style={{ background: 'var(--w03)', border: '1px solid var(--w10)', borderRadius: 12, padding: '6px 12px', marginBottom: 8 }}>
                   {d.items_tienda.map((it, i) => (
-                    <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 15, color: 'var(--tinta)', padding: '4px 0' }}>
-                      <span>{it.nombre} <b>×{it.cantidad}</b></span>
-                      <span style={{ fontWeight: 700 }}>{fmt(it.precio * it.cantidad)}</span>
-                    </div>
+                    <div key={i} style={{ fontSize: 14.5, color: 'var(--tinta)', padding: '2px 0' }}>{it.nombre} <b>×{it.cantidad}</b></div>
                   ))}
-                  {d.forma_pago_ext === 'anticipado' && d.pago_anticipado_ext > 0 && (
-                    <div style={{ color: 'var(--verde)', fontSize: 14, fontWeight: 700, marginTop: 4 }}>✅ Anticipo: {fmt(d.pago_anticipado_ext)} ({d.metodo_pago_ext})</div>
-                  )}
                 </div>
               )}
 
-              {/* Dinero */}
-              {(d.costo_envio || d.total) && (
-                <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
-                  {d.costo_envio ? (
-                    <div style={{ flex: 1, background: 'var(--w04)', border: '1px solid var(--w10)', borderRadius: 14, padding: '10px 14px' }}>
-                      <div style={{ fontSize: 13, color: 'var(--w60)', fontWeight: 600 }}>🚚 Envío</div>
-                      <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--tinta)' }}>{fmt(d.costo_envio)}</div>
-                    </div>
-                  ) : null}
-                  {d.total ? (
-                    <div style={{ flex: 1.4, background: 'rgba(74,222,128,0.12)', border: '1px solid rgba(74,222,128,0.4)', borderRadius: 14, padding: '10px 14px' }}>
-                      <div style={{ fontSize: 13, color: 'var(--w60)', fontWeight: 600 }}>💵 Por pagar</div>
-                      <div style={{ fontSize: 26, fontWeight: 900, color: 'var(--tinta)' }}>{fmt(getTotalAPagar(d))}</div>
-                    </div>
-                  ) : null}
+              {/* Por pagar: una sola línea; el desglose sale al cobrar */}
+              {d.total ? (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, background: 'rgba(74,222,128,0.12)', border: '1px solid rgba(74,222,128,0.4)', borderRadius: 12, padding: '8px 12px', marginBottom: 8 }}>
+                  <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--w60)' }}>💵 Por pagar</span>
+                  <span style={{ fontSize: 22, fontWeight: 900, color: 'var(--tinta)' }}>{fmt(getTotalAPagar(d))}</span>
                 </div>
-              )}
+              ) : null}
 
               {['pendiente', 'confirmado', 'en_camino'].includes(d.estado) && prep[d.id] && (
                 <PrepararDomicilio preparado={!!prep[d.id].preparado} items={prep[d.id].items} onMarcar={(v) => marcarPreparado(d.id, v)} />

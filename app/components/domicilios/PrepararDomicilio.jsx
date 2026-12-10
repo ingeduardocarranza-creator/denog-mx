@@ -28,7 +28,7 @@ function agrupar(items) {
     .sort((a, b) => (a.fecha && b.fecha ? a.fecha.localeCompare(b.fecha) : a.fecha ? -1 : b.fecha ? 1 : 0))
 }
 
-const pildora = (bg, color) => ({ background: bg, color, fontSize: 14, fontWeight: 800, padding: '5px 12px', borderRadius: 999, whiteSpace: 'nowrap' })
+const pildora = (bg, color) => ({ background: bg, color, fontSize: 13, fontWeight: 800, padding: '3px 10px', borderRadius: 999, whiteSpace: 'nowrap' })
 
 function Fila({ it }) {
   const n = it.cantidad || 1
@@ -57,17 +57,17 @@ function Entrega({ g }) {
   const piezas = piezasDe(g.items)
   const fragiles = piezasDe(g.items.filter(i => i.fragil))
   return (
-    <div style={{ background: 'var(--sup, #fffaf3)', border: '1px solid var(--w10)', borderRadius: 16, marginBottom: 10, overflow: 'hidden' }}>
+    <div style={{ background: 'var(--sup, #fffaf3)', border: '1px solid var(--w10)', borderRadius: 14, marginBottom: 8, overflow: 'hidden' }}>
       <button type="button" onClick={() => setAbierta(a => !a)}
-        style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 14, padding: '14px', background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
+        style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
         {/* Número de piezas, grande */}
-        <div style={{ flex: 'none', width: 68, height: 68, borderRadius: 16, background: 'var(--w05)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-          <span style={{ fontSize: 30, fontWeight: 900, lineHeight: 1, color: 'var(--tinta)' }}>{piezas}</span>
-          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--w50)', marginTop: 2 }}>{piezas === 1 ? 'pieza' : 'piezas'}</span>
+        <div style={{ flex: 'none', width: 56, height: 56, borderRadius: 12, background: 'var(--w05)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+          <span style={{ fontSize: 24, fontWeight: 900, lineHeight: 1, color: 'var(--tinta)' }}>{piezas}</span>
+          <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--w50)', marginTop: 1 }}>{piezas === 1 ? 'pieza' : 'piezas'}</span>
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--tinta)' }}>{g.fecha ? `Entrega del ${diaMes(g.fecha)}` : g.titulo}</div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+          <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--tinta)' }}>{g.fecha ? `Entrega del ${diaMes(g.fecha)}` : g.titulo}</div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
             {t && <span style={pildora(t.fondo, t.color)}>{t.icon} {t.label}</span>}
             {fragiles > 0 && <span style={{ ...pildora('rgba(251,191,36,0.22)', 'var(--ambar-t)'), border: '2px solid var(--ambar)', borderRadius: 8 }}>⚠ {plural(fragiles, 'frágil', 'frágiles')}</span>}
           </div>
@@ -99,7 +99,7 @@ export default function PrepararDomicilio({ preparado, items, onMarcar }) {
       {grupos.map(g => <Entrega key={g.k} g={g} />)}
 
       <button type="button" disabled={guardando} onClick={() => marcar(!preparado)}
-        style={{ width: '100%', minHeight: 52, borderRadius: 12, cursor: 'pointer', fontSize: 16, fontWeight: 800, opacity: guardando ? 0.6 : 1,
+        style={{ width: '100%', minHeight: 50, borderRadius: 12, cursor: 'pointer', fontSize: 16, fontWeight: 800, opacity: guardando ? 0.6 : 1,
           border: preparado ? '1px solid var(--w10)' : '1px solid rgba(74,222,128,0.5)',
           background: preparado ? 'var(--w04)' : 'rgba(74,222,128,0.2)', color: preparado ? 'var(--w50)' : 'var(--verde)' }}>
         {guardando ? 'Guardando…' : preparado ? '✓ Preparado · toca para deshacer' : '✓ Marcar como preparado'}

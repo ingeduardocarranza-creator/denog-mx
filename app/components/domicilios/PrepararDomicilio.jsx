@@ -11,10 +11,11 @@ const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'o
 const fechaCorta = (f) => { if (!f) return ''; const [y, m, d] = f.split('-').map(Number); return `${d} ${MESES[m - 1]} ${y}` }
 // Mismos tipos de bolsa que la pantalla de Empacado (app/admin/empacado/page.js).
 const TIPO_EMPAQUE = {
-  chico:   { label: 'Chico',   sub: 'Bolsa blanca o cartón', icon: '🥡' },
-  mediano: { label: 'Mediano', sub: 'Bolsa blanca',          icon: '🛍️' },
-  grande:  { label: 'Grande',  sub: 'Bolsa TJ Maxx',         icon: '🛒' },
+  chico:   { label: 'Chico',   sub: 'Bolsa blanca o cartón', icon: '🥡', color: '#2563eb', fondo: 'rgba(37,99,235,0.12)' },
+  mediano: { label: 'Mediano', sub: 'Bolsa blanca',          icon: '🛍️', color: '#d97706', fondo: 'rgba(245,158,11,0.16)' },
+  grande:  { label: 'Grande',  sub: 'Bolsa TJ Maxx',         icon: '🛒', color: '#ea580c', fondo: 'rgba(249,115,22,0.16)' },
 }
+const bolsaDe = (items) => TIPO_EMPAQUE[(items || []).find(i => i.tipo_empaque)?.tipo_empaque] || null
 const piezasDe = (arr) => arr.reduce((s, i) => s + (i.cantidad || 1), 0)
 
 // Agrupa las piezas por entrega (la más antigua primero); lo que no viene de
@@ -69,6 +70,12 @@ export default function PrepararDomicilio({ preparado, items, onMarcar }) {
         <span style={chip(preparado ? 'rgba(74,222,128,0.2)' : 'rgba(251,191,36,0.22)', preparado ? 'var(--verde)' : 'var(--ambar)')}>{preparado ? '✓ Preparado' : '⏳ Por preparar'}</span>
         {grupos.length > 1 && <span style={chip('var(--w05)', 'var(--w60)')}>{grupos.length} entregas</span>}
         <span style={chip('var(--w05)', 'var(--w60)')}>{piezas} pieza{piezas === 1 ? '' : 's'}</span>
+        {grupos.filter(g => g.fecha).map(g => {
+          const t = bolsaDe(g.items)
+          return t
+            ? <span key={g.k} style={{ ...chip(t.fondo, t.color), fontSize: 12, padding: '3px 10px' }}>{t.icon} {t.label}</span>
+            : <span key={g.k} style={chip('var(--w05)', 'var(--w40)')}>❔ sin bolsa</span>
+        })}
         {fragiles.length > 0 && <span style={chip('rgba(251,191,36,0.18)', 'var(--ambar)')}>⚠️ {fragiles.reduce((s, i) => s + (i.cantidad || 1), 0)} frágiles</span>}
         {!preparado && sinEmpacar > 0 && <span style={chip('rgba(248,113,113,0.15)', 'var(--rojo-t)')}>{sinEmpacar} sin empacar</span>}
         <span style={{ marginLeft: 'auto', color: 'var(--w40)', fontSize: 12 }}>{abierto ? 'Ocultar ▴' : 'Ver piezas ▾'}</span>
@@ -88,20 +95,31 @@ export default function PrepararDomicilio({ preparado, items, onMarcar }) {
                     {g.fecha ? `ENTREGA: ${fechaCorta(g.fecha).toUpperCase()}` : g.titulo.toUpperCase()}
                   </span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    {g.fecha && (() => {
-                      // El tipo de bolsa se guarda en cada pedido; en Empacado se
-                      // le pone a todos los de la bolsa, así que basta el primero.
-                      const t = TIPO_EMPAQUE[g.items.find(i => i.tipo_empaque)?.tipo_empaque]
-                      return t
-                        ? <span style={chip('var(--w05)', 'var(--tinta)')}>{t.icon} Bolsa {t.label.toLowerCase()} · {t.sub}</span>
-                        : <span style={chip('var(--w05)', 'var(--w50)')}>Sin tipo de bolsa</span>
-                    })()}
                     {fr > 0 && <span style={chip('rgba(251,191,36,0.18)', 'var(--ambar-t)')}>⚠ {fr} frágil{fr === 1 ? '' : 'es'}</span>}
                     {sin > 0
                       ? <span style={chip('rgba(248,113,113,0.15)', 'var(--rojo-t)')}>{sin} sin empacar</span>
                       : <span style={chip('rgba(74,222,128,0.15)', 'var(--verde)')}>✓ Todo empacado</span>}
                   </div>
                 </div>
+                {g.fecha && (() => {
+                  // El tipo de bolsa se guarda en cada pedido; en Empacado se le
+                  // pone a todos los de la bolsa, así que basta el primero.
+                  const t = bolsaDe(g.items)
+                  return t ? (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '12px 16px', background: t.fondo, borderBottom: `3px solid ${t.color}` }}>
+                      <div style={{ fontSize: 40, lineHeight: 1 }}>{t.icon}</div>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.12em', color: t.color }}>TIPO DE BOLSA</div>
+                        <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--tinta)', lineHeight: 1.1 }}>{t.label.toUpperCase()}</div>
+                        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--w60)' }}>{t.sub}</div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', background: 'var(--w03)', borderBottom: '1px dashed var(--w15)', color: 'var(--w50)', fontSize: 13, fontWeight: 700 }}>
+                      <span style={{ fontSize: 24 }}>❔</span> Sin tipo de bolsa (se elige en Empacado)
+                    </div>
+                  )
+                })()}
                 <div style={{ padding: '0 16px' }}>
                   {ordenados.map(it => <Fila key={it.clave} it={it} />)}
                 </div>

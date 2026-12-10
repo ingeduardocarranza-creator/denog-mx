@@ -31,7 +31,7 @@ const fmtFechaCorta = iso => {
 const armarDescripcion = (nombre, talla) => {
   const n = String(nombre || '').trimEnd()
   const t = String(talla || '').trim()
-  return t ? `${n} — talla ${t}` : n
+  return t && n.trim() ? `${n} — talla ${t}` : n
 }
 const conNombreYTalla = p => {
   const { nombre, talla } = separarTalla(p.descripcion)
@@ -180,6 +180,7 @@ export default function PorAprobar({ embebido = false }) {
   // rápido cuáles necesitan atención antes de llegar a esa tarjeta.
   const faltantes = p => {
     const f = []
+    if (!String(p._nombre ?? p.descripcion ?? '').trim()) f.push('descripción')
     if (!p.cliente_id) f.push('cliente')
     if (!p.precio_venta) f.push('venta MXN')
     if (!p.precio_usd) f.push('costo USD')
@@ -463,7 +464,26 @@ export default function PorAprobar({ embebido = false }) {
                 borderRadius: 16, padding: 16, display: 'grid', gridTemplateColumns: '150px 1fr', gap: 16,
                 position: 'relative',
               }}>
-                <div style={{ position: 'absolute', top: 12, right: 14, display: 'flex', gap: 6, alignItems: 'center' }}>
+                <div>
+                  {p.imagen_url_firmada ? (
+                    <div onClick={() => setFotoModal({ url: p.imagen_url_firmada, descripcion: p.descripcion })}
+                      style={{ position: 'relative', cursor: 'zoom-in', borderRadius: 10, overflow: 'hidden' }}>
+                      <img src={p.imagen_url_firmada} alt="Producto"
+                        style={{ width: '100%', height: 150, objectFit: 'cover', display: 'block', border: '1px solid var(--w10)' }} />
+                      <div style={{ position: 'absolute', bottom: 4, right: 4, background: 'rgba(0,0,0,0.55)', borderRadius: 6, padding: '2px 5px', fontSize: 11 }}>🔍</div>
+                    </div>
+                  ) : (
+                    <div style={{ width: '100%', height: 150, borderRadius: 10, border: '1px dashed var(--w20)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: 'var(--w40)', textAlign: 'center', padding: 8 }}>
+                      sin foto
+                    </div>
+                  )}
+                  <div style={{ fontSize: 11, color: 'var(--w35)', marginTop: 6 }}>
+                    {fmtFechaCorta(p.creado_en)}
+                  </div>
+                </div>
+
+                <div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', justifyContent: 'flex-end', marginBottom: 10 }}>
                   {lista ? (
                     <span style={{ background: status.success.bg, color: status.success.fg, fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 999 }}>
                       ✓ Listo
@@ -498,26 +518,6 @@ export default function PorAprobar({ embebido = false }) {
                     </span>
                   )}
                 </div>
-
-                <div>
-                  {p.imagen_url_firmada ? (
-                    <div onClick={() => setFotoModal({ url: p.imagen_url_firmada, descripcion: p.descripcion })}
-                      style={{ position: 'relative', cursor: 'zoom-in', borderRadius: 10, overflow: 'hidden' }}>
-                      <img src={p.imagen_url_firmada} alt="Producto"
-                        style={{ width: '100%', height: 150, objectFit: 'cover', display: 'block', border: '1px solid var(--w10)' }} />
-                      <div style={{ position: 'absolute', bottom: 4, right: 4, background: 'rgba(0,0,0,0.55)', borderRadius: 6, padding: '2px 5px', fontSize: 11 }}>🔍</div>
-                    </div>
-                  ) : (
-                    <div style={{ width: '100%', height: 150, borderRadius: 10, border: '1px dashed var(--w20)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: 'var(--w40)', textAlign: 'center', padding: 8 }}>
-                      sin foto
-                    </div>
-                  )}
-                  <div style={{ fontSize: 11, color: 'var(--w35)', marginTop: 6 }}>
-                    {fmtFechaCorta(p.creado_en)}
-                  </div>
-                </div>
-
-                <div style={{ paddingRight: 70 }}>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 120px', gap: 10, marginBottom: 10 }}>
                     <div>
                       <label style={lbl}>Descripción</label>
@@ -530,7 +530,7 @@ export default function PorAprobar({ embebido = false }) {
                         style={{ fontWeight: 700, textAlign: 'center', ...(lleva_talla(p) && !String(p._talla || '').trim() ? { borderColor: status.warning.fg } : null) }} />
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 5 }}>
                         {TALLAS_RAPIDAS.map(t => (
-                          <button key={t} type="button" onClick={() => editarNombreTalla(p.id, { _talla: t })}
+                          <button key={t} type="button" onClick={() => editarNombreTalla(p.id, { _talla: p._talla === t ? '' : t })}
                             style={{ fontSize: 11, fontWeight: 700, padding: '3px 7px', borderRadius: 6, cursor: 'pointer', border: '1px solid var(--w12)',
                               background: p._talla === t ? clay[500] : 'var(--w05)', color: p._talla === t ? '#fff' : 'var(--w60)' }}>{t}</button>
                         ))}

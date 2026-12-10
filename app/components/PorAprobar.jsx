@@ -7,6 +7,7 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { clay, status } from '@/lib/theme/colors'
+import { separarTalla } from '@/lib/tallas'
 
 const fmt = n => (Number(n) || 0).toLocaleString('es-MX', { maximumFractionDigits: 2 })
 
@@ -23,6 +24,21 @@ const fmtFechaCorta = iso => {
   const d = new Date(iso)
   return d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) + ' · ' + d.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' })
 }
+
+// La talla va en su propio campo, aparte del nombre. En la base sigue viviendo
+// al final de la descripción ("… — talla M"), que es como la leen el estado de
+// cuenta y el resto del sistema; aquí solo se arma y se desarma.
+const armarDescripcion = (nombre, talla) => {
+  const n = String(nombre || '').trimEnd()
+  const t = String(talla || '').trim()
+  return t ? `${n} — talla ${t}` : n
+}
+const conNombreYTalla = p => {
+  const { nombre, talla } = separarTalla(p.descripcion)
+  return { ...p, _nombre: nombre, _talla: talla || '' }
+}
+const TALLAS_RAPIDAS = ['XS', 'S', 'M', 'L', 'XL', '2X']
+const lleva_talla = p => p.categoria === 'Ropa' || p.categoria === 'Calzado'
 
 // Mismas tiendas que "Captura en lote" (lote/page.js) — lugar_compra es un
 // campo de texto libre, no hay tabla de tiendas en la base. "agregar nueva"
@@ -113,13 +129,28 @@ export default function PorAprobar({ embebido = false }) {
       fetch('/api/clientes/listar').then(r => r.json()),
       fetch('/api/entregas').then(r => r.json()),
     ])
-    if (r.ok) setPedidos(r.pedidos.sort((a, b) => new Date(a.creado_en) - new Date(b.creado_en)))
+    if (r.ok) setPedidos(r.pedidos.map(conNombreYTalla).sort((a, b) => new Date(a.creado_en) - new Date(b.creado_en)))
     if (c.ok) setClientes(c.clientes.filter(x => x.rol === 'cliente'))
     if (e.ok) setEntregas(e.entregas || [])
     setCargando(false)
   }
 
   useEffect(() => { cargar() }, [])
+
+  // Nombre y talla se editan por separado; la descripción completa se rearma.
+  const editarNombreTalla = (id, cambio) => {
+    setPedidos(prev => prev.map(p => {
+      if (p.id !== id) return p
+      let { _nombre, _talla } = { ...p, ...cambio }
+      // Si en el nombre se escribe "talla M", se pasa sola al campo de talla.
+      if ('_nombre' in cambio && /\btalla\b/i.test(_nombre || '')) {
+        const sep = separarTalla(_nombre)
+        _nombre = sep.nombre
+        if (sep.talla) _talla = sep.talla
+      }
+      return { ...p, _nombre, _talla, descripcion: armarDescripcion(_nombre, _talla) }
+    }))
+  }
 
   const actualizarCampo = (id, campo, valor) => {
     setPedidos(prev => prev.map(p => p.id === id ? { ...p, [campo]: valor } : p))
@@ -152,6 +183,7 @@ export default function PorAprobar({ embebido = false }) {
     if (!p.cliente_id) f.push('cliente')
     if (!p.precio_venta) f.push('venta MXN')
     if (!p.precio_usd) f.push('costo USD')
+    if (lleva_talla(p) && !String(p._talla || '').trim()) f.push('talla')
     return f
   }
 
@@ -486,8 +518,25 @@ export default function PorAprobar({ embebido = false }) {
                 </div>
 
                 <div style={{ paddingRight: 70 }}>
-                  <Campo as="textarea" value={p.descripcion || ''} onChange={e => actualizarCampo(p.id, 'descripcion', e.target.value)}
-                    style={{ marginBottom: 10, minHeight: 40, resize: 'vertical', fontWeight: 600 }} />
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 120px', gap: 10, marginBottom: 10 }}>
+                    <div>
+                      <label style={lbl}>Descripción</label>
+                      <Campo as="textarea" value={p._nombre ?? p.descripcion ?? ''} onChange={e => editarNombreTalla(p.id, { _nombre: e.target.value })}
+                        style={{ minHeight: 40, resize: 'vertical', fontWeight: 600 }} />
+                    </div>
+                    <div>
+                      <label style={lbl}>Talla</label>
+                      <Campo value={p._talla || ''} placeholder="M · 10 · 7/8" onChange={e => editarNombreTalla(p.id, { _talla: e.target.value })}
+                        style={{ fontWeight: 700, textAlign: 'center', ...(lleva_talla(p) && !String(p._talla || '').trim() ? { borderColor: status.warning.fg } : null) }} />
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 5 }}>
+                        {TALLAS_RAPIDAS.map(t => (
+                          <button key={t} type="button" onClick={() => editarNombreTalla(p.id, { _talla: t })}
+                            style={{ fontSize: 11, fontWeight: 700, padding: '3px 7px', borderRadius: 6, cursor: 'pointer', border: '1px solid var(--w12)',
+                              background: p._talla === t ? clay[500] : 'var(--w05)', color: p._talla === t ? '#fff' : 'var(--w60)' }}>{t}</button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10, marginBottom: 10 }}>
                     <div>

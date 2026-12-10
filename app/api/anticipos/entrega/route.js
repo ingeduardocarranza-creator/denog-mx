@@ -80,11 +80,18 @@ export async function GET(req) {
       .in('estado', ['aprobado', 'notificado']),
 
     // Bandeja: comprobantes abiertos + los resueltos que nunca generaron pago.
-    supabase.from('pendientes')
+    // Paginado: los 'resuelto' se acumulan y la consulta ya pasó de 1000
+    // renglones (1,009 el 10 dic 2026). Como va en orden ascendente, PostgREST
+    // cortaba justo los MÁS NUEVOS: la transferencia de Jared Sánchez de las
+    // 9:12 am existía en la base pero no salía en la bandeja ni en su renglón.
+    // El 'id' como segundo orden hace estable la paginación.
+    traerTodo((a, b) => supabase.from('pendientes')
       .select('id, estado, cliente_id, telefono_whatsapp, nombre_whatsapp, resumen, monto, monto_no_coincide, imagen_url, creado_en, resuelto_en')
       .eq('tipo', 'comprobante')
       .in('estado', ['nuevo', 'visto', 'resuelto'])
-      .order('creado_en', { ascending: true }),
+      .order('creado_en', { ascending: true })
+      .order('id', { ascending: true })
+      .range(a, b)).then(data => ({ data })),
   ])
 
   if (entregaRes.error) return NextResponse.json({ ok: false, mensaje: entregaRes.error.message })

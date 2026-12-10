@@ -913,29 +913,34 @@ const horariosDelDia = (fecha) => {
                 </span>
               </div>
 
-              {/* Cuándo y dónde (compacto) */}
-              <div style={{ background: 'var(--sup, #fffaf3)', border: '1px solid var(--w10)', borderRadius: 12, padding: '8px 12px', marginBottom: 8, display: 'grid', gap: 6 }}>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+              {/* Cuándo y dónde: la dirección y el teléfono son botones separados */}
+              <div style={{ background: 'var(--sup, #fffaf3)', border: '1px solid var(--w10)', borderRadius: 12, padding: '10px 12px', marginBottom: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
                   <span style={{ fontSize: 16 }}>🕐</span>
                   <span style={{ fontSize: 17, fontWeight: 800, color: 'var(--tinta)' }}>{d.horario || 'Sin horario'}</span>
                   <span style={{ fontSize: 13, color: 'var(--w60)' }}>{formatearFecha(d.fecha_preferida)}</span>
                 </div>
-                <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.lat && d.lng ? `${d.lat},${d.lng}` : `${d.direccion || ''}, ${d.colonia || ''}, Hermosillo, Sonora`)}`} target="_blank" rel="noopener noreferrer"
-                  style={{ display: 'flex', alignItems: 'flex-start', gap: 8, textDecoration: 'none' }}>
-                  <span style={{ fontSize: 16 }}>📍</span>
-                  <div style={{ minWidth: 0, fontSize: 15, fontWeight: 700, color: 'var(--tinta)', lineHeight: 1.25 }}>
-                    {d.direccion}{d.colonia ? `, Col. ${d.colonia}` : ''} <span style={{ color: 'var(--marca)', fontSize: 13 }}>· Abrir mapa ↗</span>
-                    {d.referencias && <span style={{ fontWeight: 500, color: 'var(--w60)', fontSize: 13.5 }}> · {d.referencias}</span>}
-                  </div>
-                </a>
-                {d.celular_contacto && (
-                  <a href={`tel:${String(d.celular_contacto).replace(/[^\d+]/g, '')}`} style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}>
-                    <span style={{ fontSize: 16 }}>📱</span>
-                    <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--tinta)' }}>{d.celular_contacto}</span>
+                <div style={{ display: 'grid', gap: 10 }}>
+                  <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.lat && d.lng ? `${d.lat},${d.lng}` : `${d.direccion || ''}, ${d.colonia || ''}, Hermosillo, Sonora`)}`} target="_blank" rel="noopener noreferrer"
+                    style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 52, padding: '8px 12px', borderRadius: 12, textDecoration: 'none', background: 'rgba(59,130,246,0.1)', border: '1.5px solid rgba(59,130,246,0.45)' }}>
+                    <span style={{ fontSize: 22 }}>📍</span>
+                    <span style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700, color: 'var(--tinta)', lineHeight: 1.25 }}>
+                      {d.direccion}{d.colonia ? `, Col. ${d.colonia}` : ''}
+                      {d.referencias && <span style={{ display: 'block', fontWeight: 500, color: 'var(--w60)', fontSize: 13.5, marginTop: 2 }}>{d.referencias}</span>}
+                    </span>
+                    <span style={{ flex: 'none', fontSize: 13, fontWeight: 800, color: '#2563eb' }}>Mapa ↗</span>
                   </a>
-                )}
+                  {d.celular_contacto && (
+                    <a href={`tel:${String(d.celular_contacto).replace(/[^\d+]/g, '')}`}
+                      style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 52, padding: '8px 12px', borderRadius: 12, textDecoration: 'none', background: 'rgba(74,222,128,0.12)', border: '1.5px solid rgba(74,222,128,0.5)' }}>
+                      <span style={{ fontSize: 22 }}>📱</span>
+                      <span style={{ flex: 1, fontSize: 16, fontWeight: 700, color: 'var(--tinta)' }}>{d.celular_contacto}</span>
+                      <span style={{ flex: 'none', fontSize: 13, fontWeight: 800, color: 'var(--verde)' }}>Llamar</span>
+                    </a>
+                  )}
+                </div>
                 {d.notas && (
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 10 }}>
                     <span style={{ fontSize: 16 }}>📝</span>
                     <span style={{ fontSize: 14, color: 'var(--tinta)', lineHeight: 1.3 }}>{d.notas}</span>
                   </div>

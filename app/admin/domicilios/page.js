@@ -920,13 +920,14 @@ const horariosDelDia = (fecha) => {
                   <span style={{ fontSize: 17, fontWeight: 800, color: 'var(--tinta)' }}>{d.horario || 'Sin horario'}</span>
                   <span style={{ fontSize: 13, color: 'var(--w60)' }}>{formatearFecha(d.fecha_preferida)}</span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.lat && d.lng ? `${d.lat},${d.lng}` : `${d.direccion || ''}, ${d.colonia || ''}, Hermosillo, Sonora`)}`} target="_blank" rel="noopener noreferrer"
+                  style={{ display: 'flex', alignItems: 'flex-start', gap: 8, textDecoration: 'none' }}>
                   <span style={{ fontSize: 16 }}>📍</span>
                   <div style={{ minWidth: 0, fontSize: 15, fontWeight: 700, color: 'var(--tinta)', lineHeight: 1.25 }}>
-                    {d.direccion}{d.colonia ? `, Col. ${d.colonia}` : ''}
+                    {d.direccion}{d.colonia ? `, Col. ${d.colonia}` : ''} <span style={{ color: 'var(--marca)', fontSize: 13 }}>· Abrir mapa ↗</span>
                     {d.referencias && <span style={{ fontWeight: 500, color: 'var(--w60)', fontSize: 13.5 }}> · {d.referencias}</span>}
                   </div>
-                </div>
+                </a>
                 {d.celular_contacto && (
                   <a href={`tel:${String(d.celular_contacto).replace(/[^\d+]/g, '')}`} style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}>
                     <span style={{ fontSize: 16 }}>📱</span>

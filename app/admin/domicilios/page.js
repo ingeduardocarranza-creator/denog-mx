@@ -707,25 +707,29 @@ const horariosDelDia = (fecha) => {
 
   return (
     <>
-    <div className="min-h-screen bg-gray-950 p-6">
+    <div style={{ minHeight: '100vh', background: 'var(--fondo)', color: 'var(--tinta)', fontFamily: "system-ui,-apple-system,'Segoe UI',sans-serif", padding: '28px 24px 64px' }}>
       <div className="max-w-4xl mx-auto">
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 }}>
+        {/* Barra superior, igual que Empacado */}
+        <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, marginBottom: 16, flexWrap: 'wrap' }}>
           <div>
-            <div style={{ color: 'var(--tinta)', fontSize: 22, fontWeight: 700 }}>🚚 Domicilios</div>
-            <div style={{ color: 'var(--w40)', fontSize: 13, marginTop: 2 }}>
-              {pendientes > 0 && <span style={{ color: 'var(--ambar)' }}>{pendientes} por confirmar · </span>}
-              {porPreparar > 0 && <span style={{ color: 'var(--ambar)' }}>{porPreparar} por preparar · </span>}
-              {preparados > 0 && <span style={{ color: 'var(--verde)' }}>{preparados} preparado{preparados !== 1 ? 's' : ''} · </span>}
-              {domicilios.length} domicilio{domicilios.length !== 1 ? 's' : ''} este día
-            </div>
+            <div style={{ fontSize: 13, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--w50)', fontWeight: 600, marginBottom: 6 }}>Panel Admin · Denog USA Compras</div>
+            <h1 style={{ margin: 0, fontSize: 34, fontWeight: 800, letterSpacing: '-0.02em' }}>Domicilios</h1>
           </div>
           {totalRepartidor > 0 && (
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ color: 'var(--w40)', fontSize: 10, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 4 }}>Pagar repartidor</div>
-              <div style={{ color: 'var(--ambar)', fontSize: 24, fontWeight: 800 }}>{fmt(totalRepartidor)}</div>
+            <div style={{ background: 'var(--sup)', border: '1px solid var(--w10)', borderRadius: 14, padding: '8px 16px', textAlign: 'right' }}>
+              <div style={{ color: 'var(--w50)', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em' }}>Pagar repartidor</div>
+              <div style={{ color: 'var(--tinta)', fontSize: 24, fontWeight: 800 }}>{fmt(totalRepartidor)}</div>
             </div>
           )}
+        </div>
+
+        {/* Resumen del día en etiquetas */}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
+          {pendientes > 0 && <span style={{ fontSize: 14, fontWeight: 700, padding: '5px 12px', borderRadius: 999, background: 'var(--ambar-suave)', color: 'var(--ambar-t)' }}>{pendientes} por confirmar</span>}
+          {porPreparar > 0 && <span style={{ fontSize: 14, fontWeight: 700, padding: '5px 12px', borderRadius: 999, background: 'var(--ambar-suave)', color: 'var(--ambar-t)' }}>{porPreparar} por preparar</span>}
+          {preparados > 0 && <span style={{ fontSize: 14, fontWeight: 700, padding: '5px 12px', borderRadius: 999, background: 'var(--verde-suave)', color: 'var(--verde-t)' }}>{preparados} preparado{preparados !== 1 ? 's' : ''}</span>}
+          <span style={{ fontSize: 14, fontWeight: 700, padding: '5px 12px', borderRadius: 999, background: 'var(--w05)', color: 'var(--w60)' }}>{domicilios.length} domicilio{domicilios.length !== 1 ? 's' : ''} este día</span>
         </div>
 
         {ticketListoDomicilio && envioTicketDomicilioEstado !== 'ok' && (
@@ -782,18 +786,18 @@ const horariosDelDia = (fecha) => {
           </div>
         )}
 
-        <div style={{ display: 'flex', gap: 10, marginBottom: 16 }}>
-          <div style={{ flex: 1, background: 'var(--w03)', border: '1px solid var(--w07)', borderRadius: 14, padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ color: 'var(--w40)', fontSize: 12 }}>📅</span>
+        <div style={{ display: 'flex', gap: 10, marginBottom: 18, flexWrap: 'wrap' }}>
+          <div style={{ flex: 1, minWidth: 180, minHeight: 48, background: 'var(--w05)', border: '1px solid var(--w14)', borderRadius: 12, padding: '0 14px', display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span style={{ fontSize: 16 }}>📅</span>
             <input type="date" value={fecha} onChange={e => setFecha(e.target.value)}
-              style={{ background: 'transparent', border: 'none', color: 'var(--tinta)', fontSize: 13, outline: 'none', cursor: 'pointer' }} />
+              style={{ background: 'transparent', border: 'none', color: 'var(--tinta)', fontSize: 15, fontWeight: 600, outline: 'none', cursor: 'pointer' }} />
           </div>
           <a href="/admin/domicilios/ruta"
-            style={{ background: 'var(--w05)', border: '1px solid var(--w10)', borderRadius: 12, padding: '10px 18px', color: 'var(--tinta)', fontSize: 13, fontWeight: 600, textDecoration: 'none', display: 'flex', alignItems: 'center' }}>
+            style={{ minHeight: 48, background: 'var(--w05)', border: '1px solid var(--w14)', borderRadius: 12, padding: '0 18px', color: 'var(--tinta)', fontSize: 15, fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center' }}>
             🗺️ Ruta del día
           </a>
           <button onClick={() => { setMostrarNuevo(!mostrarNuevo); setEntregasSeleccionadas([]); setPedidosCliente([]); setAnticiposCliente([]); setDireccionesCliente([]); setDireccionSeleccionadaId(null) }}
-            style={{ background: 'var(--marca)', border: 'none', borderRadius: 12, padding: '10px 18px', color: 'white', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+            style={{ minHeight: 48, background: 'var(--marca)', border: 'none', borderRadius: 12, padding: '0 18px', color: 'white', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
             + Nuevo domicilio
           </button>
         </div>
@@ -913,7 +917,7 @@ const horariosDelDia = (fecha) => {
             </div>
           )}
           {activos.map((d, idx) => (
-            <div key={d.id} style={{ background: 'var(--w03)', border: `1px solid ${d.estado === 'cancelado' ? 'rgba(248,113,113,0.15)' : d.estado === 'entregado' ? 'rgba(74,222,128,0.15)' : d.estado === 'en_camino' ? 'rgba(251,191,36,0.15)' : d.estado === 'confirmado' ? 'rgba(16,185,129,0.15)' : 'rgba(245,158,11,0.15)'}`, borderRadius: 16, padding: 12, marginBottom: 10, opacity: d.estado === 'cancelado' ? 0.5 : 1 }}>
+            <div key={d.id} style={{ background: 'var(--sup)', boxShadow: '0 1px 3px rgba(42,33,24,0.08)', border: `1px solid ${d.estado === 'en_camino' ? 'var(--ambar-borde)' : d.estado === 'confirmado' ? 'var(--verde-borde)' : 'var(--w10)'}`, borderRadius: 18, padding: 14, marginBottom: 10, opacity: d.estado === 'cancelado' ? 0.5 : 1 }}>
 
               {/* Encabezado: cliente y estado */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 8 }}>

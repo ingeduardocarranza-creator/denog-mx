@@ -48,6 +48,8 @@ export const metadata = {
     ],
     apple: '/apple-icon.png',
   },
+  // iPhone: al guardarlo en la pantalla de inicio se abre a pantalla completa.
+  appleWebApp: { capable: true, title: 'Denog', statusBarStyle: 'default' },
   other: {
     // Comprueba ante Meta que denog.mx es nuestro. Requisito para la
     // verificación del negocio, que a su vez es prerequisito de los permisos
@@ -57,6 +59,13 @@ export const metadata = {
     'facebook-domain-verification': 'blwyu8tnhwipg3rmz9fmv8959cedzv',
   },
 };
+
+export const viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',   // usa toda la pantalla del iPhone; el contenido respeta las zonas seguras
+  themeColor: '#c1553a',
+}
 
 export default function RootLayout({ children }) {
   return (

@@ -61,7 +61,7 @@ export default function ModoReparto({ domicilios, prep, fecha, nombre, totalAPag
     ? <span key={b.fecha}>{chip(`${b.bolsa.icon} Bolsa ${b.bolsa.label.toLowerCase()}`, b.bolsa.color, b.bolsa.fondo)}</span>
     : <span key={b.fecha}>{chip('Sin tipo de bolsa', 'var(--w50)', 'var(--w05)')}</span>)
 
-  const marco = { position: 'fixed', inset: 0, zIndex: 900, background: 'var(--sup, #fffaf3)', overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '16px 14px 40px', boxSizing: 'border-box' }
+  const marco = { position: 'fixed', inset: 0, zIndex: 900, background: 'var(--sup, #fffaf3)', overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: 'calc(16px + env(safe-area-inset-top)) 14px calc(40px + env(safe-area-inset-bottom))', boxSizing: 'border-box' }
 
   // ───────────── Pantalla 2: una parada ─────────────
   if (sel) {

@@ -43,7 +43,7 @@ export async function POST(req) {
   const corte = new Date(Date.now() - VIVO_SEGUNDOS * 1000).toISOString()
   const [{ data: pedidos, error }, { data: equipo }] = await Promise.all([
     supabase.from('pedidos')
-      .select('id, estado, tipo_empaque, apartado_fragil, cantidad')
+      .select('id, estado, tipo_empaque, apartado_fragil, cantidad, descripcion')
       .eq('entrega_id', entrega_id)
       .eq('pendiente_aprobacion', false),
     supabase.from('empacado_equipo')

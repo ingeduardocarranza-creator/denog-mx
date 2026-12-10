@@ -37,6 +37,7 @@ export default function Empacado() {
   // Se guarda en el navegador para que un refresco no borre el conteo.
   const [conteo, setConteo] = useState({})
   const [faltaContar, setFaltaContar] = useState(false)
+  const [editando, setEditando] = useState(null)   // { id, texto, guardando, error }
   const escribiendo = useRef(0)       // cambios míos en vuelo: el sondeo no los pisa
   const vivoRef = useRef({})
 
@@ -124,10 +125,10 @@ export default function Empacado() {
         let hubo = false
         const nuevos = actuales.map(x => {
           const n = slim.get(x.id)
-          if (n.estado !== x.estado || n.tipo_empaque !== x.tipo_empaque || !!n.apartado_fragil !== !!x.apartado_fragil || n.cantidad !== x.cantidad) {
+          if (n.estado !== x.estado || n.tipo_empaque !== x.tipo_empaque || !!n.apartado_fragil !== !!x.apartado_fragil || n.cantidad !== x.cantidad || n.descripcion !== x.descripcion) {
             hubo = true
             if (v.cliente && x.cliente_id === v.cliente.cliente_id) tocaActual = true
-            return { ...x, estado: n.estado, tipo_empaque: n.tipo_empaque, apartado_fragil: n.apartado_fragil, cantidad: n.cantidad }
+            return { ...x, estado: n.estado, tipo_empaque: n.tipo_empaque, apartado_fragil: n.apartado_fragil, cantidad: n.cantidad, descripcion: n.descripcion }
           }
           return x
         })
@@ -328,6 +329,16 @@ export default function Empacado() {
   }
 
   const quitarDeLista = (id) => setPedidos(prev => prev.filter(p => p.id !== id))
+
+  const guardarTitulo = async (item) => {
+    const texto = (editando?.texto || '').trim()
+    if (!texto) { setEditando(e => ({ ...e, error: 'Escribe el nombre del producto' })); return }
+    if (texto === item.descripcion) { setEditando(null); return }
+    setEditando(e => ({ ...e, guardando: true, error: '' }))
+    const data = await actualizarPedido(item, { descripcion: texto })
+    if (data?.ok) setEditando(null)
+    else setEditando(e => ({ ...e, guardando: false, error: data?.mensaje || 'No se pudo guardar. Intenta de nuevo.' }))
+  }
 
   const toggleFragil    = (p) => actualizarPedido(p, { apartado_fragil: !p.apartado_fragil })
   const toggleNoLlego   = (p) => actualizarPedido(p, { estado: p.estado === 'no_llego' ? 'comprado' : 'no_llego' })
@@ -705,7 +716,32 @@ export default function Empacado() {
                           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                             <FotoPedido url={fotos[item.id]} descripcion={item.descripcion} tam={72}
                               onAmpliar={fotos[item.id] ? () => setFotoModal({ url: fotos[item.id], descripcion: item.descripcion }) : null} />
-                            <div style={{ flex: 1, minWidth: 0, fontSize: 18, fontWeight: 700, lineHeight: 1.25, color: 'var(--tinta)' }}>{item.descripcion}</div>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              {editando?.id === item.id ? (
+                                <div>
+                                  <textarea value={editando.texto} autoFocus rows={2}
+                                    onChange={e => setEditando({ ...editando, texto: e.target.value, error: '' })}
+                                    style={{ width: '100%', boxSizing: 'border-box', fontSize: 17, fontWeight: 600, padding: '10px 12px', borderRadius: 10, border: `2px solid ${clay[500]}`, background: 'var(--sup)', color: 'var(--tinta)', fontFamily: 'inherit', resize: 'vertical' }} />
+                                  {editando.error && <div style={{ color: 'var(--rojo-t)', fontSize: 13, fontWeight: 700, marginTop: 4 }}>{editando.error}</div>}
+                                  <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                                    <button type="button" disabled={editando.guardando} onClick={() => guardarTitulo(item)}
+                                      style={{ flex: 1, minHeight: 46, borderRadius: 10, border: 'none', background: 'var(--verde)', color: '#fff', fontSize: 15, fontWeight: 800, cursor: 'pointer', opacity: editando.guardando ? 0.6 : 1 }}>
+                                      {editando.guardando ? 'Guardando…' : '✓ Guardar nombre'}
+                                    </button>
+                                    <button type="button" onClick={() => setEditando(null)}
+                                      style={{ minHeight: 46, padding: '0 16px', borderRadius: 10, border: '1px solid var(--w20)', background: 'transparent', color: 'var(--w60)', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>Cancelar</button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                                  <div style={{ flex: 1, minWidth: 0, fontSize: 18, fontWeight: 700, lineHeight: 1.25, color: 'var(--tinta)' }}>{item.descripcion}</div>
+                                  {item.estado !== 'Entregado' && (
+                                    <button type="button" aria-label="Corregir el nombre del producto" onClick={() => setEditando({ id: item.id, texto: item.descripcion || '', guardando: false, error: '' })}
+                                      style={{ flex: 'none', minWidth: 44, minHeight: 44, borderRadius: 10, border: '1px solid var(--w14)', background: 'var(--w05)', fontSize: 18, cursor: 'pointer' }}>✏️</button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
                             <div style={{ flex: 'none', minWidth: 60, textAlign: 'center', fontSize: 28, fontWeight: 900, padding: '6px 12px', borderRadius: 12,
                               background: n > 1 ? clay[500] : 'var(--azul-suave)', color: n > 1 ? '#fff' : 'var(--azul-t)', border: `2px solid ${n > 1 ? clay[500] : 'var(--azul-borde)'}` }}>×{n}</div>
                           </div>

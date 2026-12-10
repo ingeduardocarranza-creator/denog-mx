@@ -93,14 +93,9 @@ export default function PorAprobar({ embebido = false }) {
   // ventas de San Diego y otro de Arizona, se ajusta este panel entre una
   // tanda y otra — igual si Eduardo está aprobando hoy compras de ayer.
   const [config, setConfig] = useState({ tipo_cambio: '', impuesto_pct: '8.6', lugar_compra: 'Ross', entrega_id: '', fecha_compra: new Date().toISOString().slice(0, 10) })
-  // Navegación: "datos del día" y la ayuda se pueden plegar; los pedidos que ya
-  // llegaron completos se ven en una línea (solo los que estaban listos al
-  // cargar, para que una tarjeta no se encoja sola mientras la estás llenando).
+  // Navegación: "datos del día" y la ayuda se pueden plegar.
   const [datosAbiertos, setDatosAbiertos] = useState(true)
   const [ayudaAbierta, setAyudaAbierta] = useState(false)
-  const [compactos, setCompactos] = useState(() => new Set())
-  const [abiertas, setAbiertas] = useState({}) // { [id]: true } — tarjetas compactas que se abrieron
-  const [aprobandoTodos, setAprobandoTodos] = useState(false)
 
   const agregarTienda = () => {
     const nombre = tiendaNueva.trim()
@@ -140,12 +135,7 @@ export default function PorAprobar({ embebido = false }) {
       fetch('/api/clientes/listar').then(r => r.json()),
       fetch('/api/entregas').then(r => r.json()),
     ])
-    if (r.ok) {
-      const lista = r.pedidos.map(conNombreYTalla).sort((a, b) => new Date(a.creado_en) - new Date(b.creado_en))
-      setPedidos(lista)
-      setCompactos(new Set(lista.filter(x => faltantes(x).length === 0).map(x => x.id)))
-      setAbiertas({})
-    }
+    if (r.ok) setPedidos(r.pedidos.map(conNombreYTalla).sort((a, b) => new Date(a.creado_en) - new Date(b.creado_en)))
     if (c.ok) setClientes(c.clientes.filter(x => x.rol === 'cliente'))
     if (e.ok) setEntregas(e.entregas || [])
     setCargando(false)
@@ -259,15 +249,6 @@ export default function PorAprobar({ embebido = false }) {
   }
 
   const aprobar = p => guardar(p, { pendiente_aprobacion: false, estado: 'comprado' })
-  const aprobarListos = async lista => {
-    if (!config.tipo_cambio) { setDatosAbiertos(true); alert('Ingresa el tipo de cambio del día antes de aprobar.'); return }
-    if (!config.entrega_id) { setDatosAbiertos(true); alert('Selecciona la entrega antes de aprobar.'); return }
-    const total = lista.reduce((t, x) => t + calcular(x).venta, 0)
-    if (!confirm(`¿Aprobar ${lista.length} pedido${lista.length === 1 ? '' : 's'} listo${lista.length === 1 ? '' : 's'} por $${fmt(total)} MXN? Se registran como ventas reales.`)) return
-    setAprobandoTodos(true)
-    for (const x of lista) await aprobar(x)
-    setAprobandoTodos(false)
-  }
   const editar = p => guardar(p, { pendiente_aprobacion: true })
   const descartar = p => {
     if (!confirm('¿Descartar este registro? No se borra — queda marcado como descartado y desaparece de esta lista.')) return
@@ -454,7 +435,7 @@ export default function PorAprobar({ embebido = false }) {
         </div>
       </div>
 
-      <div style={{ maxWidth: 820, margin: '0 auto', padding: '24px 24px 110px' }}>
+      <div style={{ maxWidth: 820, margin: '0 auto', padding: '24px 24px 48px' }}>
         {visibles.length === 0 && (
           <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--w40)' }}>
             <div style={{ fontSize: 40, marginBottom: 10 }}>🎉</div>
@@ -499,32 +480,6 @@ export default function PorAprobar({ embebido = false }) {
                 setBusquedas(b => ({ ...b, [p.id]: res.cliente.nombre }))
                 setAltaClienteAbierta(a => ({ ...a, [p.id]: false }))
               } else alert('Error al crear cliente: ' + res.mensaje)
-            }
-
-            if (lista && compactos.has(p.id) && !abiertas[p.id]) {
-              const cli = clientes.find(c => c.id === p.cliente_id)?.nombre || '—'
-              return (
-                <div key={p.id} style={{ background: 'var(--w04)', border: `1px solid ${status.success.fg}40`, borderRadius: 14, padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 12 }}>
-                  {p.imagen_url_firmada
-                    ? <img src={p.imagen_url_firmada} alt="" onClick={() => setFotoModal({ url: p.imagen_url_firmada, descripcion: p.descripcion })}
-                        style={{ width: 46, height: 46, objectFit: 'cover', borderRadius: 8, cursor: 'zoom-in', flexShrink: 0 }} />
-                    : <div style={{ width: 46, height: 46, borderRadius: 8, border: '1px dashed var(--w20)', flexShrink: 0 }} />}
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {p._nombre || p.descripcion}
-                      {p._talla ? <span style={{ marginLeft: 8, background: 'var(--w08)', borderRadius: 6, padding: '1px 7px', fontSize: 11.5 }}>Talla {p._talla}</span> : null}
-                    </div>
-                    <div style={{ fontSize: 12, color: 'var(--w50)' }}>
-                      {cli} · {cant > 1 ? `${cant} × $${fmt(parseFloat(p.precio_venta) || 0)} = ` : ''}<strong style={{ color: 'var(--tinta)' }}>${fmt(venta)}</strong>
-                      {mensajes[p.id] && <span style={{ marginLeft: 8, color: mensajes[p.id].startsWith('Error') ? status.danger.fg : status.success.fg, fontWeight: 600 }}>{mensajes[p.id]}</span>}
-                    </div>
-                  </div>
-                  <button type="button" onClick={() => setAbiertas(a => ({ ...a, [p.id]: true }))}
-                    style={{ background: 'var(--w10)', color: 'var(--tinta)', border: 'none', borderRadius: 10, padding: '7px 12px', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}>Abrir</button>
-                  <button type="button" disabled={guardandoId === p.id || aprobandoTodos} onClick={() => aprobar(p)}
-                    style={{ background: status.success.fg, color: '#052e1f', border: 'none', borderRadius: 10, padding: '7px 14px', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', opacity: guardandoId === p.id ? 0.6 : 1 }}>✅ Aprobar</button>
-                </div>
-              )
             }
 
             return (
@@ -714,23 +669,6 @@ export default function PorAprobar({ embebido = false }) {
           })}
         </div>
       </div>
-
-      {/* Barra fija abajo: aprobar de un jalón todo lo que ya está completo. */}
-      {listas > 0 && (
-        <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 20, background: 'var(--fondo)', borderTop: '1px solid var(--w10)', padding: '12px 24px', boxShadow: '0 -6px 20px rgba(0,0,0,0.12)' }}>
-          <div style={{ maxWidth: 820, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 13, color: 'var(--w60)' }}>
-              <strong style={{ color: 'var(--tinta)' }}>{listas} de {visibles.length}</strong> completos
-              {visibles.length - listas > 0 && ` · faltan ${visibles.length - listas} por llenar`}
-            </span>
-            <button type="button" disabled={aprobandoTodos}
-              onClick={() => aprobarListos(visibles.filter(x => faltantes(x).length === 0))}
-              style={{ background: status.success.fg, color: '#052e1f', border: 'none', borderRadius: 12, padding: '10px 22px', fontSize: 14, fontWeight: 800, cursor: 'pointer', opacity: aprobandoTodos ? 0.6 : 1 }}>
-              {aprobandoTodos ? 'Aprobando…' : `✅ Aprobar los ${listas} listo${listas === 1 ? '' : 's'}`}
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Lightbox — mismo patrón que app/admin/empacado/page.js */}
       {fotoModal && (

@@ -96,6 +96,7 @@ export default function PorAprobar({ embebido = false }) {
   // Navegación: "datos del día" y la ayuda se pueden plegar.
   const [datosAbiertos, setDatosAbiertos] = useState(true)
   const [ayudaAbierta, setAyudaAbierta] = useState(false)
+  const [regenerandoId, setRegenerandoId] = useState(null)
 
   const agregarTienda = () => {
     const nombre = tiendaNueva.trim()
@@ -248,6 +249,28 @@ export default function PorAprobar({ embebido = false }) {
     setGuardandoId(null)
   }
 
+  // Vuelve a describir la foto con la IA (solo cambia lo que ves en pantalla;
+  // no se guarda nada hasta que des Guardar o Aprobar). La talla no se toca.
+  const regenerarDescripcion = async p => {
+    if (!p.imagen_url_firmada) return
+    setRegenerandoId(p.id)
+    try {
+      const res = await fetch('/api/pedidos/sugerir-nombre', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imagen_url: p.imagen_url_firmada }),
+      }).then(r => r.json())
+      if (res.ok && res.descripcion) {
+        editarNombreTalla(p.id, { _nombre: res.descripcion })
+        if (res.categoria) actualizarCampo(p.id, 'categoria', res.categoria)
+        setMensajes(m => ({ ...m, [p.id]: 'Descripción regenerada con IA — revisa y da Guardar o Aprobar.' }))
+      } else {
+        setMensajes(m => ({ ...m, [p.id]: 'Error IA: ' + (res.mensaje || 'sin respuesta') }))
+      }
+    } catch (err) {
+      setMensajes(m => ({ ...m, [p.id]: 'Error IA: ' + err.message }))
+    }
+    setRegenerandoId(null)
+  }
   const aprobar = p => guardar(p, { pendiente_aprobacion: false, estado: 'comprado' })
   const editar = p => guardar(p, { pendiente_aprobacion: true })
   const descartar = p => {
@@ -545,7 +568,15 @@ export default function PorAprobar({ embebido = false }) {
                 </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 120px', gap: 10, marginBottom: 10 }}>
                     <div>
-                      <label style={lbl}>Descripción</label>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <label style={lbl}>Descripción</label>
+                        {p.imagen_url_firmada && (
+                          <button type="button" disabled={regenerandoId === p.id} onClick={() => regenerarDescripcion(p)}
+                            style={{ background: 'none', border: 'none', color: clay[300], fontSize: 11.5, fontWeight: 700, cursor: 'pointer', padding: 0, marginBottom: 4, opacity: regenerandoId === p.id ? 0.6 : 1 }}>
+                            {regenerandoId === p.id ? 'Pensando…' : '✨ Regenerar con IA'}
+                          </button>
+                        )}
+                      </div>
                       <Campo as="textarea" value={p._nombre ?? p.descripcion ?? ''} onChange={e => editarNombreTalla(p.id, { _nombre: e.target.value })}
                         style={{ minHeight: 40, resize: 'vertical', fontWeight: 600 }} />
                     </div>

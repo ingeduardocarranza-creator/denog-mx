@@ -32,13 +32,24 @@ const pildora = (bg, color) => ({ background: bg, color, fontSize: 13, fontWeigh
 
 function Fila({ it }) {
   const n = it.cantidad || 1
+  const [grande, setGrande] = useState(false)
   const [fotoFalla, setFotoFalla] = useState(false)   // si la foto no carga, no deja un cuadro vacío
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderTop: '1px solid var(--w06)' }}>
       {it.foto && !fotoFalla && (
-        <div style={{ flex: 'none', width: 64, height: 64, borderRadius: 12, overflow: 'hidden', background: 'var(--w05)' }}>
+        <button type="button" onClick={() => setGrande(true)} aria-label="Ver foto grande"
+          style={{ flex: 'none', width: 64, height: 64, borderRadius: 12, overflow: 'hidden', background: 'var(--w05)', border: 'none', padding: 0, cursor: 'zoom-in' }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={it.foto} alt="" onError={() => setFotoFalla(true)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        </button>
+      )}
+      {grande && (
+        <div onClick={() => setGrande(false)}
+          style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'rgba(0,0,0,0.88)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 16, cursor: 'zoom-out' }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={it.foto} alt={it.nombre} style={{ maxWidth: '100%', maxHeight: '80vh', objectFit: 'contain', borderRadius: 14 }} />
+          <div style={{ color: 'white', fontSize: 16, fontWeight: 700, marginTop: 12, textAlign: 'center' }}>{it.nombre}{(it.cantidad || 1) > 1 ? ` ×${it.cantidad}` : ''}</div>
+          <div style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, marginTop: 6 }}>Toca para cerrar</div>
         </div>
       )}
       <div style={{ flex: 1, minWidth: 0, fontSize: 15.5, fontWeight: 600, color: 'var(--tinta)', lineHeight: 1.3 }}>

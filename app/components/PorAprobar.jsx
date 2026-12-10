@@ -37,7 +37,10 @@ const conNombreYTalla = p => {
   const { nombre, talla } = separarTalla(p.descripcion)
   return { ...p, _nombre: nombre, _talla: talla || '' }
 }
-const TALLAS_RAPIDAS = ['XS', 'S', 'M', 'L', 'XL', '2X']
+const TALLAS_ROPA = ['XS', 'S', 'M', 'L', 'XL', '2X', '3X']
+const TALLAS_CALZADO = ['5', '6', '7', '8', '9', '10', '11', '12']
+// Solo se muestran los botones que corresponden a la categoría (la talla la sigue llenando WhatsApp).
+const tallasRapidas = p => p.categoria === 'Calzado' ? TALLAS_CALZADO : p.categoria === 'Ropa' ? TALLAS_ROPA : []
 const lleva_talla = p => p.categoria === 'Ropa' || p.categoria === 'Calzado'
 
 // Mismas tiendas que "Captura en lote" (lote/page.js) — lugar_compra es un
@@ -529,7 +532,7 @@ export default function PorAprobar({ embebido = false }) {
                       <Campo value={p._talla || ''} placeholder="M · 10 · 7/8" onChange={e => editarNombreTalla(p.id, { _talla: e.target.value })}
                         style={{ fontWeight: 700, textAlign: 'center', ...(lleva_talla(p) && !String(p._talla || '').trim() ? { borderColor: status.warning.fg } : null) }} />
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 5 }}>
-                        {TALLAS_RAPIDAS.map(t => (
+                        {tallasRapidas(p).map(t => (
                           <button key={t} type="button" onClick={() => editarNombreTalla(p.id, { _talla: p._talla === t ? '' : t })}
                             style={{ fontSize: 11, fontWeight: 700, padding: '3px 7px', borderRadius: 6, cursor: 'pointer', border: '1px solid var(--w12)',
                               background: p._talla === t ? clay[500] : 'var(--w05)', color: p._talla === t ? '#fff' : 'var(--w60)' }}>{t}</button>

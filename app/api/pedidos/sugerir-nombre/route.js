@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { NextResponse } from 'next/server'
 import { requerirStaff } from '@/lib/auth/session'
 import { quitarTalla } from '@/lib/tallas'
+import { PROMPT_FOTO } from '@/lib/whatsapp/promptFoto'
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
 
@@ -14,7 +15,7 @@ export async function POST(req) {
   try {
     const message = await client.messages.create({
       model: 'claude-haiku-4-5-20251001',
-      max_tokens: 200,
+      max_tokens: 400,
       messages: [
         {
           role: 'user',
@@ -22,12 +23,7 @@ export async function POST(req) {
             { type: 'image', source: { type: 'url', url: imagen_url } },
             {
               type: 'text',
-              text: `Eres un asistente para una tienda de importaciones de EE.UU. (Ross, TJ Maxx, Marshalls, etc.).
-Analiza la foto de este producto y responde SOLO con JSON válido, sin texto adicional:
-{
-  "descripcion": "título descriptivo en español, máximo 60 caracteres, incluye marca si se ve, tipo de prenda/artículo y color. NO incluyas la talla: la talla la indica la clienta por WhatsApp y se agrega aparte",
-  "categoria": "una de estas opciones exactas: Ropa, Calzado, Comida / Snacks, Artículos de Hogar, Cuidado Personal, Electrónica, Juguetes, Otro"
-}`,
+              text: PROMPT_FOTO,
             },
           ],
         },

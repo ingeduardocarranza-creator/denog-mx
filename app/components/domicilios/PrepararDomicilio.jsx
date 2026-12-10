@@ -3,8 +3,8 @@ import { useState } from 'react'
 import { bolsaDe } from '../../../lib/domicilios/bolsas'
 
 // Preparación de un domicilio dentro de su tarjeta, al estilo del punto de
-// venta: un bloque por entrega con su bolsa, sus piezas y lo frágil. Sin avisos
-// extra. El admin solo agenda.
+// venta: un bloque por entrega con su bolsa, el número de piezas y lo frágil bien
+// visibles; al tocar la entrega se abren las piezas con sus fotos. El admin solo agenda.
 // `items` vienen de /api/domicilios/carga; `onMarcar(true|false)` guarda.
 
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
@@ -28,22 +28,57 @@ function agrupar(items) {
     .sort((a, b) => (a.fecha && b.fecha ? a.fecha.localeCompare(b.fecha) : a.fecha ? -1 : b.fecha ? 1 : 0))
 }
 
+const pildora = (bg, color) => ({ background: bg, color, fontSize: 14, fontWeight: 800, padding: '5px 12px', borderRadius: 999, whiteSpace: 'nowrap' })
+
 function Fila({ it }) {
   const n = it.cantidad || 1
   const [fotoFalla, setFotoFalla] = useState(false)   // si la foto no carga, no deja un cuadro vacío
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderTop: '1px solid var(--w06)' }}>
       {it.foto && !fotoFalla && (
-        <div style={{ flex: 'none', width: 52, height: 52, borderRadius: 10, overflow: 'hidden', background: 'var(--w05)' }}>
+        <div style={{ flex: 'none', width: 64, height: 64, borderRadius: 12, overflow: 'hidden', background: 'var(--w05)' }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={it.foto} alt="" onError={() => setFotoFalla(true)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
         </div>
       )}
       <div style={{ flex: 1, minWidth: 0, fontSize: 15.5, fontWeight: 600, color: 'var(--tinta)', lineHeight: 1.3 }}>
         {it.nombre}
-        {it.fragil && <span style={{ marginLeft: 8, fontSize: 12.5, fontWeight: 800, color: 'var(--ambar-t)' }}>⚠ Frágil</span>}
+        {it.fragil && <div style={{ marginTop: 4, fontSize: 13, fontWeight: 800, color: 'var(--ambar-t)' }}>⚠ Frágil</div>}
       </div>
-      <div style={{ flex: 'none', fontSize: 16, fontWeight: 800, color: 'var(--tinta)' }}>×{n}</div>
+      <div style={{ flex: 'none', fontSize: 18, fontWeight: 800, color: 'var(--tinta)' }}>×{n}</div>
+    </div>
+  )
+}
+
+function Entrega({ g }) {
+  const [abierta, setAbierta] = useState(false)
+  const ordenados = [...g.items.filter(i => i.fragil), ...g.items.filter(i => !i.fragil)]
+  const t = g.fecha ? bolsaDe(g.items) : null
+  const piezas = piezasDe(g.items)
+  const fragiles = piezasDe(g.items.filter(i => i.fragil))
+  return (
+    <div style={{ background: 'var(--sup, #fffaf3)', border: '1px solid var(--w10)', borderRadius: 16, marginBottom: 10, overflow: 'hidden' }}>
+      <button type="button" onClick={() => setAbierta(a => !a)}
+        style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 14, padding: '14px', background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
+        {/* Número de piezas, grande */}
+        <div style={{ flex: 'none', width: 68, height: 68, borderRadius: 16, background: 'var(--w05)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+          <span style={{ fontSize: 30, fontWeight: 900, lineHeight: 1, color: 'var(--tinta)' }}>{piezas}</span>
+          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--w50)', marginTop: 2 }}>{piezas === 1 ? 'pieza' : 'piezas'}</span>
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--tinta)' }}>{g.fecha ? `Entrega del ${diaMes(g.fecha)}` : g.titulo}</div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+            {t && <span style={pildora(t.fondo, t.color)}>{t.icon} {t.label}</span>}
+            {fragiles > 0 && <span style={pildora('rgba(251,191,36,0.25)', 'var(--ambar-t)')}>⚠ {plural(fragiles, 'frágil', 'frágiles')}</span>}
+          </div>
+        </div>
+        <span style={{ flex: 'none', fontSize: 22, color: 'var(--w40)' }}>{abierta ? '▴' : '▾'}</span>
+      </button>
+      {abierta && (
+        <div style={{ padding: '0 14px 8px' }}>
+          {ordenados.map(it => <Fila key={it.clave} it={it} />)}
+        </div>
+      )}
     </div>
   )
 }
@@ -61,27 +96,7 @@ export default function PrepararDomicilio({ preparado, items, onMarcar }) {
   return (
     <div style={{ marginBottom: 10 }}>
       {items.length === 0 && <div style={{ color: 'var(--w40)', fontSize: 14, padding: '6px 0' }}>Este domicilio no tiene piezas por preparar.</div>}
-
-      {grupos.map(g => {
-        const ordenados = [...g.items.filter(i => i.fragil), ...g.items.filter(i => !i.fragil)]
-        const t = g.fecha ? bolsaDe(g.items) : null
-        const piezas = piezasDe(g.items)
-        const fragiles = piezasDe(g.items.filter(i => i.fragil))
-        return (
-          <div key={g.k} style={{ background: 'var(--sup, #fffaf3)', border: '1px solid var(--w10)', borderRadius: 14, padding: '12px 14px', marginBottom: 10 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--tinta)' }}>{g.fecha ? `Entrega del ${diaMes(g.fecha)}` : g.titulo}</span>
-              {t && <span style={{ fontSize: 13.5, fontWeight: 700, padding: '4px 11px', borderRadius: 999, background: t.fondo, color: t.color }}>{t.icon} Bolsa {t.label.toLowerCase()}</span>}
-            </div>
-            <div style={{ fontSize: 14, color: 'var(--w60)', marginTop: 4 }}>
-              {plural(piezas, 'pieza', 'piezas')}{fragiles > 0 && <span style={{ color: 'var(--ambar-t)', fontWeight: 700 }}> · ⚠ {plural(fragiles, 'frágil', 'frágiles')}</span>}
-            </div>
-            <div style={{ marginTop: 8 }}>
-              {ordenados.map(it => <Fila key={it.clave} it={it} />)}
-            </div>
-          </div>
-        )
-      })}
+      {grupos.map(g => <Entrega key={g.k} g={g} />)}
 
       <button type="button" disabled={guardando} onClick={() => marcar(!preparado)}
         style={{ width: '100%', minHeight: 52, borderRadius: 12, cursor: 'pointer', fontSize: 16, fontWeight: 800, opacity: guardando ? 0.6 : 1,

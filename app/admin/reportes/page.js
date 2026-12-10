@@ -268,7 +268,10 @@ export default function Reportes() {
       fetch(`/api/reportes/pedidos?entrega_id=${entregaSeleccionada}&fotos=no`).then(r => r.json()),
       fetch(`/api/reportes/pagos?entrega_id=${entregaSeleccionada}`).then(r => r.json()),
     ])
-    const peds = (pedidosRes.ok ? pedidosRes.pedidos || [] : []).filter(p => p.estado !== 'no_llego')
+    // Mismo filtro que el estado de cuenta y Anticipos: lo que no llegó, se
+    // canceló o está pausado en Pendientes no cuenta como venta ni por cobrar.
+    const peds = (pedidosRes.ok ? pedidosRes.pedidos || [] : []).filter(p =>
+      p.estado !== 'no_llego' && p.estado !== 'Cancelado' && p.estado !== 'pendiente' && p.estado !== 'descartado')
     const pays = pagosRes.ok ? pagosRes.pagos || [] : []
     setRawPedidos(peds)
     setRawPagosEntrega(pays)

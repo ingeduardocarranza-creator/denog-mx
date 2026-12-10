@@ -2,14 +2,14 @@ import Anthropic from '@anthropic-ai/sdk'
 import { NextResponse } from 'next/server'
 import { requerirStaff } from '@/lib/auth/session'
 import { quitarTalla } from '@/lib/tallas'
-import { PROMPT_FOTO } from '@/lib/whatsapp/promptFoto'
+import { armarPromptFoto } from '@/lib/whatsapp/promptFoto'
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
 
 export async function POST(req) {
   if (!requerirStaff(req)) return NextResponse.json({ ok: false, mensaje: 'No autorizado' }, { status: 401 })
 
-  const { imagen_url } = await req.json()
+  const { imagen_url, texto: textoFoto } = await req.json()
   if (!imagen_url) return NextResponse.json({ ok: false, mensaje: 'imagen_url requerida' })
 
   try {
@@ -23,7 +23,7 @@ export async function POST(req) {
             { type: 'image', source: { type: 'url', url: imagen_url } },
             {
               type: 'text',
-              text: PROMPT_FOTO,
+              text: armarPromptFoto(textoFoto),
             },
           ],
         },

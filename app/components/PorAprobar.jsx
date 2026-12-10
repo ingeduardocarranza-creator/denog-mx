@@ -257,7 +257,8 @@ export default function PorAprobar({ embebido = false }) {
     try {
       const res = await fetch('/api/pedidos/sugerir-nombre', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imagen_url: p.imagen_url_firmada }),
+        // El texto que venía con la foto quedó guardado en notas; ahí viene la marca.
+        body: JSON.stringify({ imagen_url: p.imagen_url_firmada, texto: (/Texto que venía con la foto: "([\s\S]*?)"(?: · |$)/.exec(p.notas || '') || [])[1] || '' }),
       }).then(r => r.json())
       if (res.ok && res.descripcion) {
         editarNombreTalla(p.id, { _nombre: res.descripcion })

@@ -115,6 +115,10 @@ export default function Domicilios() {
     })
   }, [fecha])
 
+  // Orden de la ruta (id -> número de parada), solo de los domicilios que faltan
+  const [ordenRuta, setOrdenRuta] = useState({})
+  const [verTerminados, setVerTerminados] = useState(false)
+
   const cargar = async () => {
     setCargando(true)
     const res = await fetch(`/api/domicilios/listar?fecha=${fecha}`)
@@ -124,6 +128,10 @@ export default function Domicilios() {
     try {
       const c = await fetch(`/api/domicilios/carga?fecha=${fecha}`).then(r => r.json())
       if (c.ok) setPrep(Object.fromEntries(c.domicilios.map(x => [x.id, { items: x.items, preparado: x.preparado }])))
+    } catch {}
+    try {
+      const r = await fetch(`/api/domicilios/ruta?fecha=${fecha}`).then(r => r.json())
+      if (r.ok) setOrdenRuta(Object.fromEntries((r.paradas || []).map(p => [p.id, p.orden])))
     } catch {}
   }
 
@@ -514,6 +522,11 @@ const horariosDelDia = (fecha) => {
   }
 
   const fmt = (n) => `$${(n || 0).toLocaleString('es-MX')}`
+  // Lo que falta, en el orden de la ruta; lo ya terminado va aparte.
+  const terminados = domicilios.filter(d => d.estado === 'entregado' || d.estado === 'cancelado')
+  const activos = domicilios
+    .filter(d => d.estado !== 'entregado' && d.estado !== 'cancelado')
+    .sort((a, b) => (ordenRuta[a.id] ?? 999) - (ordenRuta[b.id] ?? 999))
   const totalRepartidor = domicilios.filter(d => d.costo_envio && d.estado !== 'cancelado').reduce((s, d) => s + (d.costo_envio || 0), 0)
   const pendientes = domicilios.filter(d => d.estado === 'pendiente').length
   const activosPrep = domicilios.filter(d => ['pendiente', 'confirmado', 'en_camino'].includes(d.estado) && prep[d.id])
@@ -893,18 +906,30 @@ const horariosDelDia = (fecha) => {
             No hay domicilios para este día
           </div>
         ) : (
-          domicilios.map(d => (
+          <>
+          {activos.length === 0 && (
+            <div style={{ background: 'rgba(74,222,128,0.12)', border: '1px solid rgba(74,222,128,0.4)', borderRadius: 14, padding: 18, textAlign: 'center', color: 'var(--verde)', fontSize: 17, fontWeight: 800, marginBottom: 10 }}>
+              🎉 Ya no falta ningún domicilio
+            </div>
+          )}
+          {activos.map((d, idx) => (
             <div key={d.id} style={{ background: 'var(--w03)', border: `1px solid ${d.estado === 'cancelado' ? 'rgba(248,113,113,0.15)' : d.estado === 'entregado' ? 'rgba(74,222,128,0.15)' : d.estado === 'en_camino' ? 'rgba(251,191,36,0.15)' : d.estado === 'confirmado' ? 'rgba(16,185,129,0.15)' : 'rgba(245,158,11,0.15)'}`, borderRadius: 16, padding: 12, marginBottom: 10, opacity: d.estado === 'cancelado' ? 0.5 : 1 }}>
 
               {/* Encabezado: cliente y estado */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 8 }}>
-                <div style={{ minWidth: 0 }}>
+                <div style={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
+                  {ordenRuta[d.id] && (
+                    <span style={{ flex: 'none', width: 38, height: 38, borderRadius: 19, background: idx === 0 ? 'var(--marca)' : 'var(--w10)', color: idx === 0 ? 'white' : 'var(--tinta)', fontSize: 18, fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{ordenRuta[d.id]}</span>
+                  )}
+                  <div style={{ minWidth: 0 }}>
+                  {idx === 0 && activos.length > 0 && ordenRuta[d.id] && <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--marca)', letterSpacing: 0.5 }}>👉 SIGUE</div>}
                   <div style={{ color: 'var(--tinta)', fontSize: 18, fontWeight: 800, lineHeight: 1.2 }}>{getNombreCliente(d)}</div>
                   {d.es_externo && (
                     <span style={{ display: 'inline-block', marginTop: 6, background: 'rgba(251,191,36,0.15)', color: 'var(--ambar-t)', fontSize: 13, fontWeight: 700, padding: '3px 10px', borderRadius: 8, border: '1px solid rgba(251,191,36,0.4)' }}>
                       🚲 Cliente externo
                     </span>
                   )}
+                  </div>
                 </div>
                 <span style={{ flexShrink: 0, fontSize: 14, fontWeight: 800, padding: '6px 12px', borderRadius: 999,
                   background: d.estado === 'cancelado' ? 'rgba(248,113,113,0.15)' : d.estado === 'entregado' || d.estado === 'confirmado' ? 'rgba(74,222,128,0.18)' : 'rgba(251,191,36,0.2)',
@@ -1025,7 +1050,30 @@ const horariosDelDia = (fecha) => {
               )}
 
             </div>
-          ))
+          ))}
+
+          {/* Ya terminados: aparte para que no se mezclen con la ruta */}
+          {terminados.length > 0 && (
+            <div style={{ marginTop: 18 }}>
+              <button type="button" onClick={() => setVerTerminados(v => !v)}
+                style={{ width: '100%', minHeight: 52, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 14px', borderRadius: 12, border: '1px solid var(--w10)', background: 'var(--w04)', cursor: 'pointer' }}>
+                <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--tinta)' }}>✅ Terminados · {terminados.length}</span>
+                <span style={{ fontSize: 20, color: 'var(--w40)' }}>{verTerminados ? '▴' : '▾'}</span>
+              </button>
+              {verTerminados && terminados.map(d => (
+                <div key={d.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, background: 'var(--w03)', border: '1px solid var(--w08)', borderRadius: 12, padding: '10px 14px', marginTop: 8, opacity: d.estado === 'cancelado' ? 0.6 : 1 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--tinta)' }}>{getNombreCliente(d)}</div>
+                    <div style={{ fontSize: 13, color: 'var(--w60)', marginTop: 2 }}>{d.horario}{d.colonia ? ` · ${d.colonia}` : ''}</div>
+                  </div>
+                  <span style={{ flex: 'none', fontSize: 14, fontWeight: 800, color: d.estado === 'cancelado' ? 'var(--rojo-t)' : 'var(--verde)' }}>
+                    {d.estado === 'cancelado' ? '❌ Cancelado' : '✅ Entregado'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+          </>
         )}
       </div>
     </div>

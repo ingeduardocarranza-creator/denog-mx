@@ -12,7 +12,11 @@ const supabase = createClient(
 )
 
 // Estados de pedido que no cuentan para lo que el cliente debe de esa entrega.
-const NO_COBRABLES = ['cancelado', 'no_llego']
+// 'no_llego' = artículo sin llegar; 'pendiente' = pausado a mano en Empacado.
+// Mismo criterio que el punto de venta y el estado de cuenta: mientras estén
+// en alguno de estos estados no suman al total ni a lo que se espera de
+// anticipo; en cuanto cambian a "llegó" (comprado/camino/listo) entran solos.
+const NO_COBRABLES = ['cancelado', 'no_llego', 'pendiente']
 
 // Devuelve todo lo que necesita la sesión de captura de una entrega:
 //

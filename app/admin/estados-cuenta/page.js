@@ -226,7 +226,10 @@ export default function EstadosCuenta() {
       fetch(`/api/reportes/pagos?cliente_id=${clienteId}`).then(r => r.json())
     ])
 
-    const pedidos = (pedsRes.pedidos || []).filter(p => p.estado !== 'no_llego')
+    // Mismo filtro que armarPorEntrega (lib/estadosCuenta/armar.js): lo que no
+    // llegó, se canceló o está pausado en Pendientes no se cobra ni se muestra.
+    const pedidos = (pedsRes.pedidos || []).filter(p =>
+      p.estado !== 'no_llego' && p.estado !== 'Cancelado' && p.estado !== 'pendiente' && p.estado !== 'descartado')
     const pagos = pagsRes.pagos || []
 
     const porEntrega = {}

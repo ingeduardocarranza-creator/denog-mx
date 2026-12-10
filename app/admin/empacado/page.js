@@ -38,6 +38,7 @@ export default function Empacado() {
   const [conteo, setConteo] = useState({})
   const [faltaContar, setFaltaContar] = useState(false)
   const [editando, setEditando] = useState(null)   // { id, texto, guardando, error }
+  const [editPiezas, setEditPiezas] = useState(null) // { id, n, guardando, error }
   const escribiendo = useRef(0)       // cambios míos en vuelo: el sondeo no los pisa
   const vivoRef = useRef({})
 
@@ -125,10 +126,10 @@ export default function Empacado() {
         let hubo = false
         const nuevos = actuales.map(x => {
           const n = slim.get(x.id)
-          if (n.estado !== x.estado || n.tipo_empaque !== x.tipo_empaque || !!n.apartado_fragil !== !!x.apartado_fragil || n.cantidad !== x.cantidad || n.descripcion !== x.descripcion) {
+          if (n.estado !== x.estado || n.tipo_empaque !== x.tipo_empaque || !!n.apartado_fragil !== !!x.apartado_fragil || n.cantidad !== x.cantidad || n.descripcion !== x.descripcion || n.precio_venta !== x.precio_venta || n.costo_mxn !== x.costo_mxn) {
             hubo = true
             if (v.cliente && x.cliente_id === v.cliente.cliente_id) tocaActual = true
-            return { ...x, estado: n.estado, tipo_empaque: n.tipo_empaque, apartado_fragil: n.apartado_fragil, cantidad: n.cantidad, descripcion: n.descripcion }
+            return { ...x, estado: n.estado, tipo_empaque: n.tipo_empaque, apartado_fragil: n.apartado_fragil, cantidad: n.cantidad, descripcion: n.descripcion, precio_venta: n.precio_venta, precio_usd: n.precio_usd, costo_mxn: n.costo_mxn, utilidad: n.utilidad }
           }
           return x
         })
@@ -338,6 +339,35 @@ export default function Empacado() {
     const data = await actualizarPedido(item, { descripcion: texto })
     if (data?.ok) setEditando(null)
     else setEditando(e => ({ ...e, guardando: false, error: data?.mensaje || 'No se pudo guardar. Intenta de nuevo.' }))
+  }
+
+  const $ = (n) => `$${Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+
+  // Cambia las piezas; el servidor reescala venta, costo y utilidad (son totales del renglón).
+  const guardarPiezas = async (item) => {
+    const n = editPiezas?.n
+    if (!Number.isInteger(n) || n < 1 || n > 99) { setEditPiezas(e => ({ ...e, error: 'Pon un número de 1 a 99' })); return }
+    if (n === (item.cantidad || 1)) { setEditPiezas(null); return }
+    setEditPiezas(e => ({ ...e, guardando: true, error: '' }))
+    escribiendo.current += 1
+    try {
+      const res = await fetch('/api/empacado/cantidad', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: item.id, cantidad: n }),
+      })
+      const data = await res.json()
+      if (data.ok) {
+        setPedidos(prev => prev.map(p => p.id === item.id ? { ...p, ...data.pedido } : p))
+        const limpio = { ...conteo }; delete limpio[item.id]; guardarConteo(limpio)
+        setEditPiezas(null)
+      } else {
+        setEditPiezas(e => ({ ...e, guardando: false, error: data.mensaje || 'No se pudo guardar. Intenta de nuevo.' }))
+      }
+    } catch {
+      setEditPiezas(e => ({ ...e, guardando: false, error: 'No se pudo guardar. Revisa tu conexión.' }))
+    } finally {
+      setTimeout(() => { escribiendo.current = Math.max(0, escribiendo.current - 1) }, 1500)
+    }
   }
 
   const toggleFragil    = (p) => actualizarPedido(p, { apartado_fragil: !p.apartado_fragil })
@@ -742,9 +772,51 @@ export default function Empacado() {
                                 </div>
                               )}
                             </div>
-                            <div style={{ flex: 'none', minWidth: 60, textAlign: 'center', fontSize: 28, fontWeight: 900, padding: '6px 12px', borderRadius: 12,
-                              background: n > 1 ? clay[500] : 'var(--azul-suave)', color: n > 1 ? '#fff' : 'var(--azul-t)', border: `2px solid ${n > 1 ? clay[500] : 'var(--azul-borde)'}` }}>×{n}</div>
+                            <button type="button" disabled={entregado} onClick={() => setEditPiezas({ id: item.id, n, guardando: false, error: '' })}
+                              aria-label="Cambiar la cantidad de piezas"
+                              style={{ flex: 'none', minWidth: 60, textAlign: 'center', fontSize: 28, fontWeight: 900, padding: '6px 12px', borderRadius: 12, cursor: entregado ? 'default' : 'pointer',
+                                background: n > 1 ? clay[500] : 'var(--azul-suave)', color: n > 1 ? '#fff' : 'var(--azul-t)', border: `2px solid ${n > 1 ? clay[500] : 'var(--azul-borde)'}` }}>
+                              ×{n}{!entregado && <div style={{ fontSize: 11, fontWeight: 700, marginTop: 1 }}>✏️ cambiar</div>}
+                            </button>
                           </div>
+
+                          {editPiezas?.id === item.id && (() => {
+                            const nv = editPiezas.n
+                            const ok = Number.isInteger(nv) && nv >= 1 && nv <= 99
+                            const unitVenta = item.precio_venta != null ? item.precio_venta / n : null
+                            const unitCosto = item.costo_mxn != null ? item.costo_mxn / n : null
+                            const fila = { display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 15, padding: '3px 0' }
+                            return (
+                              <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: 'var(--sup)', border: `2px solid ${clay[500]}` }}>
+                                <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 8 }}>¿Cuántas piezas son en realidad?</div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                  <button type="button" onClick={() => setEditPiezas({ ...editPiezas, n: Math.max(1, (ok ? nv : 1) - 1), error: '' })}
+                                    style={{ width: 56, height: 56, borderRadius: 12, border: '2px solid var(--w20)', background: 'var(--w05)', fontSize: 28, fontWeight: 800, cursor: 'pointer' }}>−</button>
+                                  <input type="number" inputMode="numeric" min={1} max={99} value={Number.isNaN(nv) ? '' : nv}
+                                    onChange={e => setEditPiezas({ ...editPiezas, n: e.target.value === '' ? NaN : parseInt(e.target.value, 10), error: '' })}
+                                    style={{ width: 90, height: 56, textAlign: 'center', fontSize: 28, fontWeight: 900, borderRadius: 12, border: `2px solid ${clay[500]}`, background: 'var(--sup)', color: 'var(--tinta)' }} />
+                                  <button type="button" onClick={() => setEditPiezas({ ...editPiezas, n: Math.min(99, (ok ? nv : 0) + 1), error: '' })}
+                                    style={{ width: 56, height: 56, borderRadius: 12, border: '2px solid var(--w20)', background: 'var(--w05)', fontSize: 28, fontWeight: 800, cursor: 'pointer' }}>+</button>
+                                </div>
+                                {ok && nv !== n && (unitVenta != null || unitCosto != null) && (
+                                  <div style={{ marginTop: 10, padding: '8px 12px', borderRadius: 10, background: 'var(--w04)' }}>
+                                    {unitVenta != null && <div style={fila}><span>Venta: {$(unitVenta)} por pieza × {nv}</span><b>{$(unitVenta * nv)} <span style={{ fontWeight: 500, color: 'var(--w50)' }}>(antes {$(item.precio_venta)})</span></b></div>}
+                                    {unitCosto != null && <div style={fila}><span>Costo: {$(unitCosto)} por pieza × {nv}</span><b>{$(unitCosto * nv)} <span style={{ fontWeight: 500, color: 'var(--w50)' }}>(antes {$(item.costo_mxn)})</span></b></div>}
+                                  </div>
+                                )}
+                                {item.estado === 'empacado' && ok && nv !== n && <div style={{ marginTop: 8, fontSize: 13, fontWeight: 700, color: 'var(--ambar)' }}>Este artículo ya estaba empacado: habrá que contar sus piezas otra vez.</div>}
+                                {editPiezas.error && <div style={{ marginTop: 8, fontSize: 13, fontWeight: 700, color: 'var(--rojo-t)' }}>{editPiezas.error}</div>}
+                                <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                                  <button type="button" disabled={editPiezas.guardando} onClick={() => guardarPiezas(item)}
+                                    style={{ flex: 1, minHeight: 50, borderRadius: 10, border: 'none', background: 'var(--verde)', color: '#fff', fontSize: 16, fontWeight: 800, cursor: 'pointer', opacity: editPiezas.guardando ? 0.6 : 1 }}>
+                                    {editPiezas.guardando ? 'Guardando…' : '✓ Guardar cantidad'}
+                                  </button>
+                                  <button type="button" onClick={() => setEditPiezas(null)}
+                                    style={{ minHeight: 50, padding: '0 16px', borderRadius: 10, border: '1px solid var(--w20)', background: 'transparent', color: 'var(--w60)', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>Cancelar</button>
+                                </div>
+                              </div>
+                            )
+                          })()}
 
                           {entregado ? (
                             <div style={{ marginTop: 10 }}>{etiquetaEntregado}</div>

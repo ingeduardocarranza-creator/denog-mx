@@ -980,14 +980,6 @@ const horariosDelDia = (fecha) => {
                 </div>
               )}
 
-              {/* Por pagar: una sola línea; el desglose sale al cobrar */}
-              {d.total ? (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, background: 'rgba(74,222,128,0.12)', border: '1px solid rgba(74,222,128,0.4)', borderRadius: 12, padding: '8px 12px', marginBottom: 8 }}>
-                  <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--w60)' }}>💵 Por pagar</span>
-                  <span style={{ fontSize: 22, fontWeight: 900, color: 'var(--tinta)' }}>{fmt(getTotalAPagar(d))}</span>
-                </div>
-              ) : null}
-
               {['pendiente', 'confirmado', 'en_camino'].includes(d.estado) && prep[d.id] && (
                 <PrepararDomicilio preparado={!!prep[d.id].preparado} items={prep[d.id].items} onMarcar={(v) => marcarPreparado(d.id, v)} />
               )}

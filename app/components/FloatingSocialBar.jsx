@@ -60,6 +60,10 @@ export default function FloatingSocialBar() {
   };
 
   // Bodega (Nogales) es una herramienta de trabajo: la barra tapaba botones.
+  // La portada (/) ya trae sus redes sociales en la sección 4 y sus puntos de
+  // navegación en el mismo lado: la barra flotante sobraba y se encimaba.
+  if (pathname === '/') return null;
+
   if (pathname?.startsWith('/admin') || pathname?.startsWith('/pos') || pathname?.startsWith('/bodega') || pathname?.startsWith('/pantalla')) return null;
 
   // El catálogo del Mercadito (/mercadito) tiene su propia barra fija de

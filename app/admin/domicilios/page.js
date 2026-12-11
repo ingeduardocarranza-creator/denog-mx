@@ -7,6 +7,23 @@ import PrepararDomicilio from '../../components/domicilios/PrepararDomicilio'
 import ResumenDomicilio from '../../components/domicilios/ResumenDomicilio'
 import CamposRutaDomicilio from '../../components/domicilios/CamposRutaDomicilio'
 
+// Marca como entregado lo de una entrega y AVISA si el servidor se negó.
+// Antes la respuesta se ignoraba: si se negaba (p. ej. por saldo), el
+// domicilio quedaba "entregado" pero sus pedidos no, y el ticket de entrega
+// salía con menos artículos de los que el cliente recibió.
+async function marcarEntregaEntregada(cliente_id, entrega_id) {
+  try {
+    const res = await fetch('/api/pedidos/actualizar-estado', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cliente_id, entrega_id, estado: 'Entregado' })
+    })
+    const dat = await res.json().catch(() => null)
+    return dat?.ok ? null : (dat?.mensaje || 'No se pudo marcar como entregado.')
+  } catch {
+    return 'No se pudo marcar como entregado (sin conexión).'
+  }
+}
+
 export default function Domicilios() {
   const [domicilios, setDomicilios] = useState([])
   const [fecha, setFecha] = useState(new Date().toISOString().split('T')[0])
@@ -54,7 +71,7 @@ export default function Domicilios() {
           })
         : await fetch('/api/whatsapp/enviar-ticket-entrega', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ cliente_id: ticket.clienteId }),
+            body: JSON.stringify({ cliente_id: ticket.clienteId, domicilio_id: ticket.domicilioId || null }),
           })
       const data = await res.json()
       setEnvioTicketDomicilioEstado(data.ok ? 'ok' : 'error')
@@ -325,11 +342,17 @@ const horariosDelDia = (fecha) => {
     }
 
     if (totalAPagar === 0) {
+      const fallas = []
       for (const entrega_id of (d.entrega_ids || [])) {
-        await fetch('/api/pedidos/actualizar-estado', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ cliente_id: d.cliente_id, entrega_id, estado: 'Entregado' })
-        })
+        const falla = await marcarEntregaEntregada(d.cliente_id, entrega_id)
+        if (falla) fallas.push(falla)
+      }
+      // Si algo no se pudo marcar, NO se cierra el domicilio ni se manda un
+      // ticket incompleto: se avisa para revisarlo.
+      if (fallas.length > 0) {
+        alert('⚠️ No se cerró el domicilio: ' + fallas.join(' '))
+        cargar()
+        return
       }
       await fetch('/api/domicilios/actualizar', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -339,7 +362,7 @@ const horariosDelDia = (fecha) => {
       // necesita su evidencia de entrega.
       if (d.cliente_id) {
         setEnvioTicketDomicilioEstado(null)
-        setTicketListoDomicilio({ transaccionId: null, clienteId: d.cliente_id, nombre: getNombreCliente(d) })
+        setTicketListoDomicilio({ transaccionId: null, clienteId: d.cliente_id, domicilioId: d.id, nombre: getNombreCliente(d) })
       }
       setCobrando(null)
       setModalMonto1(''); setModalDosMetodos(false); setModalMetodo1('Efectivo'); setModalRecibido(''); setModalMetodo2('Transferencia')
@@ -394,6 +417,7 @@ const horariosDelDia = (fecha) => {
       restante -= aplicarEnvio
     }
 
+    const fallasEntrega = []
     for (let i = 0; i < entregasOrdenadas.length; i++) {
       const entrega_id = entregasOrdenadas[i]
       const productosEntrega = (d.productos_detalle || []).filter(p => p.entrega_id === entrega_id)
@@ -413,11 +437,11 @@ const horariosDelDia = (fecha) => {
       // el bloque se saltaba entero y sus pedidos nunca pasaban a Entregado.
       // Le pasó a Yulissa Gutiérrez el 7 de septiembre.
       if (montoAplicar > 0) await cobrar(montoAplicar, { cliente_id: d.cliente_id, entrega_id })
-      await fetch('/api/pedidos/actualizar-estado', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cliente_id: d.cliente_id, entrega_id, estado: 'Entregado' })
-      })
+      const falla = await marcarEntregaEntregada(d.cliente_id, entrega_id)
+      if (falla) fallasEntrega.push(falla)
+    }
+    if (fallasEntrega.length > 0) {
+      alert('⚠️ El cobro quedó, pero no se pudo marcar todo como entregado: ' + fallasEntrega.join(' '))
     }
 
     // El folio se pide hasta aquí: cuando el cobro ya quedó. Si algo tronó a

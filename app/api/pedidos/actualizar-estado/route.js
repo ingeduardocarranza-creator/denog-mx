@@ -12,6 +12,16 @@ function horaLocal() {
   return p.replace(' ', 'T')
 }
 
+// Pedidos que todavía no están en la mano (no llegaron, se cancelaron o se
+// descartaron) NO se entregan ni cuentan para el saldo de lo que se lleva.
+// Mismo criterio que la lista de carga y la lista de domicilios. Antes se
+// contaban: si en la entrega había un pedido que aún no llegaba, el saldo
+// salía "pendiente", esta ruta se negaba, el POS no revisaba la respuesta y
+// los pedidos que SÍ se entregaron se quedaban sin marcar. Le pasó a
+// Patricia Kim el 11 de diciembre (folio E-77): se llevó 7 artículos y el
+// ticket solo mostró 2.
+const NO_EN_MANO = '("Cancelado","no_llego","pendiente","descartado")'
+
 export async function POST(req) {
   const sesion = requerirStaff(req)
   if (!sesion) return NextResponse.json({ ok: false, mensaje: 'No autorizado' }, { status: 401 })
@@ -25,6 +35,8 @@ export async function POST(req) {
       .select('precio_venta')
       .eq('cliente_id', cliente_id)
       .eq('entrega_id', entrega_id)
+      .eq('pendiente_aprobacion', false)
+      .not('estado', 'in', NO_EN_MANO)
 
     const { data: pagosEntrega } = await supabase
       .from('pagos')
@@ -56,12 +68,18 @@ export async function POST(req) {
     cambios.entregado_por = sesion.nombre || null
   }
 
-  const { error } = await supabase
+  let consulta = supabase
     .from('pedidos')
     .update(cambios)
     .eq('cliente_id', cliente_id)
     .eq('entrega_id', entrega_id)
+  // Al entregar, solo lo que de verdad va en la bolsa: el pedido que aún no
+  // llega no se marca como entregado.
+  if (estado === 'Entregado') {
+    consulta = consulta.eq('pendiente_aprobacion', false).not('estado', 'in', NO_EN_MANO)
+  }
+  const { data: marcados, error } = await consulta.select('id')
 
   if (error) return NextResponse.json({ ok: false, mensaje: error.message })
-  return NextResponse.json({ ok: true })
+  return NextResponse.json({ ok: true, marcados: (marcados || []).length })
 }

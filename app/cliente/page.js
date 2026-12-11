@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@supabase/supabase-js'
 import TarjetaCliente from '../components/cliente/TarjetaCliente'
+import LineaProducto from '../components/cliente/LineaProducto'
 import BotonCarrito from '../components/mercadito/BotonCarrito'
 
 const supabase = createClient(
@@ -124,29 +125,28 @@ export default function ClienteInicio() {
   }
 
   if (cargando) return (
-    <TarjetaCliente>
-      <div style={{ minHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{ color: 'rgba(42,33,24,0.4)', fontSize: 14 }}>Cargando...</div>
-      </div>
-    </TarjetaCliente>
+    <div style={{ minHeight: '100vh', background: 'radial-gradient(60% 50% at 8% 4%, rgba(63,95,154,0.14), transparent 70%), radial-gradient(55% 45% at 96% 100%, rgba(193,85,58,0.16), transparent 70%), linear-gradient(175deg,#fdfaf5 0,#fbf8f3 40%,#f5ecdf 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ color: 'rgba(42,33,24,0.45)', fontSize: 14 }}>Cargando...</div>
+    </div>
   )
 
   return (
-    <TarjetaCliente>
-      <div style={{ padding: '22px 20px 40px' }}>
+    <TarjetaCliente maxWidth={1100} plano>
+      <style>{`.cl-grid{display:grid;grid-template-columns:1fr;gap:0 26px}@media(min-width:900px){.cl-grid{grid-template-columns:1.15fr 1fr;align-items:start}}.cl-tile{transition:transform .22s ease,box-shadow .22s ease}.cl-tile:hover{transform:translateY(-4px)}.cl-prod{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:18px}@media(min-width:700px){.cl-prod{grid-template-columns:repeat(4,1fr)}}.cl-card{transition:transform .25s ease,box-shadow .25s ease}.cl-card:hover{transform:translateY(-6px);box-shadow:0 30px 56px rgba(120,80,50,.22)!important}`}</style>
+      <div style={{ paddingBottom: 40 }}>
 
         {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '10px 16px', borderRadius: 999, background: 'rgba(255,255,255,0.55)', backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)', border: '1px solid rgba(255,255,255,0.9)', boxShadow: '0 18px 44px rgba(120,80,50,0.14), inset 0 1px 0 #fff', marginBottom: 24 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <img src="/assets/wordmark-v2.png" alt="Denog" width={52} height={47} style={{ width: 52, height: 'auto', filter: 'drop-shadow(0 4px 10px rgba(63,95,154,.28))' }} />
+            <img src="/assets/wordmark-v2.png" alt="Denog" width={52} height={47} style={{ width: 48, height: 'auto', filter: 'drop-shadow(0 4px 10px rgba(63,95,154,.28))' }} />
             <div>
-              <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 19, lineHeight: 1.1, ...fk }}>USA Compras</div>
-              <div style={{ color: '#c1553a', fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', marginTop: 2 }}>MY HAPPY SHOPPING</div>
+              <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 18, lineHeight: 1.1, ...fk }}>USA Compras</div>
+              <div style={{ color: '#c1553a', fontSize: 9.5, fontWeight: 700, letterSpacing: '0.1em', marginTop: 2 }}>MY HAPPY SHOPPING</div>
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <BotonCarrito />
-            <button onClick={salir} style={{ ...vidrio, color: '#2a2118', fontSize: 13, fontWeight: 700, borderRadius: 12, padding: '9px 16px', cursor: 'pointer', fontFamily: 'inherit' }}>
+            <button onClick={salir} style={{ background: 'rgba(255,255,255,0.85)', border: '1px solid #fff', boxShadow: '0 4px 12px rgba(120,80,50,0.1)', color: '#2a2118', fontSize: 13, fontWeight: 700, borderRadius: 12, padding: '9px 16px', cursor: 'pointer', fontFamily: 'inherit' }}>
               Salir
             </button>
           </div>
@@ -154,11 +154,12 @@ export default function ClienteInicio() {
 
         {/* Saludo */}
         <div style={{ color: 'rgba(42,33,24,0.7)', fontSize: 15, marginBottom: 2 }}>Hola 👋</div>
-        <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 27, marginBottom: 10, lineHeight: 1.1, ...fk }}>{cliente?.nombre}</div>
+        <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 32, marginBottom: 12, lineHeight: 1.1, ...fk }}>{cliente?.nombre}</div>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(193,85,58,0.1)', border: '1.5px solid rgba(193,85,58,0.4)', color: '#a3432b', borderRadius: 999, padding: '6px 14px', fontSize: 13, fontWeight: 700, marginBottom: 20 }}>
           ● Happy Shopper
         </div>
 
+        <div className="cl-grid"><div>
         {/* Próxima entrega + total */}
         <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg,#c1553a 0%,#a3432b 100%)', borderRadius: 24, padding: 22, marginBottom: 22, boxShadow: '0 18px 40px rgba(193,85,58,.32)' }}>
           <div style={{ position: 'absolute', right: -40, top: -40, width: 150, height: 150, borderRadius: '50%', background: 'rgba(255,255,255,0.1)' }} />
@@ -266,9 +267,8 @@ export default function ClienteInicio() {
                   {isOpen(`e_${g.entrega_id}`) && (
                     <div style={{ padding: '8px 12px 4px' }}>
                       {g.items.map((p, i) => (
-                        <div key={i} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                          <div style={{ fontSize: 12.5, color: '#2a2118' }}>{p.cantidad}x {p.descripcion}</div>
-                          <div style={{ fontSize: 12.5, fontWeight: 700, color: '#2a2118', flexShrink: 0, marginLeft: 8 }}>{money(p.precio_venta)}</div>
+                        <div key={i} style={{ marginBottom: 8 }}>
+                          <LineaProducto foto={p.imagen_url_firmada || p.imagen_url} descripcion={p.descripcion} cantidad={p.cantidad} precio={p.precio_venta} fragil={p.apartado_fragil} tamFoto={40} />
                         </div>
                       ))}
                     </div>
@@ -293,9 +293,8 @@ export default function ClienteInicio() {
                     <div style={{ padding: '8px 12px 4px' }}>
                       {(dom.mercadito_detalle || []).map((mp, i) =>
                         (mp.items || []).map((it, j) => (
-                          <div key={`${i}-${j}`} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                            <div style={{ fontSize: 12.5, color: '#2a2118' }}>{it.cantidad}x {it.nombre}</div>
-                            <div style={{ fontSize: 12.5, fontWeight: 700, color: '#2a2118', flexShrink: 0, marginLeft: 8 }}>{money((it.precio_unitario||0)*(it.cantidad||0))}</div>
+                          <div key={`${i}-${j}`} style={{ marginBottom: 8 }}>
+                            <LineaProducto foto={it.imagen_url} descripcion={it.nombre} cantidad={it.cantidad} precio={(it.precio_unitario||0)*(it.cantidad||0)} fragil={it.apartado_fragil} tamFoto={40} />
                           </div>
                         ))
                       )}
@@ -335,24 +334,26 @@ export default function ClienteInicio() {
           )
         })}
 
+        </div><div>
         {/* Qué quieres hacer */}
         <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 17, marginBottom: 12, ...fk }}>¿Qué quieres hacer?</div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 26 }}>
-          <button onClick={() => router.push('/cliente/domicilio')} style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: 14, background: 'linear-gradient(135deg,#c1553a,#a3432b)', border: 'none', borderRadius: 18, padding: '16px 18px', minHeight: 56, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', boxShadow: '0 10px 26px rgba(193,85,58,.32)' }}>
+          <button className="cl-tile" onClick={() => router.push('/cliente/domicilio')} style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: 14, background: 'linear-gradient(135deg,#c1553a,#a3432b)', border: 'none', borderRadius: 18, padding: '16px 18px', minHeight: 56, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', boxShadow: '0 10px 26px rgba(193,85,58,.32)' }}>
             <div style={{ fontSize: 24 }}>🚚</div>
             <div style={{ color: '#fff', fontSize: 16, fontWeight: 700, flex: 1 }}>Pedir domicilio</div>
             <div style={{ color: 'rgba(255,255,255,0.8)', fontSize: 18 }}>›</div>
           </button>
-          <button onClick={() => router.push('/cliente/historial')} style={{ ...vidrio, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, borderRadius: 18, padding: '14px 16px', minHeight: 84, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
+          <button className="cl-tile" onClick={() => router.push('/cliente/historial')} style={{ ...vidrio, boxShadow: '0 14px 30px rgba(120,80,50,0.14), inset 0 1px 0 #fff', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, borderRadius: 18, padding: '14px 16px', minHeight: 104, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
             <div style={{ fontSize: 22 }}>🧾</div>
             <div style={{ color: '#2a2118', fontSize: 14.5, fontWeight: 600 }}>Historial de compras</div>
           </button>
-          <a href="https://wa.me/526625486432" target="_blank" rel="noreferrer" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, background: '#25D366', borderRadius: 18, padding: '14px 16px', minHeight: 84, textDecoration: 'none', boxShadow: '0 10px 24px rgba(37,211,102,.28)' }}>
+          <a className="cl-tile" href="https://wa.me/526625486432" target="_blank" rel="noreferrer" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, background: '#25D366', borderRadius: 18, padding: '14px 16px', minHeight: 104, textDecoration: 'none', boxShadow: '0 10px 24px rgba(37,211,102,.28)' }}>
             <div style={{ fontSize: 22 }}>💬</div>
             <div style={{ color: '#fff', fontSize: 14.5, fontWeight: 700 }}>Escríbenos por WhatsApp</div>
           </a>
         </div>
 
+        </div></div>
         {/* Tu Mercadito */}
         {productosDestacados.length > 0 && (
           <>
@@ -361,9 +362,9 @@ export default function ClienteInicio() {
               <button onClick={() => router.push('/mercadito')} style={{ background: 'none', border: 'none', color: '#a3432b', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>Ver todo →</button>
             </div>
             <div style={{ color: 'rgba(42,33,24,0.6)', fontSize: 12.5, marginTop: -6, marginBottom: 12 }}>Productos listos para agregar a tu próxima entrega o de entrega inmediata</div>
-            <div style={{ display: 'flex', gap: 12, overflowX: 'auto', marginBottom: 14, padding: '2px 2px 8px', scrollbarWidth: 'none' }}>
+            <div className="cl-prod">
               {productosDestacados.map((p, k) => (
-                <button key={p.id} onClick={() => router.push(`/mercadito/producto/${p.id}`)} style={{ ...vidrio, position: 'relative', flex: 'none', width: 148, borderRadius: 18, padding: 10, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
+                <button key={p.id} onClick={() => router.push(`/mercadito/producto/${p.id}`)} className="cl-card" style={{ ...vidrio, boxShadow: '0 16px 36px rgba(120,80,50,0.15), inset 0 1px 0 #fff', position: 'relative', borderRadius: 22, padding: 10, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
                   {p.imagen_url && k < 2 && (
                     <span style={{ position: 'absolute', top: 16, left: 16, zIndex: 1, background: '#c1553a', color: '#fff', fontSize: 9.5, fontWeight: 800, letterSpacing: '0.06em', padding: '3px 8px', borderRadius: 999 }}>NUEVO</span>
                   )}

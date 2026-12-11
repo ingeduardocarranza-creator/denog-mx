@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server'
-import { requerirStaff } from '@/lib/auth/session'
+import { requerirSesion } from '@/lib/auth/session'
 import { dentroDeHermosillo } from '@/lib/domicilios/geocodificar'
 
 // POST { placeId, token } -> calle y número, colonia y coordenadas exactas del lugar elegido.
 // Esta llamada cierra la sesión de autocompletado (solo campos "Essentials").
 export async function POST(req) {
-  if (!requerirStaff(req)) return NextResponse.json({ ok: false, mensaje: 'No autorizado' }, { status: 401 })
+  if (!requerirSesion(req)) return NextResponse.json({ ok: false, mensaje: 'No autorizado' }, { status: 401 })
   try {
     const { placeId, token } = await req.json()
     const apiKey = process.env.GOOGLE_MAPS_API_KEY

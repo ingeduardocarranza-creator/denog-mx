@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server'
-import { requerirStaff } from '@/lib/auth/session'
+import { requerirSesion } from '@/lib/auth/session'
 
 // POST { q, token } -> sugerencias de direcciones de Hermosillo (Google Places Autocomplete, API nueva).
 // El token de sesión agrupa lo que se teclea con la selección final (ver /api/domicilios/lugar).
 export async function POST(req) {
-  if (!requerirStaff(req)) return NextResponse.json({ ok: false, mensaje: 'No autorizado' }, { status: 401 })
+  if (!requerirSesion(req)) return NextResponse.json({ ok: false, mensaje: 'No autorizado' }, { status: 401 })
   try {
     const { q, token } = await req.json()
     const apiKey = process.env.GOOGLE_MAPS_API_KEY

@@ -3,6 +3,9 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@supabase/supabase-js'
 import TarjetaCliente from '../../components/cliente/TarjetaCliente'
+import BuscadorDireccion from '../../components/domicilios/BuscadorDireccion'
+import ResumenDomicilio from '../../components/domicilios/ResumenDomicilio'
+import { horariosDelDia } from '../../../lib/domicilios/horarios'
 import BotonCarrito from '../../components/mercadito/BotonCarrito'
 
 const supabase = createClient(
@@ -10,10 +13,6 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
 )
 
-const HORARIOS = [
-  { value: '12-3', label: '12:00 pm – 3:00 pm' },
-  { value: '3-5',  label: '3:00 pm – 5:00 pm' },
-]
 
 const DIAS_SEMANA = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb']
 const MESES_CORTO = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic']
@@ -40,7 +39,7 @@ const fk = { fontFamily: 'var(--font-baloo2)' }
 const cristal = { background: 'rgba(255,255,255,0.62)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', border: '1px solid rgba(255,255,255,0.95)', boxShadow: '0 14px 36px rgba(120,80,50,0.12), inset 0 1px 0 #fff' }
 const inputStyle = { width: '100%', background: 'rgba(255,255,255,0.85)', border: '1px solid #fff', boxShadow: 'inset 0 1px 3px rgba(120,80,50,0.1)', borderRadius: 14, padding: '12px 14px', color: '#2a2118', fontSize: 14.5, marginBottom: 12, outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' }
 
-const FORM_VACIO = { alias: '', calle: '', colonia: '', entre_calles: '', referencias: '', instrucciones_acceso: '', celular: '' }
+const FORM_VACIO = { alias: '', calle: '', colonia: '', entre_calles: '', referencias: '', instrucciones_acceso: '', celular: '', lat: '', lng: '' }
 
 export default function Domicilio() {
   const [cliente, setCliente] = useState(null)
@@ -162,7 +161,7 @@ export default function Domicilio() {
       const res = await fetch('/api/clientes/direcciones', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cliente_id: cliente.id, alias: form.alias || null, direccion: form.calle, colonia: form.colonia, entre_calles: form.entre_calles, referencias: form.referencias, instrucciones_acceso: form.instrucciones_acceso, celular_contacto: form.celular }),
+        body: JSON.stringify({ lat: form.lat === '' ? null : Number(form.lat), lng: form.lng === '' ? null : Number(form.lng), cliente_id: cliente.id, alias: form.alias || null, direccion: form.calle, colonia: form.colonia, entre_calles: form.entre_calles, referencias: form.referencias, instrucciones_acceso: form.instrucciones_acceso, celular_contacto: form.celular }),
       }).then(r => r.json())
       if (res.ok) {
         const nuevas = [res.direccion, ...direcciones]
@@ -229,7 +228,7 @@ export default function Domicilio() {
         direccion: dir.direccion, colonia: dir.colonia,
         referencias: dir.referencias || '', entre_calles: dir.entre_calles || '', instrucciones_acceso: dir.instrucciones_acceso || '', direccion_id: dir.id, lat: typeof dir.lat === 'number' ? dir.lat : null, lng: typeof dir.lng === 'number' ? dir.lng : null, celular_contacto: dir.celular_contacto || '',
         fecha_preferida: fechaSeleccionada || null,
-        horario: HORARIOS.find(h => h.value === horario)?.label || horario,
+        horario,
         notas, distancia_km: null, costo_envio: null, subtotal: seleccionTotal, total: null,
       }),
     }).then(r => r.json())
@@ -655,12 +654,16 @@ export default function Domicilio() {
                   <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 15 }}>Nueva dirección</div>
                   <button onClick={() => { setMostrarFormNueva(false); setForm(FORM_VACIO); setError('') }} style={{ color: 'rgba(42,33,24,0.4)', fontSize: 13, fontWeight: 700, background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>Cancelar</button>
                 </div>
+                <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>🔎 Busca tu dirección</div>
+                <div style={{ marginBottom: 14 }}>
+                  <BuscadorDireccion onSelect={(l) => setForm(f => ({ ...f, calle: l.direccion || f.calle, colonia: l.colonia || f.colonia, lat: l.lat ?? '', lng: l.lng ?? '' }))} />
+                </div>
                 <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>Nombre / alias (opcional)</div>
                 <input value={form.alias} onChange={e => setForm(f => ({...f, alias: e.target.value}))} placeholder="Ej: Casa, Trabajo, Mamá" style={inputStyle} />
                 <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>Calle y número *</div>
-                <input value={form.calle} onChange={e => setForm(f => ({...f, calle: e.target.value}))} placeholder="Ej: Blvd. Morelos #432" style={inputStyle} />
+                <input value={form.calle} onChange={e => setForm(f => ({...f, calle: e.target.value, lat: '', lng: ''}))} placeholder="Ej: Blvd. Morelos #432" style={inputStyle} />
                 <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>Colonia *</div>
-                <input value={form.colonia} onChange={e => setForm(f => ({...f, colonia: e.target.value}))} placeholder="Ej: Villa del Real" style={inputStyle} />
+                <input value={form.colonia} onChange={e => setForm(f => ({...f, colonia: e.target.value, lat: '', lng: ''}))} placeholder="Ej: Villa del Real" style={inputStyle} />
                 <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>Entre calles</div>
                 <input value={form.entre_calles} onChange={e => setForm(f => ({...f, entre_calles: e.target.value}))} placeholder="Ej: Pino y Cedro" style={inputStyle} />
                 <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>Referencias</div>
@@ -688,7 +691,7 @@ export default function Domicilio() {
                 const iso = isoFecha(d)
                 const activo = fechaSeleccionada === iso
                 return (
-                  <div key={iso} onClick={() => setFechaSeleccionada(iso)}
+                  <div key={iso} onClick={() => { setFechaSeleccionada(iso); setHorario('') }}
                     style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', background: activo ? '#c1553a' : '#fff', border: activo ? '2px solid #c1553a' : '1.5px solid rgba(0,0,0,0.08)', borderRadius: 14, padding: '10px 14px', cursor: 'pointer', minWidth: 58 }}>
                     <div style={{ fontSize: 11, fontWeight: 600, color: activo ? '#fff' : 'rgba(42,33,24,0.5)', textTransform: 'uppercase' }}>{DIAS_SEMANA[d.getDay()]}</div>
                     <div style={{ fontSize: 20, fontWeight: 800, color: activo ? '#fff' : '#2a2118', margin: '2px 0' }}>{d.getDate()}</div>
@@ -700,13 +703,28 @@ export default function Domicilio() {
 
             {/* Horario */}
             <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 15, marginBottom: 10 }}>Horario de entrega</div>
-            {HORARIOS.map(h => (
-              <div key={h.value} onClick={() => setHorario(h.value)}
-                style={{ ...cristal, border: horario === h.value ? '2px solid #c1553a' : '1.5px solid rgba(0,0,0,0.08)', borderRadius: 14, padding: '15px 16px', marginBottom: 10, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div style={{ flex: 'none', width: 20, height: 20, borderRadius: 10, border: horario === h.value ? '6px solid #c1553a' : '2px solid rgba(0,0,0,0.2)', background: '#fff' }} />
-                <div style={{ fontSize: 15, color: '#2a2118', fontWeight: horario === h.value ? 700 : 400 }}>{h.label}</div>
+            {horariosDelDia(fechaSeleccionada).length === 0 && (
+              <div style={{ color: 'rgba(42,33,24,0.5)', fontSize: 13, marginBottom: 10 }}>Elige primero un día de entrega.</div>
+            )}
+            {horariosDelDia(fechaSeleccionada).map(h => (
+              <div key={h} onClick={() => setHorario(h)}
+                style={{ ...cristal, border: horario === h ? '2px solid #c1553a' : '1px solid rgba(255,255,255,0.95)', borderRadius: 16, padding: '15px 16px', marginBottom: 10, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div style={{ flex: 'none', width: 20, height: 20, borderRadius: 10, border: horario === h ? '6px solid #c1553a' : '2px solid rgba(0,0,0,0.2)', background: '#fff' }} />
+                <div style={{ fontSize: 15, color: '#2a2118', fontWeight: horario === h ? 700 : 400 }}>{h}</div>
               </div>
             ))}
+
+            {/* Resumen del domicilio */}
+            {(() => {
+              const dirSel = direcciones.find(d => d.id === dirIdSeleccionada)
+              if (!dirSel) return null
+              return (
+                <div style={{ ...cristal, borderRadius: 20, padding: 16, marginTop: 18 }}>
+                  <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 15, marginBottom: 6 }}>🧾 Resumen de tu domicilio</div>
+                  <ResumenDomicilio direccion={dirSel.direccion} colonia={dirSel.colonia} entregas={entregasSeleccionadas.map(e => ({ entrega_id: e.entrega_id, total: e.total }))} anticipos={pagos} />
+                </div>
+              )
+            })()}
 
             {/* Notas */}
             <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 15, marginTop: 18, marginBottom: 10 }}>Notas (opcional)</div>

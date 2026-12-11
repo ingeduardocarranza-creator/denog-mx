@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@supabase/supabase-js'
 import TarjetaCliente from '../components/cliente/TarjetaCliente'
 import LineaProducto from '../components/cliente/LineaProducto'
+import FechaEntrega from '../components/cliente/FechaEntrega'
 import AvisosSinLlegar from '../components/cliente/AvisosSinLlegar'
 import BotonCarrito from '../components/mercadito/BotonCarrito'
 
@@ -146,7 +147,7 @@ export default function ClienteInicio() {
 
   return (
     <TarjetaCliente maxWidth={1100} plano>
-      <style>{`.cl-grid{display:grid;grid-template-columns:1fr;gap:0 26px}@media(min-width:900px){.cl-grid{grid-template-columns:1.15fr 1fr;align-items:stretch}}.cl-ent{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:18px;margin-bottom:18px;align-items:start}.cl-ent>div{margin-bottom:0!important}.cl-tile{transition:transform .22s ease,box-shadow .22s ease}.cl-tile:hover{transform:translateY(-4px)}.cl-prod{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:18px}@media(min-width:700px){.cl-prod{grid-template-columns:repeat(4,1fr)}}.cl-card{transition:transform .25s ease,box-shadow .25s ease}.cl-card:hover{transform:translateY(-6px);box-shadow:0 30px 56px rgba(120,80,50,.22)!important}`}</style>
+      <style>{`.cl-grid{display:grid;grid-template-columns:1fr;gap:16px 26px;margin-bottom:28px}@media(min-width:900px){.cl-grid{grid-template-columns:1.15fr 1fr;align-items:stretch}}.cl-ent{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:18px;margin-bottom:18px;align-items:stretch}.cl-ent>div{margin-bottom:0!important;display:flex;flex-direction:column}.cl-tile{transition:transform .22s ease,box-shadow .22s ease}.cl-tile:hover{transform:translateY(-4px)}.cl-prod{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:18px}@media(min-width:700px){.cl-prod{grid-template-columns:repeat(4,1fr)}}.cl-card{transition:transform .25s ease,box-shadow .25s ease}.cl-card:hover{transform:translateY(-6px);box-shadow:0 30px 56px rgba(120,80,50,.22)!important}`}</style>
       <div style={{ paddingBottom: 40 }}>
 
         {/* Header */}
@@ -173,9 +174,9 @@ export default function ClienteInicio() {
           ● Happy Shopper
         </div>
 
-        <div className="cl-grid"><div>
+        <div className="cl-grid"><div style={{ display: 'flex' }}>
         {/* Total a pagar */}
-        <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg,#c1553a 0%,#a3432b 100%)', borderRadius: 24, padding: 22, marginBottom: 22, boxShadow: '0 18px 40px rgba(193,85,58,.32)' }}>
+        <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg,#c1553a 0%,#a3432b 100%)', borderRadius: 24, padding: 24, flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', boxShadow: '0 18px 40px rgba(193,85,58,.32)' }}>
           <div style={{ position: 'absolute', right: -40, top: -40, width: 150, height: 150, borderRadius: '50%', background: 'rgba(255,255,255,0.1)' }} />
           <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' }}>
             <div>
@@ -194,8 +195,7 @@ export default function ClienteInicio() {
 
         </div><div>
         {/* Qué quieres hacer */}
-        <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 17, marginBottom: 12, ...fk }}>¿Qué quieres hacer?</div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 26 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gridTemplateRows: 'auto 1fr', gap: 12, height: '100%' }}>
           <button className="cl-tile" onClick={() => router.push('/cliente/domicilio')} style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: 14, background: 'linear-gradient(135deg,#c1553a,#a3432b)', border: 'none', borderRadius: 18, padding: '16px 18px', minHeight: 56, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', boxShadow: '0 10px 26px rgba(193,85,58,.32)' }}>
             <div style={{ fontSize: 24 }}>🚚</div>
             <div style={{ color: '#fff', fontSize: 16, fontWeight: 700, flex: 1 }}>Pedir domicilio</div>
@@ -221,16 +221,14 @@ export default function ClienteInicio() {
           const enTienda = t.estado === 'en_tienda'
           const conFoto = t.items.filter(p => p.imagen_url_firmada || p.imagen_url)
           const porPagar = t.items.length > 0 ? getPorPagarEntrega(t) : 0
-          const fechaTxt = t.fecha && t.fecha !== 'Sin entrega' ? formatearFecha(t.fecha) : null
-          return (
+                    return (
             <div key={t.entrega_id || t.fecha} style={{ ...vidrio, borderRadius: 22, padding: 16, marginBottom: 16 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-                <div style={{ color: '#2a2118', fontWeight: 800, fontSize: 17, ...fk }}>{fechaTxt ? `Entrega del ${fechaTxt}` : 'Tu entrega'}</div>
-                {t.items.length > 0 && (
-                  <div style={{ background: enTienda ? 'rgba(46,125,79,0.12)' : 'rgba(224,150,40,0.16)', color: enTienda ? '#2e7d4f' : '#8a5a00', borderRadius: 999, padding: '5px 12px', fontSize: 12.5, fontWeight: 800 }}>
+              <div style={{ paddingBottom: 12, borderBottom: '1.5px dashed rgba(42,33,24,0.12)' }}>
+                <FechaEntrega fecha={t.fecha} derecha={t.items.length > 0 ? (
+                  <div style={{ flex: 'none', background: enTienda ? 'rgba(46,125,79,0.12)' : 'rgba(224,150,40,0.16)', color: enTienda ? '#2e7d4f' : '#8a5a00', borderRadius: 999, padding: '6px 12px', fontSize: 12.5, fontWeight: 800 }}>
                     {enTienda ? '✅ Ya en tienda' : '🕐 En proceso'}
                   </div>
-                )}
+                ) : null} />
               </div>
               {t.items.length > 0 && (
                 <>
@@ -254,6 +252,11 @@ export default function ClienteInicio() {
               )}
 
               <AvisosSinLlegar pendientes={t.pendientes} cancelados={t.cancelados} />
+              {t.items.length > 0 && t.pendientes.length === 0 && t.cancelados.length === 0 && (
+                <div style={{ marginTop: 'auto', paddingTop: 14 }}>
+                  <div style={{ background: 'rgba(46,125,79,0.08)', border: '1.5px solid rgba(46,125,79,0.25)', borderRadius: 14, padding: '10px 12px', color: '#2e7d4f', fontSize: 13, fontWeight: 700 }}>✔ Todos tus artículos de esta entrega llegaron</div>
+                </div>
+              )}
             </div>
           )
         })}

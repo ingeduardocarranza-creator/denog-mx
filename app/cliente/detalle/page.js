@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import TarjetaCliente from '../../components/cliente/TarjetaCliente'
 import LineaProducto from '../../components/cliente/LineaProducto'
+import FechaEntrega from '../../components/cliente/FechaEntrega'
 import AvisosSinLlegar from '../../components/cliente/AvisosSinLlegar'
 import BotonCarrito from '../../components/mercadito/BotonCarrito'
 
@@ -124,6 +125,7 @@ export default function DetalleCuenta() {
           </div>
         )}
 
+        {tarjetas.length > 0 && <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 17, marginBottom: 12, fontFamily: 'var(--font-baloo2)' }}>📦 Tus pedidos de EE. UU.</div>}
         {tarjetas.map((entrega) => {
           const subtotalItems = entrega.items.reduce((s, p) => s + (p.precio_venta || 0), 0)
           const domicilio = getDomicilioEntrega(entrega.entrega_id)
@@ -137,11 +139,9 @@ export default function DetalleCuenta() {
 
           return (
             <div key={entrega.fecha}>
-              <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 16, marginBottom: 12 }}>📦 Tu pedido de EE. UU.</div>
               <div style={{ ...cristal, borderRadius: 16, padding: '16px 18px', marginBottom: 16 }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-                  <div style={{ color: 'rgba(42,33,24,0.6)', fontSize: 13, fontWeight: 600 }}>Pedido · llega {formatearFecha(entrega.fecha)}</div>
-                  {entrega.items.length > 0 && <div style={{ background: pill.bg, color: pill.color, fontSize: 12, fontWeight: 700, borderRadius: 999, padding: '4px 10px' }}>{pill.label}</div>}
+                <div style={{ marginBottom: 16, paddingBottom: 14, borderBottom: '1.5px dashed rgba(42,33,24,0.12)' }}>
+                  <FechaEntrega fecha={entrega.fecha} derecha={entrega.items.length > 0 ? <div style={{ flex: 'none', background: pill.bg, color: pill.color, fontSize: 12.5, fontWeight: 800, borderRadius: 999, padding: '6px 12px' }}>{pill.label}</div> : null} />
                 </div>
                 {entrega.items.length > 0 && (<>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 14 }}>

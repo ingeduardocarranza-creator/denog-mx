@@ -33,6 +33,7 @@ export default function MercaditoCatalogo() {
   const [categoriaActiva, setCategoriaActiva] = useState('Todos');
   const [cart, setCart] = useState([]);
   const [cliente, setCliente] = useState(null);
+  const [verTodas, setVerTodas] = useState(false);
 
   // Desde la portada se puede llegar con ?categoria=Nombre ya filtrado.
   useEffect(() => {
@@ -122,7 +123,7 @@ export default function MercaditoCatalogo() {
 
   return (
     <TarjetaCliente maxWidth={1240} plano>
-      <style>{`.pcard{transition:transform .25s ease,box-shadow .25s ease}.pcard:hover{transform:translateY(-6px);box-shadow:0 34px 60px rgba(120,80,50,.22),0 6px 14px rgba(120,80,50,.08)!important}.chips-row::-webkit-scrollbar{display:none}`}</style>
+      <style>{`.pcard{transition:transform .25s ease,box-shadow .25s ease}.pcard:hover{transform:translateY(-6px);box-shadow:0 34px 60px rgba(120,80,50,.22),0 6px 14px rgba(120,80,50,.08)!important}.chip-mas{display:none!important}@media(max-width:760px){.chip-mas{display:flex!important}.chips-row:not(.abierto) .chip-extra{display:none!important}}`}</style>
       <div style={{ paddingBottom: totalArticulos > 0 ? 84 : 24 }}>
         {/* Encabezado: cápsula de cristal flotante */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '10px 14px', borderRadius: 999, background: 'rgba(255,255,255,0.55)', backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)', border: '1px solid rgba(255,255,255,0.9)', boxShadow: '0 18px 44px rgba(120,80,50,0.14), inset 0 1px 0 #fff' }}>
@@ -164,12 +165,13 @@ export default function MercaditoCatalogo() {
               style={{ flex: 1, minWidth: 0, background: 'transparent', border: 'none', outline: 'none', color: '#2a2118', fontSize: 14 }}
             />
           </div>
-          <div className="chips-row" style={{ flex: '1 1 100%', display: 'flex', gap: 8, overflowX: 'auto', padding: '4px 2px 10px', scrollbarWidth: 'none' }}>
-            {categorias.map((c) => {
+          <div className={'chips-row' + (verTodas ? ' abierto' : '')} style={{ flex: '1 1 100%', display: 'flex', flexWrap: 'wrap', gap: 8, padding: '4px 2px 10px' }}>
+            {categorias.map((c, idx) => {
               const activa = query.trim() === '' && c === categoriaActiva;
               return (
                 <button
                   key={c}
+                  className={idx >= 7 && !activa ? 'chip-extra' : ''}
                   onClick={() => { setQuery(''); setCategoriaActiva(c); }}
                   style={{
                     flex: 'none', display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap',
@@ -185,6 +187,15 @@ export default function MercaditoCatalogo() {
                 </button>
               );
             })}
+            {categorias.length > 8 && (
+              <button
+                className="chip-mas"
+                onClick={() => setVerTodas((v) => !v)}
+                style={{ flex: 'none', padding: '9px 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 700, background: 'transparent', color: '#a3432b', border: '1.5px dashed rgba(193,85,58,0.5)' }}
+              >
+                {verTodas ? 'Ver menos ▴' : `Ver todas (${categorias.length - 1}) ▾`}
+              </button>
+            )}
           </div>
         </div>
 

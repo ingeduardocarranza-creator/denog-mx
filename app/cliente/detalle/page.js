@@ -6,6 +6,7 @@ import BotonCarrito from '../../components/mercadito/BotonCarrito'
 
 const money = (n) => `$${Math.round(n || 0).toLocaleString('es-MX')}`
 const fk = { fontFamily: 'var(--font-baloo2)' }
+const cristal = { background: 'rgba(255,255,255,0.62)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', border: '1px solid rgba(255,255,255,0.95)', boxShadow: '0 18px 44px rgba(120,80,50,0.13), inset 0 1px 0 #fff' }
 
 const badgeFragil = (
   <div style={{ background: 'rgba(250,204,21,0.18)', color: '#8a6d00', fontSize: 11, fontWeight: 800, borderRadius: 999, padding: '3px 9px', whiteSpace: 'nowrap' }}>
@@ -82,27 +83,28 @@ export default function DetalleCuenta() {
   let totalEncargoPendiente = 0
 
   if (cargando) return (
-    <TarjetaCliente>
-      <div style={{ minHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+    <TarjetaCliente maxWidth={760} plano>
+      <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ color: 'rgba(42,33,24,0.4)', fontSize: 14 }}>Cargando...</div>
       </div>
     </TarjetaCliente>
   )
 
   return (
-    <TarjetaCliente>
-      <div style={{ padding: '22px 20px 40px' }}>
+    <TarjetaCliente maxWidth={760} plano>
+      <div style={{ paddingBottom: 40 }}>
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 22 }}>
-          <button onClick={() => router.push('/cliente')} style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>
-            <div style={{ color: '#2a2118', fontSize: 20 }}>←</div>
-            <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 19, ...fk }}>Detalle de mi cuenta</div>
-          </button>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '10px 14px', borderRadius: 999, background: 'rgba(255,255,255,0.55)', backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)', border: '1px solid rgba(255,255,255,0.9)', boxShadow: '0 18px 44px rgba(120,80,50,0.14), inset 0 1px 0 #fff', marginBottom: 22 }}>
+          <div onClick={() => router.push('/cliente')} style={{ flex: 'none', width: 38, height: 38, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: 'rgba(255,255,255,0.8)', border: '1px solid #fff', boxShadow: '0 4px 12px rgba(120,80,50,0.1)', color: '#2a2118', fontSize: 20 }}>←</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <img src="/assets/wordmark-v2.png" alt="Denog" width={44} height={40} style={{ width: 44, height: 'auto', filter: 'drop-shadow(0 4px 10px rgba(63,95,154,.28))' }} />
+            <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 19, ...fk }}>Mi cuenta</div>
+          </div>
           <BotonCarrito />
         </div>
 
         {entregasPendientes.length === 0 && itemsMercadito.length === 0 && (
-          <div style={{ background: '#fff', border: '1.5px solid rgba(0,0,0,0.08)', borderRadius: 16, padding: 40, textAlign: 'center', color: 'rgba(42,33,24,0.5)', fontSize: 14 }}>
+          <div style={{ ...cristal, borderRadius: 24, padding: 40, textAlign: 'center', color: 'rgba(42,33,24,0.5)', fontSize: 14 }}>
             No tienes saldos pendientes. 🎉
           </div>
         )}
@@ -121,7 +123,7 @@ export default function DetalleCuenta() {
           return (
             <div key={entrega.fecha}>
               <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 16, marginBottom: 12 }}>📦 Tu pedido de EE. UU.</div>
-              <div style={{ background: '#fff', border: '1.5px solid rgba(0,0,0,0.08)', borderRadius: 16, padding: '16px 18px', marginBottom: 16 }}>
+              <div style={{ ...cristal, borderRadius: 16, padding: '16px 18px', marginBottom: 16 }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                   <div style={{ color: 'rgba(42,33,24,0.6)', fontSize: 13, fontWeight: 600 }}>Pedido · llega {formatearFecha(entrega.fecha)}</div>
                   <div style={{ background: pill.bg, color: pill.color, fontSize: 12, fontWeight: 700, borderRadius: 999, padding: '4px 10px' }}>{pill.label}</div>
@@ -177,7 +179,7 @@ export default function DetalleCuenta() {
         {itemsMercadito.length > 0 && (
           <>
             <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 16, marginBottom: 12 }}>🛍️ Tu Mercadito</div>
-            <div style={{ background: '#fff', border: '1.5px solid rgba(0,0,0,0.08)', borderRadius: 16, padding: '16px 18px', marginBottom: 16 }}>
+            <div style={{ ...cristal, borderRadius: 16, padding: '16px 18px', marginBottom: 16 }}>
               <div style={{ color: 'rgba(42,33,24,0.6)', fontSize: 13, fontWeight: 600, marginBottom: 12 }}>Comprado directo del catálogo · disponible para recoger en tienda</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
                 {itemsMercadito.map((it, i) => (
@@ -202,7 +204,7 @@ export default function DetalleCuenta() {
         )}
 
         {(entregasPendientes.length > 0 || itemsMercadito.length > 0) && (
-          <div style={{ background: '#2a2118', borderRadius: 20, padding: '20px 22px' }}>
+          <div style={{ background: 'linear-gradient(135deg,#c1553a,#a3432b)', borderRadius: 24, padding: '20px 22px', boxShadow: '0 18px 40px rgba(193,85,58,0.35)' }}>
             <div style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13, fontWeight: 600, marginBottom: 10 }}>Resumen — todo lo que debes hoy</div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
               <div style={{ color: 'rgba(255,255,255,0.85)', fontSize: 14 }}>Saldo pendiente del encargo</div>

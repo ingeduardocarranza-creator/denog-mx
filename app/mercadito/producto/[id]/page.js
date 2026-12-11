@@ -153,7 +153,7 @@ export default function FichaProducto() {
     const cart = agregarAlCarrito(leerCarrito(), sel, cantidad);
     guardarCarrito(cart);
     setAgregado(true);
-    setTimeout(() => setAgregado(false), 1600);
+    setTimeout(() => setAgregado(false), 6000);
   };
 
   const shareText = encodeURIComponent(`Mira este producto en el Mercadito de Denog: ${sel.nombre} — $${money(sel.precio_venta)} MXN\n${typeof window !== 'undefined' ? window.location.href : ''}`);
@@ -321,7 +321,7 @@ export default function FichaProducto() {
               <button
                 type="button"
                 onClick={agregarAlCarritoYVolver}
-                style={{ width: '100%', textAlign: 'center', background: agregado ? '#2e7d4f' : 'linear-gradient(135deg,#c1553a,#a3432b)', color: '#fff', fontWeight: 800, fontSize: 15.5, border: 'none', borderRadius: 16, padding: 16, marginTop: 16, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 14px 30px rgba(193,85,58,0.35)' }}
+                style={{ position: 'sticky', bottom: 14, zIndex: 20, width: '100%', textAlign: 'center', background: agregado ? '#2e7d4f' : 'linear-gradient(135deg,#c1553a,#a3432b)', color: '#fff', fontWeight: 800, fontSize: 15.5, border: 'none', borderRadius: 16, padding: 16, marginTop: 16, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 14px 30px rgba(193,85,58,0.35)' }}
               >
                 {agregado ? '✅ Agregado al carrito' : '🛒 Agregar al carrito'}
               </button>
@@ -404,6 +404,16 @@ export default function FichaProducto() {
           <div style={{ color: 'rgba(42,33,24,0.5)', fontSize: 12.5 }}>Inicia sesión y compra el producto para poder dejar tu opinión.</div>
         )}
       </div>
+
+      {agregado && (
+        <div style={{ position: 'fixed', left: 12, right: 12, bottom: 84, zIndex: 60, maxWidth: 460, margin: '0 auto', ...cristal, background: 'rgba(255,255,255,0.92)', borderRadius: 22, padding: 14 }}>
+          <div style={{ color: '#2e7d4f', fontWeight: 800, fontSize: 14, marginBottom: 10 }}>✅ Agregado al carrito · Total ${money(calcularTotales(leerCarrito()).total)}</div>
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button type="button" onClick={() => router.push('/mercadito')} style={{ flex: 1, background: 'rgba(193,85,58,0.1)', color: '#a3432b', fontWeight: 700, fontSize: 13, border: 'none', borderRadius: 12, padding: 11, cursor: 'pointer', fontFamily: 'inherit' }}>Seguir comprando</button>
+            <button type="button" onClick={() => router.push('/mercadito/carrito')} style={{ flex: 1, background: 'linear-gradient(135deg,#c1553a,#a3432b)', color: '#fff', fontWeight: 800, fontSize: 13, border: 'none', borderRadius: 12, padding: 11, cursor: 'pointer', fontFamily: 'inherit' }}>Ir al carrito →</button>
+          </div>
+        </div>
+      )}
     </TarjetaCliente>
   );
 }

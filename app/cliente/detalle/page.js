@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import TarjetaCliente from '../../components/cliente/TarjetaCliente'
 import LineaProducto from '../../components/cliente/LineaProducto'
+import AvisosSinLlegar from '../../components/cliente/AvisosSinLlegar'
 import BotonCarrito from '../../components/mercadito/BotonCarrito'
 
 const money = (n) => `$${Math.round(n || 0).toLocaleString('es-MX')}`
@@ -19,6 +20,7 @@ export default function DetalleCuenta() {
   const [cargando, setCargando] = useState(true)
   const [pedidos, setPedidos] = useState([])
   const [domicilios, setDomicilios] = useState([])
+  const [sinLlegar, setSinLlegar] = useState([])
   const [pagos, setPagos] = useState([])
   const [pedidosMercadito, setPedidosMercadito] = useState([])
   const [fotoModal, setFotoModal] = useState(null)
@@ -32,7 +34,7 @@ export default function DetalleCuenta() {
     fetch(`/api/cliente/pedidos?cliente_id=${c.id}`)
       .then(r => r.json())
       .then(d => {
-        if (d.ok) { setPedidos(d.pedidos); setDomicilios(d.domicilios || []) }
+        if (d.ok) { setPedidos(d.pedidos); setDomicilios(d.domicilios || []); setSinLlegar(d.sin_llegar || []) }
         setCargando(false)
       })
 
@@ -63,6 +65,18 @@ export default function DetalleCuenta() {
     .filter(([, { items }]) => !items.every(p => p.estado?.toLowerCase() === 'entregado'))
     .map(([fecha, info]) => ({ fecha, ...info }))
     .sort((a, b) => new Date(a.fecha) - new Date(b.fecha))
+
+  // Entregas con mercancía + entregas que solo tienen artículos pendientes/cancelados
+  const tarjetas = (() => {
+    const mapa = {}
+    entregasPendientes.forEach(e => { mapa[e.entrega_id || e.fecha] = { ...e, pendientes: [], cancelados: [] } })
+    sinLlegar.forEach(p => {
+      const k = p.entrega_id || p.entregas?.fecha_entrega || 'sin'
+      if (!mapa[k]) mapa[k] = { fecha: p.entregas?.fecha_entrega || 'Sin entrega', items: [], estado: p.entregas?.estado || 'futura', entrega_id: p.entrega_id, pendientes: [], cancelados: [] }
+      ;(p.tipo === 'pendiente' ? mapa[k].pendientes : mapa[k].cancelados).push(p)
+    })
+    return Object.values(mapa).sort((a, b) => new Date(a.fecha) - new Date(b.fecha))
+  })()
 
   const formatearFecha = (fecha) => {
     if (!fecha) return ''
@@ -104,13 +118,13 @@ export default function DetalleCuenta() {
           <BotonCarrito />
         </div>
 
-        {entregasPendientes.length === 0 && itemsMercadito.length === 0 && (
+        {tarjetas.length === 0 && itemsMercadito.length === 0 && (
           <div style={{ ...cristal, borderRadius: 24, padding: 40, textAlign: 'center', color: 'rgba(42,33,24,0.5)', fontSize: 14 }}>
             No tienes saldos pendientes. 🎉
           </div>
         )}
 
-        {entregasPendientes.map((entrega) => {
+        {tarjetas.map((entrega) => {
           const subtotalItems = entrega.items.reduce((s, p) => s + (p.precio_venta || 0), 0)
           const domicilio = getDomicilioEntrega(entrega.entrega_id)
           const costoEnvio = domicilio?.costo_envio || 0
@@ -127,8 +141,9 @@ export default function DetalleCuenta() {
               <div style={{ ...cristal, borderRadius: 16, padding: '16px 18px', marginBottom: 16 }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                   <div style={{ color: 'rgba(42,33,24,0.6)', fontSize: 13, fontWeight: 600 }}>Pedido · llega {formatearFecha(entrega.fecha)}</div>
-                  <div style={{ background: pill.bg, color: pill.color, fontSize: 12, fontWeight: 700, borderRadius: 999, padding: '4px 10px' }}>{pill.label}</div>
+                  {entrega.items.length > 0 && <div style={{ background: pill.bg, color: pill.color, fontSize: 12, fontWeight: 700, borderRadius: 999, padding: '4px 10px' }}>{pill.label}</div>}
                 </div>
+                {entrega.items.length > 0 && (<>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 14 }}>
                   {entrega.items.map(p => (
                     <LineaProducto key={p.id} foto={p.imagen_url_firmada || p.imagen_url} descripcion={p.descripcion} cantidad={p.cantidad} precio={p.precio_venta} fragil={p.apartado_fragil}
@@ -160,6 +175,8 @@ export default function DetalleCuenta() {
                 {hayFragil && (
                   <div style={{ color: 'rgba(42,33,24,0.5)', fontSize: 11.5, lineHeight: 1.5 }}>⚠️ Los artículos frágiles se entregan por separado, en su propio empaque.</div>
                 )}
+                </>)}
+                <AvisosSinLlegar pendientes={entrega.pendientes} cancelados={entrega.cancelados} tamFoto={48} />
               </div>
             </div>
           )

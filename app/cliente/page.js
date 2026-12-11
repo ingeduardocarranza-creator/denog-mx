@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@supabase/supabase-js'
 import TarjetaCliente from '../components/cliente/TarjetaCliente'
 import LineaProducto from '../components/cliente/LineaProducto'
+import AvisosSinLlegar from '../components/cliente/AvisosSinLlegar'
 import BotonCarrito from '../components/mercadito/BotonCarrito'
 
 const supabase = createClient(
@@ -145,7 +146,7 @@ export default function ClienteInicio() {
 
   return (
     <TarjetaCliente maxWidth={1100} plano>
-      <style>{`.cl-grid{display:grid;grid-template-columns:1fr;gap:0 26px}@media(min-width:900px){.cl-grid{grid-template-columns:1.15fr 1fr;align-items:start}}.cl-tile{transition:transform .22s ease,box-shadow .22s ease}.cl-tile:hover{transform:translateY(-4px)}.cl-prod{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:18px}@media(min-width:700px){.cl-prod{grid-template-columns:repeat(4,1fr)}}.cl-card{transition:transform .25s ease,box-shadow .25s ease}.cl-card:hover{transform:translateY(-6px);box-shadow:0 30px 56px rgba(120,80,50,.22)!important}`}</style>
+      <style>{`.cl-grid{display:grid;grid-template-columns:1fr;gap:0 26px}@media(min-width:900px){.cl-grid{grid-template-columns:1.15fr 1fr;align-items:stretch}}.cl-ent{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:18px;margin-bottom:18px;align-items:start}.cl-ent>div{margin-bottom:0!important}.cl-tile{transition:transform .22s ease,box-shadow .22s ease}.cl-tile:hover{transform:translateY(-4px)}.cl-prod{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:18px}@media(min-width:700px){.cl-prod{grid-template-columns:repeat(4,1fr)}}.cl-card{transition:transform .25s ease,box-shadow .25s ease}.cl-card:hover{transform:translateY(-6px);box-shadow:0 30px 56px rgba(120,80,50,.22)!important}`}</style>
       <div style={{ paddingBottom: 40 }}>
 
         {/* Header */}
@@ -191,10 +192,31 @@ export default function ClienteInicio() {
           </div>
         </div>
 
+        </div><div>
+        {/* Qué quieres hacer */}
+        <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 17, marginBottom: 12, ...fk }}>¿Qué quieres hacer?</div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 26 }}>
+          <button className="cl-tile" onClick={() => router.push('/cliente/domicilio')} style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: 14, background: 'linear-gradient(135deg,#c1553a,#a3432b)', border: 'none', borderRadius: 18, padding: '16px 18px', minHeight: 56, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', boxShadow: '0 10px 26px rgba(193,85,58,.32)' }}>
+            <div style={{ fontSize: 24 }}>🚚</div>
+            <div style={{ color: '#fff', fontSize: 16, fontWeight: 700, flex: 1 }}>Pedir domicilio</div>
+            <div style={{ color: 'rgba(255,255,255,0.8)', fontSize: 18 }}>›</div>
+          </button>
+          <button className="cl-tile" onClick={() => router.push('/cliente/historial')} style={{ ...vidrio, boxShadow: '0 14px 30px rgba(120,80,50,0.14), inset 0 1px 0 #fff', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, borderRadius: 18, padding: '14px 16px', minHeight: 104, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
+            <div style={{ fontSize: 22 }}>🧾</div>
+            <div style={{ color: '#2a2118', fontSize: 14.5, fontWeight: 600 }}>Historial de compras</div>
+          </button>
+          <a className="cl-tile" href="https://wa.me/526625486432" target="_blank" rel="noreferrer" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, background: '#25D366', borderRadius: 18, padding: '14px 16px', minHeight: 104, textDecoration: 'none', boxShadow: '0 10px 24px rgba(37,211,102,.28)' }}>
+            <div style={{ fontSize: 22 }}>💬</div>
+            <div style={{ color: '#fff', fontSize: 14.5, fontWeight: 700 }}>Escríbenos por WhatsApp</div>
+          </a>
+        </div>
+
+        </div></div>
         {/* Tus entregas, una tarjeta por cada una */}
         {tarjetas.length > 0 && (
           <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 17, marginBottom: 12, ...fk }}>📦 Tus entregas</div>
         )}
+        <div className="cl-ent">
         {tarjetas.map((t) => {
           const enTienda = t.estado === 'en_tienda'
           const conFoto = t.items.filter(p => p.imagen_url_firmada || p.imagen_url)
@@ -231,34 +253,14 @@ export default function ClienteInicio() {
                 </>
               )}
 
-              {t.pendientes.length > 0 && (
-                <div style={{ marginTop: 14, background: 'rgba(224,150,40,0.12)', border: '1.5px solid rgba(224,150,40,0.35)', borderRadius: 16, padding: 12 }}>
-                  <div style={{ color: '#8a5a00', fontWeight: 800, fontSize: 14, marginBottom: 8 }}>⏳ Aún no llegan ({t.pendientes.length})</div>
-                  {t.pendientes.map(p => (
-                    <div key={p.id} style={{ marginBottom: 8 }}>
-                      <LineaProducto foto={p.imagen_url_firmada || p.imagen_url} descripcion={p.descripcion} cantidad={p.cantidad} precio={p.precio_venta} tamFoto={40} />
-                    </div>
-                  ))}
-                  <div style={{ color: 'rgba(42,33,24,0.7)', fontSize: 12.5, lineHeight: 1.5 }}>No se cobran todavía. Te avisaremos cuando lleguen; si prefieres cancelarlos, escríbenos por WhatsApp.</div>
-                </div>
-              )}
-
-              {t.cancelados.length > 0 && (
-                <div style={{ marginTop: 14, background: 'rgba(200,60,50,0.08)', border: '1.5px solid rgba(200,60,50,0.28)', borderRadius: 16, padding: 12 }}>
-                  <div style={{ color: '#a33228', fontWeight: 800, fontSize: 14, marginBottom: 8 }}>❌ Cancelados ({t.cancelados.length})</div>
-                  {t.cancelados.map(p => (
-                    <div key={p.id} style={{ marginBottom: 8, opacity: 0.85 }}>
-                      <LineaProducto foto={p.imagen_url_firmada || p.imagen_url} descripcion={p.descripcion} cantidad={p.cantidad} precio={p.precio_venta} tamFoto={40} />
-                    </div>
-                  ))}
-                  <div style={{ color: 'rgba(42,33,24,0.7)', fontSize: 12.5, lineHeight: 1.5 }}>La tienda ya no los tiene y no se cobran. Una disculpa por las molestias.</div>
-                </div>
-              )}
+              <AvisosSinLlegar pendientes={t.pendientes} cancelados={t.cancelados} />
             </div>
           )
         })}
+        </div>
 
         {/* Status domicilios activos */}
+        <div className="cl-ent">
         {domiciliosActivos.map(dom => {
           const statusInfo = {
             pendiente:  { label: '⏳ Pendiente de confirmar', color: '#a3432b', bg: 'rgba(193,85,58,0.08)' },
@@ -388,27 +390,8 @@ export default function ClienteInicio() {
             </div>
           )
         })}
-
-        </div><div>
-        {/* Qué quieres hacer */}
-        <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 17, marginBottom: 12, ...fk }}>¿Qué quieres hacer?</div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 26 }}>
-          <button className="cl-tile" onClick={() => router.push('/cliente/domicilio')} style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: 14, background: 'linear-gradient(135deg,#c1553a,#a3432b)', border: 'none', borderRadius: 18, padding: '16px 18px', minHeight: 56, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', boxShadow: '0 10px 26px rgba(193,85,58,.32)' }}>
-            <div style={{ fontSize: 24 }}>🚚</div>
-            <div style={{ color: '#fff', fontSize: 16, fontWeight: 700, flex: 1 }}>Pedir domicilio</div>
-            <div style={{ color: 'rgba(255,255,255,0.8)', fontSize: 18 }}>›</div>
-          </button>
-          <button className="cl-tile" onClick={() => router.push('/cliente/historial')} style={{ ...vidrio, boxShadow: '0 14px 30px rgba(120,80,50,0.14), inset 0 1px 0 #fff', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, borderRadius: 18, padding: '14px 16px', minHeight: 104, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
-            <div style={{ fontSize: 22 }}>🧾</div>
-            <div style={{ color: '#2a2118', fontSize: 14.5, fontWeight: 600 }}>Historial de compras</div>
-          </button>
-          <a className="cl-tile" href="https://wa.me/526625486432" target="_blank" rel="noreferrer" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, background: '#25D366', borderRadius: 18, padding: '14px 16px', minHeight: 104, textDecoration: 'none', boxShadow: '0 10px 24px rgba(37,211,102,.28)' }}>
-            <div style={{ fontSize: 22 }}>💬</div>
-            <div style={{ color: '#fff', fontSize: 14.5, fontWeight: 700 }}>Escríbenos por WhatsApp</div>
-          </a>
         </div>
 
-        </div></div>
         {/* Tu Mercadito */}
         {productosDestacados.length > 0 && (
           <>

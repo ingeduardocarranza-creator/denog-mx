@@ -66,9 +66,9 @@ export default function BuscadorDireccion({ onSelect }) {
         <div style={{ position: 'absolute', left: 0, right: 0, top: '100%', zIndex: 1000, marginTop: 4, background: '#ffffff', border: '1px solid rgba(42,33,24,0.12)', borderRadius: 14, overflow: 'hidden', boxShadow: '0 18px 44px rgba(120,80,50,0.28)' }}>
           {sugerencias.map((s) => (
             <div key={s.placeId} onMouseDown={(e) => { e.preventDefault(); elegir(s) }}
-              style={{ padding: '10px 12px', cursor: 'pointer', borderBottom: '1px solid var(--w05)' }}>
-              <div style={{ color: 'var(--tinta)', fontSize: 13, fontWeight: 600 }}>{s.principal}</div>
-              <div style={{ color: 'var(--w40)', fontSize: 11 }}>{s.secundario}</div>
+              style={{ padding: '12px 14px', cursor: 'pointer', borderBottom: '1px solid rgba(42,33,24,0.08)', background: '#ffffff' }}>
+              <div style={{ color: '#2a2118', fontSize: 14, fontWeight: 700 }}>{s.principal}</div>
+              <div style={{ color: 'rgba(42,33,24,0.65)', fontSize: 12, marginTop: 2 }}>{s.secundario}</div>
             </div>
           ))}
         </div>

@@ -73,7 +73,10 @@ export default function MercaditoCatalogo() {
   const enCarritoDe = (p) => (p.variantes ? p.variantes.reduce((n, v) => n + cantidadEnCarrito(v.id), 0) : cantidadEnCarrito(p.id));
 
   const categorias = useMemo(() => {
-    const unicas = [...new Set(productos.map((p) => p.categoria).filter(Boolean))];
+    // Las categorías con más productos primero.
+    const cuenta = {};
+    productos.forEach((p) => { if (p.categoria) cuenta[p.categoria] = (cuenta[p.categoria] || 0) + 1; });
+    const unicas = Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a]);
     return ['Todos', ...unicas];
   }, [productos]);
 
@@ -83,8 +86,10 @@ export default function MercaditoCatalogo() {
   const productosFiltrados = useMemo(() => {
     const q = query.trim().toLowerCase();
     const visibles = publicaciones.filter((p) =>
-      (categoriaActiva === 'Todos' || p.categoria === categoriaActiva) &&
+      // Al buscar se revisan TODAS las categorías; el chip activo solo filtra cuando no hay búsqueda.
+      (q !== '' || categoriaActiva === 'Todos' || p.categoria === categoriaActiva) &&
       (q === '' || p.nombre.toLowerCase().includes(q) ||
+        (p.categoria || '').toLowerCase().includes(q) ||
         (p.variantes || []).some((v) => (v.nombre || '').toLowerCase().includes(q)))
     );
     // Orden: con stock y con foto primero, luego con stock sin foto (siguen
@@ -161,11 +166,11 @@ export default function MercaditoCatalogo() {
           </div>
           <div className="chips-row" style={{ flex: '1 1 100%', display: 'flex', gap: 8, overflowX: 'auto', padding: '4px 2px 10px', scrollbarWidth: 'none' }}>
             {categorias.map((c) => {
-              const activa = c === categoriaActiva;
+              const activa = query.trim() === '' && c === categoriaActiva;
               return (
                 <button
                   key={c}
-                  onClick={() => setCategoriaActiva(c)}
+                  onClick={() => { setQuery(''); setCategoriaActiva(c); }}
                   style={{
                     flex: 'none', display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap',
                     padding: '9px 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit',

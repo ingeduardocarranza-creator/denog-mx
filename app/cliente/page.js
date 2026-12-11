@@ -222,7 +222,7 @@ export default function ClienteInicio() {
           const conFoto = t.items.filter(p => p.imagen_url_firmada || p.imagen_url)
           const porPagar = t.items.length > 0 ? getPorPagarEntrega(t) : 0
                     return (
-            <div key={t.entrega_id || t.fecha} style={{ ...vidrio, borderRadius: 22, padding: 16, marginBottom: 16 }}>
+            <div key={t.entrega_id || t.fecha} role="link" tabIndex={0} className="cl-card" onClick={() => router.push(`/cliente/detalle#entrega-${t.entrega_id || t.fecha}`)} onKeyDown={(e) => { if (e.key === 'Enter') router.push(`/cliente/detalle#entrega-${t.entrega_id || t.fecha}`) }} style={{ ...vidrio, borderRadius: 22, padding: 16, marginBottom: 16, cursor: 'pointer' }}>
               <div style={{ paddingBottom: 12, borderBottom: '1.5px dashed rgba(42,33,24,0.12)' }}>
                 <FechaEntrega fecha={t.fecha} derecha={t.items.length > 0 ? (
                   <div style={{ flex: 'none', background: enTienda ? 'rgba(46,125,79,0.12)' : 'rgba(224,150,40,0.16)', color: enTienda ? '#2e7d4f' : '#8a5a00', borderRadius: 999, padding: '6px 12px', fontSize: 12.5, fontWeight: 800 }}>
@@ -251,12 +251,20 @@ export default function ClienteInicio() {
                 </>
               )}
 
-              <AvisosSinLlegar pendientes={t.pendientes} cancelados={t.cancelados} />
-              {t.items.length > 0 && t.pendientes.length === 0 && t.cancelados.length === 0 && (
-                <div style={{ marginTop: 'auto', paddingTop: 14 }}>
-                  <div style={{ background: 'rgba(46,125,79,0.08)', border: '1.5px solid rgba(46,125,79,0.25)', borderRadius: 14, padding: '10px 12px', color: '#2e7d4f', fontSize: 13, fontWeight: 700 }}>✔ Todos tus artículos de esta entrega llegaron</div>
+              {(t.pendientes.length > 0 || t.cancelados.length > 0) && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
+                  {t.pendientes.length > 0 && <div style={{ background: 'rgba(224,150,40,0.16)', color: '#8a5a00', borderRadius: 999, padding: '6px 12px', fontSize: 12.5, fontWeight: 800 }}>⏳ {t.pendientes.length} aún {t.pendientes.length === 1 ? 'no llega' : 'no llegan'}</div>}
+                  {t.cancelados.length > 0 && <div style={{ background: 'rgba(200,60,50,0.12)', color: '#b3372d', borderRadius: 999, padding: '6px 12px', fontSize: 12.5, fontWeight: 800 }}>❌ {t.cancelados.length} {t.cancelados.length === 1 ? 'cancelado' : 'cancelados'}</div>}
                 </div>
               )}
+              {t.items.length > 0 && t.pendientes.length === 0 && t.cancelados.length === 0 && (
+                <div style={{ marginTop: 14 }}>
+                  <div style={{ display: 'inline-block', background: 'rgba(46,125,79,0.12)', color: '#2e7d4f', borderRadius: 999, padding: '6px 12px', fontSize: 12.5, fontWeight: 800 }}>✔ Todo llegó</div>
+                </div>
+              )}
+              <div style={{ marginTop: 'auto', paddingTop: 14 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: 'rgba(193,85,58,0.10)', color: '#a3432b', borderRadius: 14, padding: '12px 14px', fontSize: 14, fontWeight: 800 }}>Ver el detalle en Mi cuenta <span aria-hidden="true">→</span></div>
+              </div>
             </div>
           )
         })}

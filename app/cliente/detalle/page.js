@@ -28,6 +28,14 @@ export default function DetalleCuenta() {
   const router = useRouter()
 
   useEffect(() => {
+    if (cargando) return
+    const h = window.location.hash
+    if (!h) return
+    const t = setTimeout(() => { const el = document.getElementById(decodeURIComponent(h.slice(1))); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, 250)
+    return () => clearTimeout(t)
+  }, [cargando])
+
+  useEffect(() => {
     const datos = localStorage.getItem('cliente')
     if (!datos) { router.push('/'); return }
     const c = JSON.parse(datos)
@@ -138,7 +146,7 @@ export default function DetalleCuenta() {
           const hayFragil = entrega.items.some(p => p.apartado_fragil)
 
           return (
-            <div key={entrega.fecha}>
+            <div key={entrega.fecha} id={`entrega-${entrega.entrega_id || entrega.fecha}`} style={{ scrollMarginTop: 90 }}>
               <div style={{ ...cristal, borderRadius: 16, padding: '16px 18px', marginBottom: 16 }}>
                 <div style={{ marginBottom: 16, paddingBottom: 14, borderBottom: '1.5px dashed rgba(42,33,24,0.12)' }}>
                   <FechaEntrega fecha={entrega.fecha} derecha={entrega.items.length > 0 ? <div style={{ flex: 'none', background: pill.bg, color: pill.color, fontSize: 12.5, fontWeight: 800, borderRadius: 999, padding: '6px 12px' }}>{pill.label}</div> : null} />

@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import TarjetaCliente from '../../components/cliente/TarjetaCliente'
+import LineaProducto from '../../components/cliente/LineaProducto'
 import BotonCarrito from '../../components/mercadito/BotonCarrito'
 
 const money = (n) => `$${Math.round(n || 0).toLocaleString('es-MX')}`
@@ -130,20 +131,8 @@ export default function DetalleCuenta() {
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 14 }}>
                   {entrega.items.map(p => (
-                    <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      {(p.imagen_url_firmada || p.imagen_url) && (
-                        <img src={p.imagen_url_firmada || p.imagen_url} alt={p.descripcion}
-                          onClick={() => setFotoModal({ url: p.imagen_url_firmada || p.imagen_url, descripcion: p.descripcion })}
-                          style={{ flex: 'none', width: 60, height: 60, objectFit: 'cover', borderRadius: 14, border: '2px solid #fff', boxShadow: '0 6px 14px rgba(120,80,50,0.15)', background: '#f5f0eb', cursor: 'pointer' }} />
-                      )}
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 6 }}>
-                          <div style={{ color: '#2a2118', fontSize: 14 }}>{p.cantidad}x {p.descripcion}</div>
-                          <div style={{ color: '#2a2118', fontSize: 14, fontWeight: 700, flexShrink: 0 }}>{money(p.precio_venta)}</div>
-                        </div>
-                        {p.apartado_fragil && <div style={{ marginTop: 3 }}>{badgeFragil}</div>}
-                      </div>
-                    </div>
+                    <LineaProducto key={p.id} foto={p.imagen_url_firmada || p.imagen_url} descripcion={p.descripcion} cantidad={p.cantidad} precio={p.precio_venta} fragil={p.apartado_fragil}
+                      onFoto={() => setFotoModal({ url: p.imagen_url_firmada || p.imagen_url, descripcion: p.descripcion })} tamFoto={56} />
                   ))}
                   {costoEnvio > 0 && (
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -181,15 +170,9 @@ export default function DetalleCuenta() {
             <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 16, marginBottom: 12 }}>🛍️ Tu Mercadito</div>
             <div style={{ ...cristal, borderRadius: 16, padding: '16px 18px', marginBottom: 16 }}>
               <div style={{ color: 'rgba(42,33,24,0.6)', fontSize: 13, fontWeight: 600, marginBottom: 12 }}>Comprado directo del catálogo · disponible para recoger en tienda</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 14 }}>
                 {itemsMercadito.map((it, i) => (
-                  <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                      <div style={{ color: '#2a2118', fontSize: 14.5 }}>{it.cantidad}x {it.nombre}</div>
-                      {it.apartado_fragil && badgeFragil}
-                    </div>
-                    <div style={{ color: '#2a2118', fontSize: 14.5, fontWeight: 700, flexShrink: 0 }}>{money((it.precio_unitario || 0) * (it.cantidad || 1))}</div>
-                  </div>
+                  <LineaProducto key={i} foto={it.imagen_url} descripcion={it.nombre} cantidad={it.cantidad} precio={(it.precio_unitario || 0) * (it.cantidad || 1)} fragil={it.apartado_fragil} tamFoto={44} />
                 ))}
               </div>
               <div style={{ borderTop: '1.5px solid rgba(0,0,0,0.08)', paddingTop: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: itemsMercadito.some(it => it.apartado_fragil) ? 10 : 0 }}>

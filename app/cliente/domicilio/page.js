@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@supabase/supabase-js'
 import TarjetaCliente from '../../components/cliente/TarjetaCliente'
+import LineaProducto from '../../components/cliente/LineaProducto'
 import BuscadorDireccion from '../../components/domicilios/BuscadorDireccion'
 import ResumenDomicilio from '../../components/domicilios/ResumenDomicilio'
 import { horariosDelDia } from '../../../lib/domicilios/horarios'
@@ -283,13 +284,7 @@ export default function Domicilio() {
       <div onClick={(e) => e.stopPropagation()} style={{ marginTop: 12, background: 'rgba(255,255,255,0.7)', border: '1px solid #fff', borderRadius: 16, padding: 14, boxShadow: 'inset 0 1px 3px rgba(120,80,50,0.08)' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {entrega.items.map(p => (
-            <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              {fotoDe(p)
-                ? <img src={fotoDe(p)} alt="" style={{ flex: 'none', width: 44, height: 44, objectFit: 'cover', borderRadius: 12, border: '2px solid #fff', boxShadow: '0 4px 10px rgba(120,80,50,0.15)' }} />
-                : <div style={{ flex: 'none', width: 44, height: 44, borderRadius: 12, background: 'rgba(193,85,58,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>🛍️</div>}
-              <div style={{ flex: 1, minWidth: 0, color: '#2a2118', fontSize: 13, lineHeight: 1.3 }}>{p.cantidad}× {p.descripcion}</div>
-              <div style={{ flex: 'none', color: '#2a2118', fontSize: 13, fontWeight: 700 }}>{money(p.precio_venta)}</div>
-            </div>
+            <LineaProducto key={p.id} foto={fotoDe(p)} descripcion={p.descripcion} cantidad={p.cantidad} precio={p.precio_venta} fragil={p.apartado_fragil} tamFoto={44} />
           ))}
         </div>
         <div style={{ borderTop: '1px solid rgba(120,80,50,0.15)', marginTop: 12, paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 4 }}>

@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import TarjetaCliente from '../../components/cliente/TarjetaCliente';
+import LineaProducto from '../../components/cliente/LineaProducto'
 import { IconHouse } from '../../components/mercadito/HeaderIcons';
 import MenuUsuario from '../../components/mercadito/MenuUsuario';
 import { leerCarrito, vaciarCarrito, calcularTotales } from '../../../lib/mercadito/carritoUtils';
@@ -172,11 +173,7 @@ export default function CheckoutMercadito() {
               <div style={titulo}>🛍️ Tu pedido</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {cart.map((ci) => (
-                  <div key={ci.productoId} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <div style={{ flex: 'none', width: 48, height: 48, borderRadius: 12, background: ci.imagenUrl ? `center / cover no-repeat url(${ci.imagenUrl})` : 'rgba(193,85,58,0.1)', boxShadow: '0 4px 10px rgba(120,80,50,0.12)' }} />
-                    <div style={{ flex: 1, minWidth: 0, color: '#2a2118', fontSize: 13, fontWeight: 600, lineHeight: 1.3 }}>{ci.cantidad}× {ci.nombre}</div>
-                    <div style={{ flex: 'none', color: '#2a2118', fontSize: 13.5, fontWeight: 700 }}>${money(ci.precioUnitario * ci.cantidad)}</div>
-                  </div>
+                  <LineaProducto key={ci.productoId} foto={ci.imagenUrl} descripcion={ci.nombre} cantidad={ci.cantidad} precio={ci.precioUnitario * ci.cantidad} tamFoto={48} />
                 ))}
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid rgba(120,80,50,0.15)', marginTop: 14, paddingTop: 12 }}>

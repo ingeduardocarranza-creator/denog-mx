@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import TarjetaCliente from '../../components/cliente/TarjetaCliente'
+import LineaProducto from '../../components/cliente/LineaProducto'
 import BotonCarrito from '../../components/mercadito/BotonCarrito'
 
 const money = (n) => `$${Math.round(n || 0).toLocaleString('es-MX')}`
@@ -145,14 +146,7 @@ export default function HistorialCompras() {
                     <div style={{ borderTop: '1.5px solid rgba(0,0,0,0.06)', padding: '14px 16px' }}>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
                         {h.items.map((it, i) => (
-                          <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                              {it.foto && <img src={it.foto} alt="" style={{ flex: 'none', width: 44, height: 44, objectFit: 'cover', borderRadius: 12, border: '2px solid #fff', boxShadow: '0 4px 10px rgba(120,80,50,0.15)' }} />}
-                              <div style={{ color: '#2a2118', fontSize: 13.5 }}>{it.cantidad}x {it.nombre}</div>
-                              {it.fragil && badgeFragil}
-                            </div>
-                            <div style={{ color: '#2a2118', fontSize: 13.5, fontWeight: 700, flexShrink: 0 }}>{money(it.precio)}</div>
-                          </div>
+                          <LineaProducto key={i} foto={it.foto} descripcion={it.nombre} cantidad={it.cantidad} precio={it.precio} fragil={it.fragil} tamFoto={44} />
                         ))}
                       </div>
                       <div style={{ borderTop: '1.5px solid rgba(0,0,0,0.06)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 5 }}>

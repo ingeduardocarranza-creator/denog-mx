@@ -5,7 +5,7 @@ import { createClient } from '@supabase/supabase-js'
 import TarjetaCliente from '../../components/cliente/TarjetaCliente'
 import LineaProducto from '../../components/cliente/LineaProducto'
 import FormDireccion from '../../components/cliente/FormDireccion'
-import ResumenDomicilio from '../../components/domicilios/ResumenDomicilio'
+import TotalDomicilio from '../../components/cliente/TotalDomicilio'
 import { horariosDelDia } from '../../../lib/domicilios/horarios'
 import BotonCarrito from '../../components/mercadito/BotonCarrito'
 
@@ -729,19 +729,11 @@ export default function Domicilio() {
                   {detallePedido(e)}
                 </div>
               ))}
+              {(() => {
+                const dirSel = direcciones.find(d => d.id === dirIdSeleccionada)
+                return <TotalDomicilio direccion={dirSel?.direccion} colonia={dirSel?.colonia} productos={seleccionTotal} />
+              })()}
             </div>
-
-            {/* Resumen del domicilio */}
-            {(() => {
-              const dirSel = direcciones.find(d => d.id === dirIdSeleccionada)
-              if (!dirSel) return null
-              return (
-                <div style={{ ...cristal, borderRadius: 20, padding: 16, marginTop: 18 }}>
-                  <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 15, marginBottom: 6 }}>🧾 Resumen de tu domicilio</div>
-                  <ResumenDomicilio direccion={dirSel.direccion} colonia={dirSel.colonia} entregas={entregasSeleccionadas.map(e => ({ entrega_id: e.entrega_id, total: e.total }))} anticipos={pagos} />
-                </div>
-              )
-            })()}
 
             {/* Notas */}
             <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 15, marginTop: 18, marginBottom: 10 }}>Notas (opcional)</div>

@@ -35,6 +35,12 @@ export default function MercaditoCatalogo() {
   const [cart, setCart] = useState([]);
   const [cliente, setCliente] = useState(null);
 
+  // Desde la portada se puede llegar con ?categoria=Nombre ya filtrado.
+  useEffect(() => {
+    const c = new URLSearchParams(window.location.search).get('categoria');
+    if (c) setCategoriaActiva(c);
+  }, []);
+
   useEffect(() => {
     setCart(leerCarrito());
     const datos = localStorage.getItem('cliente');

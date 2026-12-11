@@ -7,6 +7,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@supabase/supabase-js'
+import { emojiPara } from '../../lib/mercadito/categorias'
 import { ESTILOS } from './estilos'
 import { iniciarPortada } from './motor'
 import { ESCENA3 } from './escena3'
@@ -34,6 +35,7 @@ export default function Portada() {
   const [error,    setError]    = useState('')
   const [cargando, setCargando] = useState(false)
   const [productosMercadito, setProductosMercadito] = useState([])
+  const [categorias, setCategorias] = useState([])
   const [sesionActiva, setSesionActiva] = useState(null)
   const [aviso,    setAviso]    = useState('')
   const usuarioInputRef = useRef(null)
@@ -126,9 +128,26 @@ export default function Portada() {
   }, [])
 
   useEffect(() => {
-    supabase.from('productos_tienda').select('id, nombre, precio_venta, imagen_url')
-      .eq('activo', true).eq('mostrar_en_mercadito', true).gt('stock', 0).order('id', { ascending: false }).limit(5)
-      .then(({ data }) => setProductosMercadito(data || []))
+    // Se piden más de los que se muestran: los que traen foto van primero
+    // (los más nuevos arriba) y los que no, al final. Siguen activos en el
+    // Mercadito completo.
+    supabase.from('productos_tienda').select('id, nombre, precio_venta, imagen_url, stock, categoria')
+      .eq('activo', true).eq('mostrar_en_mercadito', true).gt('stock', 0).order('id', { ascending: false }).limit(40)
+      .then(({ data }) => {
+        const todos = data || []
+        const conFoto = todos.filter((p) => p.imagen_url)
+        const sinFoto = todos.filter((p) => !p.imagen_url)
+        setCategorias([...new Set(todos.map((p) => p.categoria).filter(Boolean))].slice(0, 4))
+        // Etiquetas: "Nuevo" a los 2 más recientes con foto; "Últimas piezas"
+        // solo a lo que queda de 1 en existencia (máximo 2 tarjetas).
+        let ultimas = 0
+        setProductosMercadito([...conFoto, ...sinFoto].slice(0, 5).map((p, k) => {
+          let etiqueta = null
+          if (p.imagen_url && k < 2) etiqueta = { t: 'Nuevo', c: '' }
+          else if (p.stock <= 1 && ultimas < 2) { ultimas++; etiqueta = { t: 'Últimas piezas', c: 'b' } }
+          return { ...p, etiqueta }
+        }))
+      })
   }, [])
 
   // Los avisos se quitan solos para que no tapen la portada.
@@ -259,19 +278,34 @@ export default function Portada() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img className="dog" data-dog="senalar" alt="El perrito señala los productos" width="150" height="141" />
               </div>
-              <div><h2>🛍️ Mercadito</h2><p>Productos listos para agregar a tu próxima entrega</p></div>
+              <div><h2>🛍️ Mercadito</h2><p>Productos listos para agregar a tu próxima entrega o de entrega inmediata</p></div>
               <a className="btn big" href="/mercadito" onClick={irAMercadito}>Ver todo el Mercadito →</a>
             </div>
+            {productosMercadito.length > 0 && (
+              <div className="chips">
+                <a className="chip on" href="/mercadito" onClick={irAMercadito}>✨ Lo nuevo</a>
+                {categorias.map((c) => (
+                  <a key={c} className="chip" href={`/mercadito?categoria=${encodeURIComponent(c)}`}
+                    onClick={(e) => { e.preventDefault(); router.push(`/mercadito?categoria=${encodeURIComponent(c)}`) }}>{emojiPara(c)} {c}</a>
+                ))}
+                <a className="chip" href="/mercadito" onClick={irAMercadito}>+ más categorías</a>
+              </div>
+            )}
             <div className="grid" id="grid">{productosMercadito.map((p, k) => (
               <a key={p.id} className="prod glass" style={{ '--k': k }} href={`/mercadito/producto/${p.id}`}
                 onClick={(e) => { e.preventDefault(); router.push(`/mercadito/producto/${p.id}`) }}>
+                {p.etiqueta && <span className={'tag ' + p.etiqueta.c}>{p.etiqueta.t}</span>}
                 {p.imagen_url
                   ? <i style={{ backgroundImage: `url("${p.imagen_url}")` }}></i>
                   : <i className="ph">🛍️</i>}
                 <small>{p.nombre}</small>
                 <b>${Number(p.precio_venta).toLocaleString('es-MX')}</b>
+                <em className="go" aria-hidden="true">→</em>
               </a>
             ))}</div>
+            {productosMercadito.length > 0 && (
+              <div className="perks"><span><i>💬</i>Pide por WhatsApp o desde tu cuenta</span><span><i>🆕</i>Productos nuevos cada semana</span></div>
+            )}
           </div>
         </section>
 

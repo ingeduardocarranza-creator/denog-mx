@@ -1,23 +1,29 @@
 'use client'
 import { useEffect, useState } from 'react'
 
-// El perrito de Denog se asoma desde abajo, hace UNA gracia y se esconde.
-// Cada vez hace una distinta (nunca la misma dos veces seguidas).
+// El perrito de Denog llega caminando por la orilla de abajo, se para en la esquina,
+// hace UNA gracia y se va caminando. Cada vez hace una distinta (nunca la misma dos veces seguidas).
 // Discreto a propósito: no tapa nada, no se puede tocar y respeta "reducir movimiento".
-// dur = lo que dura su animación (ms); ancho = tamaño en pantalla; alto = ancho ÷ proporción del clip
+// dur = lo que dura su animación (ms); ancho = tamaño en pantalla; prop = ancho ÷ alto del clip
 const GRACIAS = [
   { id: 'saludar', src: '/assets/portada/saludar.webp', dur: 10000, ancho: 120, prop: 300 / 298 },
   { id: 'senalar', src: '/assets/portada/senalar.webp', dur: 10000, ancho: 124, prop: 300 / 282 },
   { id: 'jalar', src: '/assets/portada/jalar.webp', dur: 8050, ancho: 170, prop: 460 / 358 },
   { id: 'estampar', src: '/assets/portada/estampar.webp', dur: 6900, ancho: 180, prop: 600 / 398 },
 ]
-const PRIMERA_VEZ = 4000 // cuánto espera la primera vez
-const ENTRE = 18000 // descanso entre una gracia y otra
+// Su ciclo de caminar (sacado del final de "jalar"): mira a la izquierda.
+const CAMINA = { src: '/assets/portada/caminar.webp', ancho: 112, alto: 129 }
+const MARGEN = 14 // dónde se para, desde el borde izquierdo
+const RECORRIDO = 1600 // lo que tarda en cruzar (ms)
+const FUERA = -(CAMINA.ancho + 30)
+const PRIMERA_VEZ = 4000
+const ENTRE = 16000 // descanso entre una vez y otra
 const MAX_VECES = 12 // por visita, para no cansar
 
 export default function PerritoRincon() {
   const [g, setG] = useState(null)
-  const [arriba, setArriba] = useState(false)
+  const [fase, setFase] = useState(null) // 'entra' | 'gracia' | 'sale'
+  const [x, setX] = useState(FUERA)
   const [vez, setVez] = useState(0)
 
   useEffect(() => {
@@ -35,28 +41,50 @@ export default function PerritoRincon() {
       n += 1
       setVez(n)
       setG(GRACIAS[i])
-      esperar(60, () => setArriba(true))
-      esperar(GRACIAS[i].dur + 400, () => {
-        setArriba(false)
-        if (n < MAX_VECES) esperar(ENTRE, asomar)
+      setX(FUERA)
+      setFase('entra')
+      esperar(80, () => setX(MARGEN)) // arranca a caminar hacia su lugar
+      esperar(80 + RECORRIDO, () => setFase('gracia'))
+      esperar(80 + RECORRIDO + GRACIAS[i].dur + 200, () => {
+        setFase('sale')
+        setX(MARGEN)
+        esperar(80, () => setX(FUERA)) // se va caminando
+        esperar(80 + RECORRIDO + 100, () => {
+          setFase(null)
+          if (n < MAX_VECES) esperar(ENTRE, asomar)
+        })
       })
     }
     esperar(PRIMERA_VEZ, asomar)
     return () => { vivo = false; timers.forEach(clearTimeout) }
   }, [])
 
-  if (!g) return null
+  if (!g || !fase) return null
+  const caminando = fase === 'entra' || fase === 'sale'
   const alto = Math.round(g.ancho / g.prop)
-  return (
-    <div aria-hidden="true" style={{ position: 'fixed', left: 14, bottom: 0, width: g.ancho, height: alto, overflow: 'hidden', pointerEvents: 'none', zIndex: 40 }}>
+  const base = { position: 'fixed', bottom: 0, pointerEvents: 'none', zIndex: 40, filter: 'drop-shadow(0 4px 8px rgba(120,80,50,.25))' }
+  if (caminando) {
+    return (
       <img
-        key={vez}
-        src={`${g.src}?v=${vez}`}
+        key={`c-${vez}-${fase}`}
+        aria-hidden="true"
         alt=""
-        width={g.ancho}
-        height={alto}
-        style={{ position: 'absolute', left: 0, bottom: 0, width: g.ancho, height: alto, transform: arriba ? 'translateY(6%)' : 'translateY(105%)', transition: 'transform .6s cubic-bezier(.2,.9,.3,1.2)', filter: 'drop-shadow(0 4px 8px rgba(120,80,50,.25))' }}
+        src={`${CAMINA.src}`}
+        width={CAMINA.ancho}
+        height={CAMINA.alto}
+        style={{ ...base, left: 0, width: CAMINA.ancho, height: CAMINA.alto, transform: `translateX(${x}px) scaleX(${fase === 'entra' ? -1 : 1})`, transition: `transform ${RECORRIDO}ms linear` }}
       />
-    </div>
+    )
+  }
+  return (
+    <img
+      key={`g-${vez}`}
+      aria-hidden="true"
+      alt=""
+      src={`${g.src}?v=${vez}`}
+      width={g.ancho}
+      height={alto}
+      style={{ ...base, left: MARGEN, width: g.ancho, height: alto }}
+    />
   )
 }

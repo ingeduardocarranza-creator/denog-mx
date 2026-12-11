@@ -5,6 +5,7 @@ import { createClient } from '@supabase/supabase-js'
 import TarjetaCliente from '../../components/cliente/TarjetaCliente'
 import LineaProducto from '../../components/cliente/LineaProducto'
 import FormDireccion from '../../components/cliente/FormDireccion'
+import CalendarioEntrega from '../../components/cliente/CalendarioEntrega'
 import TotalDomicilio from '../../components/cliente/TotalDomicilio'
 import { horariosDelDia } from '../../../lib/domicilios/horarios'
 import BotonCarrito from '../../components/mercadito/BotonCarrito'
@@ -689,20 +690,7 @@ export default function Domicilio() {
 
             {/* Fecha */}
             <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 15, marginTop: 22, marginBottom: 10 }}>Fecha de entrega</div>
-            <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4, marginBottom: 18, scrollbarWidth: 'none' }}>
-              {diasDisponibles.map(d => {
-                const iso = isoFecha(d)
-                const activo = fechaSeleccionada === iso
-                return (
-                  <div key={iso} onClick={() => { setFechaSeleccionada(iso); setHorario('') }}
-                    style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', background: activo ? '#c1553a' : '#fff', border: activo ? '2px solid #c1553a' : '1.5px solid rgba(0,0,0,0.08)', borderRadius: 14, padding: '10px 14px', cursor: 'pointer', minWidth: 58 }}>
-                    <div style={{ fontSize: 11, fontWeight: 600, color: activo ? '#fff' : 'rgba(42,33,24,0.5)', textTransform: 'uppercase' }}>{DIAS_SEMANA[d.getDay()]}</div>
-                    <div style={{ fontSize: 20, fontWeight: 800, color: activo ? '#fff' : '#2a2118', margin: '2px 0' }}>{d.getDate()}</div>
-                    <div style={{ fontSize: 11, color: activo ? '#fff' : 'rgba(42,33,24,0.5)' }}>{MESES_CORTO[d.getMonth()]}</div>
-                  </div>
-                )
-              })}
-            </div>
+            <CalendarioEntrega dias={diasDisponibles} seleccionada={fechaSeleccionada} onSelect={(k) => { setFechaSeleccionada(k); setHorario('') }} />
 
             {/* Horario */}
             <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 15, marginBottom: 10 }}>Horario de entrega</div>

@@ -37,7 +37,8 @@ function isoFecha(d) {
 
 const money = (n) => `$${Math.round(n || 0).toLocaleString('es-MX')}`
 const fk = { fontFamily: 'var(--font-baloo2)' }
-const inputStyle = { width: '100%', background: 'rgba(0,0,0,0.03)', border: '1.5px solid rgba(0,0,0,0.1)', borderRadius: 10, padding: '12px 14px', color: '#2a2118', fontSize: 14.5, marginBottom: 12, outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' }
+const cristal = { background: 'rgba(255,255,255,0.62)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', border: '1px solid rgba(255,255,255,0.95)', boxShadow: '0 14px 36px rgba(120,80,50,0.12), inset 0 1px 0 #fff' }
+const inputStyle = { width: '100%', background: 'rgba(255,255,255,0.85)', border: '1px solid #fff', boxShadow: 'inset 0 1px 3px rgba(120,80,50,0.1)', borderRadius: 14, padding: '12px 14px', color: '#2a2118', fontSize: 14.5, marginBottom: 12, outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' }
 
 const FORM_VACIO = { alias: '', calle: '', colonia: '', entre_calles: '', referencias: '', instrucciones_acceso: '', celular: '' }
 
@@ -276,7 +277,7 @@ export default function Domicilio() {
   }
 
   if (cargando) return (
-    <TarjetaCliente>
+    <TarjetaCliente maxWidth={760} plano>
       <div style={{ minHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ color: 'rgba(42,33,24,0.4)', fontSize: 14 }}>Cargando...</div>
       </div>
@@ -284,7 +285,7 @@ export default function Domicilio() {
   )
 
   if (paso === 3 && confirmado) return (
-    <TarjetaCliente>
+    <TarjetaCliente maxWidth={760} plano>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', padding: '40px 28px', textAlign: 'center' }}>
         <div style={{ fontSize: 72, marginBottom: 20 }}>✅</div>
         <div style={{ fontSize: 22, fontWeight: 800, color: '#2a2118', marginBottom: 12, ...fk }}>¡Domicilio confirmado!</div>
@@ -293,7 +294,7 @@ export default function Domicilio() {
         </div>
         {error && <div style={{ background: 'rgba(239,68,68,0.08)', border: '1.5px solid rgba(239,68,68,0.25)', borderRadius: 10, padding: '10px 14px', color: '#c0392b', fontSize: 13, marginBottom: 20, maxWidth: 340, width: '100%' }}>{error}</div>}
         <button onClick={() => router.push('/cliente')}
-          style={{ width: '100%', maxWidth: 340, background: '#c1553a', color: '#fff', fontWeight: 700, fontSize: 16, border: 'none', borderRadius: 16, padding: '17px', cursor: 'pointer', fontFamily: 'inherit' }}>
+          style={{ width: '100%', maxWidth: 340, background: 'linear-gradient(135deg,#c1553a,#a3432b)', boxShadow: '0 10px 24px rgba(193,85,58,0.3)', color: '#fff', fontWeight: 700, fontSize: 16, border: 'none', borderRadius: 16, padding: '17px', cursor: 'pointer', fontFamily: 'inherit' }}>
           Volver al inicio
         </button>
       </div>
@@ -318,7 +319,7 @@ export default function Domicilio() {
     if (productoDetalle) {
       const qty = carritoUpsell[productoDetalle.id] || 0
       return (
-        <TarjetaCliente>
+        <TarjetaCliente maxWidth={760} plano>
           <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
             <div style={{ padding: '16px 20px 12px', display: 'flex', alignItems: 'center', gap: 8, borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
               <button onClick={() => setProductoDetalle(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, padding: 0, fontFamily: 'inherit' }}>
@@ -340,7 +341,7 @@ export default function Domicilio() {
                 )}
               </div>
             </div>
-            <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, background: '#fff', borderTop: '1px solid rgba(0,0,0,0.07)', padding: '14px 20px 24px', maxWidth: 430, margin: '0 auto' }}>
+            <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, background: 'rgba(255,255,255,0.8)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', borderTop: '1px solid #fff', boxShadow: '0 -10px 30px rgba(120,80,50,0.12)', padding: '14px 20px 24px', maxWidth: 430, margin: '0 auto' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 20, marginBottom: 14 }}>
                 <button onClick={() => setCarritoUpsell(c => ({ ...c, [productoDetalle.id]: Math.max(0, (c[productoDetalle.id] || 0) - 1) }))}
                   style={{ width: 44, height: 44, borderRadius: 22, border: `1.5px solid ${qty > 0 ? '#c1553a' : 'rgba(0,0,0,0.15)'}`, background: '#fff', fontSize: 22, fontWeight: 700, cursor: 'pointer', color: qty > 0 ? '#c1553a' : 'rgba(0,0,0,0.3)', fontFamily: 'inherit' }}>−</button>
@@ -360,7 +361,7 @@ export default function Domicilio() {
 
     // Vista de grid principal
     return (
-      <TarjetaCliente>
+      <TarjetaCliente maxWidth={760} plano>
         <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
           {/* Header */}
           <div style={{ padding: '20px 20px 10px', textAlign: 'center' }}>
@@ -398,7 +399,7 @@ export default function Domicilio() {
                   const agotado = p.stock <= 0
                   return (
                     <div key={p.id} onClick={() => !agotado && (qty === 0 ? setCarritoUpsell(c => ({ ...c, [p.id]: 1 })) : setProductoDetalle(p))}
-                      style={{ background: '#fff', borderRadius: 16, border: `1.5px solid ${qty > 0 ? '#c1553a' : 'rgba(0,0,0,0.08)'}`, overflow: 'hidden', cursor: agotado ? 'default' : 'pointer', opacity: agotado ? 0.55 : 1, position: 'relative' }}>
+                      style={{ ...cristal, borderRadius: 22, border: `1.5px solid ${qty > 0 ? '#c1553a' : 'rgba(0,0,0,0.08)'}`, overflow: 'hidden', cursor: agotado ? 'default' : 'pointer', opacity: agotado ? 0.55 : 1, position: 'relative' }}>
                       <div style={{ position: 'relative' }}>
                         {p.imagen_url
                           ? <img src={p.imagen_url} alt={p.nombre} style={{ width: '100%', height: 130, objectFit: 'cover', display: 'block' }} />
@@ -443,7 +444,7 @@ export default function Domicilio() {
           </div>
 
           {/* Barra fija inferior */}
-          <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, background: '#fff', borderTop: '1px solid rgba(0,0,0,0.07)', padding: '12px 20px 24px', maxWidth: 430, margin: '0 auto' }}>
+          <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, background: 'rgba(255,255,255,0.8)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', borderTop: '1px solid #fff', boxShadow: '0 -10px 30px rgba(120,80,50,0.12)', padding: '12px 20px 24px', maxWidth: 430, margin: '0 auto' }}>
             {totalUpsell > 0 && mostrarResumenUpsell && (
               <div style={{ background: 'rgba(193,85,58,0.06)', border: '1px solid rgba(193,85,58,0.15)', borderRadius: 14, padding: '12px 14px', marginBottom: 12 }}>
                 {itemsCarrito.map(([id, qty]) => {
@@ -471,7 +472,7 @@ export default function Domicilio() {
             )}
             {totalUpsell > 0 && (
               <button onClick={agregarMercadito} disabled={enviandoMercadito}
-                style={{ width: '100%', background: '#c1553a', color: '#fff', fontWeight: 700, fontSize: 15, border: 'none', borderRadius: 14, padding: '14px', cursor: enviandoMercadito ? 'default' : 'pointer', fontFamily: 'inherit', marginBottom: 8, opacity: enviandoMercadito ? 0.7 : 1 }}>
+                style={{ width: '100%', background: 'linear-gradient(135deg,#c1553a,#a3432b)', boxShadow: '0 10px 24px rgba(193,85,58,0.3)', color: '#fff', fontWeight: 700, fontSize: 15, border: 'none', borderRadius: 14, padding: '14px', cursor: enviandoMercadito ? 'default' : 'pointer', fontFamily: 'inherit', marginBottom: 8, opacity: enviandoMercadito ? 0.7 : 1 }}>
                 {enviandoMercadito ? 'Agregando...' : (() => {
                   const totalArt = Object.values(carritoUpsell).reduce((s, q) => s + q, 0)
                   return `Agregar: ${totalArt} artículo${totalArt > 1 ? 's' : ''} · ${moneyU(totalUpsell)}`
@@ -489,20 +490,19 @@ export default function Domicilio() {
   }
 
   return (
-    <TarjetaCliente>
-      <div style={{ padding: '22px 20px 40px' }}>
+    <TarjetaCliente maxWidth={760} plano>
+      <div style={{ paddingBottom: 40 }}>
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
-          <button onClick={() => paso === 1 ? router.push('/cliente') : setPaso(1)} style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, textAlign: 'left', fontFamily: 'inherit' }}>
-            <div style={{ color: '#2a2118', fontSize: 20 }}>←</div>
-            <div>
-              <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 19, ...fk }}>🚚 Pedir domicilio</div>
-              <div style={{ color: 'rgba(42,33,24,0.5)', fontSize: 12.5, marginTop: 1 }}>
-                {paso === 1 ? 'Paso 1 de 3 · Selecciona tus entregas' : 'Paso 2 de 3 · Datos de entrega'}
-              </div>
-            </div>
-          </button>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '10px 14px', borderRadius: 999, background: 'rgba(255,255,255,0.55)', backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)', border: '1px solid rgba(255,255,255,0.9)', boxShadow: '0 18px 44px rgba(120,80,50,0.14), inset 0 1px 0 #fff', marginBottom: 12 }}>
+          <div onClick={() => paso === 1 ? router.push('/cliente') : setPaso(1)} style={{ flex: 'none', width: 38, height: 38, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: 'rgba(255,255,255,0.8)', border: '1px solid #fff', boxShadow: '0 4px 12px rgba(120,80,50,0.1)', color: '#2a2118', fontSize: 20 }}>←</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <img src="/assets/wordmark-v2.png" alt="Denog" width={44} height={40} style={{ width: 44, height: 'auto', filter: 'drop-shadow(0 4px 10px rgba(63,95,154,.28))' }} />
+            <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 19, ...fk }}>Pedir domicilio</div>
+          </div>
           <BotonCarrito />
+        </div>
+        <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, margin: '0 8px 12px', textAlign: 'center' }}>
+          {paso === 1 ? 'Paso 1 de 3 · Selecciona tus entregas' : 'Paso 2 de 3 · Datos de entrega'}
         </div>
 
         <div style={{ display: 'flex', gap: 6, marginBottom: 20 }}>
@@ -523,7 +523,7 @@ export default function Domicilio() {
             <div style={{ color: 'rgba(42,33,24,0.65)', fontSize: 14, marginBottom: 14, lineHeight: 1.5 }}>Marca las entregas que quieres recibir en tu domicilio.</div>
 
             {entregasDisponibles.length === 0 ? (
-              <div style={{ background: '#fff', border: '1.5px solid rgba(0,0,0,0.08)', borderRadius: 16, padding: 40, textAlign: 'center', color: 'rgba(42,33,24,0.4)', fontSize: 13 }}>
+              <div style={{ ...cristal, border: '1.5px solid rgba(0,0,0,0.08)', borderRadius: 16, padding: 40, textAlign: 'center', color: 'rgba(42,33,24,0.4)', fontSize: 13 }}>
                 No tienes entregas pendientes para domicilio.
               </div>
             ) : (
@@ -538,7 +538,7 @@ export default function Domicilio() {
                   const disabled = bloqueada || yaAgendada
                   return (
                     <div key={entrega.fecha} onClick={() => !disabled && toggleEntrega(entrega, index)}
-                      style={{ background: '#fff', border: seleccionada ? '2px solid #c1553a' : '1.5px solid rgba(0,0,0,0.1)', borderRadius: 16, padding: '16px 18px', marginBottom: 12, cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.5 : 1 }}>
+                      style={{ ...cristal, border: seleccionada ? '2px solid #c1553a' : '1.5px solid rgba(0,0,0,0.1)', borderRadius: 16, padding: '16px 18px', marginBottom: 12, cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.5 : 1 }}>
                       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
                         <div style={{ flex: 'none', width: 26, height: 26, borderRadius: 7, marginTop: 2, background: seleccionada ? '#c1553a' : '#fff', border: seleccionada ? 'none' : '2px solid rgba(0,0,0,0.15)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, fontWeight: 800 }}>
                           {seleccionada ? '✓' : ''}
@@ -566,7 +566,7 @@ export default function Domicilio() {
               </>
             )}
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#fff', border: '1.5px solid rgba(0,0,0,0.08)', borderRadius: 14, padding: '14px 16px', marginBottom: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', ...cristal, border: '1.5px solid rgba(0,0,0,0.08)', borderRadius: 14, padding: '14px 16px', marginBottom: 12 }}>
               <div style={{ color: '#2a2118', fontSize: 14, fontWeight: 600 }}>
                 {entregasSeleccionadas.length} entrega{entregasSeleccionadas.length === 1 ? '' : 's'} seleccionada{entregasSeleccionadas.length === 1 ? '' : 's'}
               </div>
@@ -589,7 +589,7 @@ export default function Domicilio() {
             {direcciones.map(d => (
               <div key={d.id}>
                 {editandoId === d.id ? (
-                  <div style={{ background: '#fff', border: '1.5px solid rgba(0,0,0,0.08)', borderRadius: 16, padding: 18, marginBottom: 10 }}>
+                  <div style={{ ...cristal, border: '1.5px solid rgba(0,0,0,0.08)', borderRadius: 16, padding: 18, marginBottom: 10 }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
                       <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 15 }}>Editar dirección</div>
                       <button onClick={() => { setEditandoId(null); setFormEditar(FORM_VACIO); setError('') }} style={{ color: 'rgba(42,33,24,0.4)', fontSize: 13, fontWeight: 700, background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>Cancelar</button>
@@ -609,13 +609,13 @@ export default function Domicilio() {
                     <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>Celular</div>
                     <input value={formEditar.celular} onChange={e => setFormEditar(f => ({...f, celular: e.target.value}))} placeholder="662 000 0000" style={{ ...inputStyle, marginBottom: 16 }} />
                     <button onClick={guardarEdicion} disabled={guardando}
-                      style={{ width: '100%', background: '#c1553a', color: '#fff', fontWeight: 700, fontSize: 15, border: 'none', borderRadius: 12, padding: 13, cursor: guardando ? 'default' : 'pointer', opacity: guardando ? 0.7 : 1, fontFamily: 'inherit' }}>
+                      style={{ width: '100%', background: 'linear-gradient(135deg,#c1553a,#a3432b)', boxShadow: '0 10px 24px rgba(193,85,58,0.3)', color: '#fff', fontWeight: 700, fontSize: 15, border: 'none', borderRadius: 12, padding: 13, cursor: guardando ? 'default' : 'pointer', opacity: guardando ? 0.7 : 1, fontFamily: 'inherit' }}>
                       {guardando ? 'Guardando…' : 'Guardar cambios'}
                     </button>
                   </div>
                 ) : (
                   <div onClick={() => { setDirIdSeleccionada(d.id); setMostrarFormNueva(false); setEditandoId(null) }}
-                    style={{ background: '#fff', border: dirIdSeleccionada === d.id ? '2px solid #c1553a' : '1.5px solid rgba(0,0,0,0.08)', borderRadius: 14, padding: 16, marginBottom: 10, cursor: 'pointer', display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+                    style={{ ...cristal, border: dirIdSeleccionada === d.id ? '2px solid #c1553a' : '1.5px solid rgba(0,0,0,0.08)', borderRadius: 14, padding: 16, marginBottom: 10, cursor: 'pointer', display: 'flex', alignItems: 'flex-start', gap: 12 }}>
                     <div style={{ flex: 'none', width: 20, height: 20, borderRadius: 10, border: dirIdSeleccionada === d.id ? '6px solid #c1553a' : '2px solid rgba(0,0,0,0.2)', background: '#fff', marginTop: 2 }} />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       {d.alias && <div style={{ fontSize: 13, fontWeight: 800, color: '#2a2118', marginBottom: 2 }}>{d.alias}</div>}
@@ -643,7 +643,7 @@ export default function Domicilio() {
 
             {/* Formulario nueva dirección */}
             {mostrarFormNueva ? (
-              <div style={{ background: '#fff', border: '1.5px solid rgba(0,0,0,0.08)', borderRadius: 16, padding: 18, marginBottom: 14 }}>
+              <div style={{ ...cristal, border: '1.5px solid rgba(0,0,0,0.08)', borderRadius: 16, padding: 18, marginBottom: 14 }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
                   <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 15 }}>Nueva dirección</div>
                   <button onClick={() => { setMostrarFormNueva(false); setForm(FORM_VACIO); setError('') }} style={{ color: 'rgba(42,33,24,0.4)', fontSize: 13, fontWeight: 700, background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>Cancelar</button>
@@ -663,7 +663,7 @@ export default function Domicilio() {
                 <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>Celular</div>
                 <input value={form.celular} onChange={e => setForm(f => ({...f, celular: e.target.value}))} placeholder="662 000 0000" style={{ ...inputStyle, marginBottom: 16 }} />
                 <button onClick={guardarNuevaDireccion} disabled={guardando}
-                  style={{ width: '100%', background: '#c1553a', color: '#fff', fontWeight: 700, fontSize: 15, border: 'none', borderRadius: 12, padding: 13, cursor: guardando ? 'default' : 'pointer', opacity: guardando ? 0.7 : 1, fontFamily: 'inherit' }}>
+                  style={{ width: '100%', background: 'linear-gradient(135deg,#c1553a,#a3432b)', boxShadow: '0 10px 24px rgba(193,85,58,0.3)', color: '#fff', fontWeight: 700, fontSize: 15, border: 'none', borderRadius: 12, padding: 13, cursor: guardando ? 'default' : 'pointer', opacity: guardando ? 0.7 : 1, fontFamily: 'inherit' }}>
                   {guardando ? 'Guardando…' : 'Usar esta dirección'}
                 </button>
               </div>
@@ -695,7 +695,7 @@ export default function Domicilio() {
             <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 15, marginBottom: 10 }}>Horario de entrega</div>
             {HORARIOS.map(h => (
               <div key={h.value} onClick={() => setHorario(h.value)}
-                style={{ background: '#fff', border: horario === h.value ? '2px solid #c1553a' : '1.5px solid rgba(0,0,0,0.08)', borderRadius: 14, padding: '15px 16px', marginBottom: 10, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12 }}>
+                style={{ ...cristal, border: horario === h.value ? '2px solid #c1553a' : '1.5px solid rgba(0,0,0,0.08)', borderRadius: 14, padding: '15px 16px', marginBottom: 10, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12 }}>
                 <div style={{ flex: 'none', width: 20, height: 20, borderRadius: 10, border: horario === h.value ? '6px solid #c1553a' : '2px solid rgba(0,0,0,0.2)', background: '#fff' }} />
                 <div style={{ fontSize: 15, color: '#2a2118', fontWeight: horario === h.value ? 700 : 400 }}>{h.label}</div>
               </div>
@@ -704,7 +704,7 @@ export default function Domicilio() {
             {/* Notas */}
             <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 15, marginTop: 18, marginBottom: 10 }}>Notas (opcional)</div>
             <textarea value={notas} onChange={e => setNotas(e.target.value)} placeholder="Instrucciones especiales…"
-              style={{ width: '100%', minHeight: 64, background: '#fff', border: '1.5px solid rgba(0,0,0,0.08)', borderRadius: 14, padding: '15px 16px', marginBottom: 22, color: '#2a2118', fontSize: 14, outline: 'none', fontFamily: 'inherit', resize: 'none', boxSizing: 'border-box' }} />
+              style={{ width: '100%', minHeight: 64, ...cristal, border: '1.5px solid rgba(0,0,0,0.08)', borderRadius: 14, padding: '15px 16px', marginBottom: 22, color: '#2a2118', fontSize: 14, outline: 'none', fontFamily: 'inherit', resize: 'none', boxSizing: 'border-box' }} />
 
             <button onClick={confirmarDomicilio} disabled={enviando}
               style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, width: '100%', background: '#c1553a', border: 'none', borderRadius: 16, padding: '17px 18px', minHeight: 52, cursor: enviando ? 'default' : 'pointer', opacity: enviando ? 0.7 : 1, fontFamily: 'inherit' }}>

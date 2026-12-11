@@ -195,19 +195,24 @@ export default function ClienteInicio() {
 
         </div><div>
         {/* Qué quieres hacer */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gridTemplateRows: 'auto 1fr', gap: 12, height: '100%' }}>
-          <button className="cl-tile" onClick={() => router.push('/cliente/domicilio')} style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: 14, background: 'linear-gradient(135deg,#c1553a,#a3432b)', border: 'none', borderRadius: 18, padding: '16px 18px', minHeight: 56, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', boxShadow: '0 10px 26px rgba(193,85,58,.32)' }}>
-            <div style={{ fontSize: 24 }}>🚚</div>
-            <div style={{ color: '#fff', fontSize: 16, fontWeight: 700, flex: 1 }}>Pedir domicilio</div>
-            <div style={{ color: 'rgba(255,255,255,0.8)', fontSize: 18 }}>›</div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gridTemplateRows: '1fr auto', gap: 12, height: '100%' }}>
+          <button className="cl-tile" onClick={() => router.push('/cliente/domicilio')} style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: 14, background: 'linear-gradient(135deg,#c1553a,#a3432b)', border: 'none', borderRadius: 20, padding: '18px 20px', minHeight: 84, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', boxShadow: '0 12px 28px rgba(193,85,58,.34)' }}>
+            <div style={{ width: 52, height: 52, borderRadius: 16, background: 'rgba(255,255,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/><path d="M5 17H3V6a1 1 0 0 1 1-1h9v12m-4 0h6m4 0h2v-6h-8m0-5h5l3 5"/></svg>
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ color: '#fff', fontSize: 18, fontWeight: 800, ...fk }}>Pedir domicilio</div>
+              <div style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12.5, marginTop: 2 }}>Lunes a sábado · desde $50</div>
+            </div>
+            <div style={{ width: 34, height: 34, borderRadius: '50%', background: '#fff', color: '#a3432b', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', fontSize: 18, fontWeight: 800 }}>→</div>
           </button>
-          <button className="cl-tile" onClick={() => router.push('/cliente/historial')} style={{ ...vidrio, boxShadow: '0 14px 30px rgba(120,80,50,0.14), inset 0 1px 0 #fff', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, borderRadius: 18, padding: '14px 16px', minHeight: 104, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
-            <div style={{ fontSize: 22 }}>🧾</div>
-            <div style={{ color: '#2a2118', fontSize: 14.5, fontWeight: 600 }}>Historial de compras</div>
+          <button className="cl-tile" onClick={() => router.push('/cliente/historial')} style={{ ...vidrio, boxShadow: '0 10px 24px rgba(120,80,50,0.12), inset 0 1px 0 #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, borderRadius: 999, padding: '12px 16px', cursor: 'pointer', fontFamily: 'inherit' }}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#a3432b" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 21V4l2 1.5L9 4l2 1.5L13 4l2 1.5L17 4l2 1.5V21l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L7 21z"/><path d="M9 9h6M9 13h6"/></svg>
+            <span style={{ color: '#2a2118', fontSize: 14.5, fontWeight: 700 }}>Historial</span>
           </button>
-          <a className="cl-tile" href="https://wa.me/526625486432" target="_blank" rel="noreferrer" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, background: '#25D366', borderRadius: 18, padding: '14px 16px', minHeight: 104, textDecoration: 'none', boxShadow: '0 10px 24px rgba(37,211,102,.28)' }}>
-            <div style={{ fontSize: 22 }}>💬</div>
-            <div style={{ color: '#fff', fontSize: 14.5, fontWeight: 700 }}>Escríbenos por WhatsApp</div>
+          <a className="cl-tile" href="https://wa.me/526625486432" target="_blank" rel="noreferrer" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, background: '#e6f6ec', border: '1.5px solid #b9e2c9', borderRadius: 999, padding: '12px 16px', textDecoration: 'none', boxShadow: '0 10px 24px rgba(37,211,102,.16)' }}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1f7a45" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 21l1.7-4.8A8.5 8.5 0 1 1 8 19.4z"/><path d="M9 10c0 3 2 5 5 5l1.2-1.2-2-1-.8.7c-.8-.4-1.4-1-1.8-1.8l.7-.8-1-2z"/></svg>
+            <span style={{ color: '#14532d', fontSize: 14.5, fontWeight: 700 }}>WhatsApp</span>
           </a>
         </div>
 

@@ -69,7 +69,7 @@ export default function HistorialCompras() {
         fecha: e.fecha,
         total,
         pagado: getTotalPagado(e.entrega_id),
-        items: e.items.map(p => ({ nombre: p.descripcion, cantidad: p.cantidad, precio: p.precio_venta, fragil: p.apartado_fragil })),
+        items: e.items.map(p => ({ nombre: p.descripcion, cantidad: p.cantidad, precio: p.precio_venta, fragil: p.apartado_fragil, foto: p.imagen_url_firmada || null })),
       }
     })
 
@@ -87,7 +87,7 @@ export default function HistorialCompras() {
         folio: p.folio,
         fecha: (p.actualizado_en || p.creado_en || '').slice(0, 10),
         total,
-        items: (p.items || []).map(it => ({ nombre: it.nombre, cantidad: it.cantidad, precio: it.precio_unitario, fragil: it.apartado_fragil })),
+        items: (p.items || []).map(it => ({ nombre: it.nombre, cantidad: it.cantidad, precio: it.precio_unitario, fragil: it.apartado_fragil, foto: it.imagen_url || null })),
       }
     })
 
@@ -146,7 +146,8 @@ export default function HistorialCompras() {
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
                         {h.items.map((it, i) => (
                           <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                              {it.foto && <img src={it.foto} alt="" style={{ flex: 'none', width: 44, height: 44, objectFit: 'cover', borderRadius: 12, border: '2px solid #fff', boxShadow: '0 4px 10px rgba(120,80,50,0.15)' }} />}
                               <div style={{ color: '#2a2118', fontSize: 13.5 }}>{it.cantidad}x {it.nombre}</div>
                               {it.fragil && badgeFragil}
                             </div>

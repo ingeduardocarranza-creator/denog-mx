@@ -551,6 +551,13 @@ export default function Domicilio() {
                             {index === 0 && <div style={{ background: 'rgba(193,85,58,0.1)', color: '#a3432b', fontSize: 11, fontWeight: 700, borderRadius: 999, padding: '3px 9px' }}>Más antigua</div>}
                           </div>
                           <div style={{ color: 'rgba(42,33,24,0.6)', fontSize: 13, lineHeight: 1.5 }}>{resumenProductos}</div>
+                          {entrega.items.some(p => p.imagen_url_firmada || p.imagen_url) && (
+                            <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                              {entrega.items.filter(p => p.imagen_url_firmada || p.imagen_url).slice(0, 6).map(p => (
+                                <img key={p.id} src={p.imagen_url_firmada || p.imagen_url} alt="" style={{ width: 46, height: 46, objectFit: 'cover', borderRadius: 12, border: '2px solid #fff', boxShadow: '0 4px 10px rgba(120,80,50,0.15)' }} />
+                              ))}
+                            </div>
+                          )}
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
                             <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 13 }}>Saldo pendiente</div>
                             <div style={{ color: '#c1553a', fontSize: 17, fontWeight: 800 }}>{money(getPorPagarEntrega(entrega))}</div>

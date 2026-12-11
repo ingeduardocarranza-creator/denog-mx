@@ -131,10 +131,10 @@ export default function DetalleCuenta() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 14 }}>
                   {entrega.items.map(p => (
                     <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      {p.imagen_url && (
-                        <img src={p.imagen_url} alt={p.descripcion}
-                          onClick={() => setFotoModal({ url: p.imagen_url, descripcion: p.descripcion })}
-                          style={{ flex: 'none', width: 52, height: 52, objectFit: 'cover', borderRadius: 10, border: '1.5px solid rgba(0,0,0,0.1)', background: '#f5f0eb', cursor: 'pointer' }} />
+                      {(p.imagen_url_firmada || p.imagen_url) && (
+                        <img src={p.imagen_url_firmada || p.imagen_url} alt={p.descripcion}
+                          onClick={() => setFotoModal({ url: p.imagen_url_firmada || p.imagen_url, descripcion: p.descripcion })}
+                          style={{ flex: 'none', width: 60, height: 60, objectFit: 'cover', borderRadius: 14, border: '2px solid #fff', boxShadow: '0 6px 14px rgba(120,80,50,0.15)', background: '#f5f0eb', cursor: 'pointer' }} />
                       )}
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 6 }}>

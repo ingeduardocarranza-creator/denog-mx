@@ -14,10 +14,10 @@ export default function ProductoCard({ producto, onAdd, enCarrito = 0, etiqueta 
   const enTope = !conVariantes && !agotado && enCarrito >= stock;
 
   return (
-    <div style={{
-      display: 'flex', flexDirection: 'column', padding: 10, borderRadius: 20,
+    <div className="pcard" style={{
+      display: 'flex', flexDirection: 'column', padding: 10, borderRadius: 22,
       background: 'rgba(255,255,255,0.72)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)',
-      border: '1px solid rgba(255,255,255,0.95)', boxShadow: '0 12px 30px rgba(120,80,50,0.11), inset 0 1px 0 #fff',
+      border: '1px solid rgba(255,255,255,0.95)', boxShadow: '0 22px 44px rgba(120,80,50,0.16), 0 4px 10px rgba(120,80,50,0.06), inset 0 1px 0 #fff',
       opacity: agotado ? 0.78 : 1,
     }}>
       <Link href={`/mercadito/producto/${producto.id}`} style={{ textDecoration: 'none', cursor: 'pointer' }}>

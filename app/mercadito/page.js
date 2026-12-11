@@ -116,74 +116,75 @@ export default function MercaditoCatalogo() {
   const { totalArticulos, total } = calcularTotales(cart);
 
   return (
-    <TarjetaCliente maxWidth={1100}>
+    <TarjetaCliente maxWidth={1240} plano>
+      <style>{`.pcard{transition:transform .25s ease,box-shadow .25s ease}.pcard:hover{transform:translateY(-6px);box-shadow:0 34px 60px rgba(120,80,50,.22),0 6px 14px rgba(120,80,50,.08)!important}.chips-row::-webkit-scrollbar{display:none}`}</style>
       <div style={{ paddingBottom: totalArticulos > 0 ? 84 : 24 }}>
-        {/* Header */}
-        <div style={{ padding: '16px 18px 4px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <div onClick={() => volverSeguro(router, '/')} style={{ ...botonGris, fontSize: 20 }}>←</div>
-              <div onClick={() => irAInicio(router, cliente)} style={botonNaranja} title="Inicio">
-                <IconHouse size={18} fill="#fff" />
-              </div>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <img src="/assets/wordmark-v2.png" alt="Denog" width={46} height={42} style={{ width: 46, height: 'auto', filter: 'drop-shadow(0 4px 10px rgba(63,95,154,.28))' }} />
-              <div style={{ fontFamily: 'var(--font-baloo2)', color: '#2a2118', fontWeight: 700, fontSize: 22 }}>Mercadito</div>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <div onClick={() => router.push('/mercadito/carrito')} style={{ ...botonCaja, position: 'relative', background: 'rgba(193,85,58,0.13)' }} title="Carrito">
-                <IconCart size={18} fill="#c1553a" />
-                {totalArticulos > 0 && (
-                  <span style={{ position: 'absolute', top: -4, right: -4, width: 16, height: 16, background: '#c1553a', color: '#fff', fontSize: 9, fontWeight: 800, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1.5px solid #fbf8f3' }}>
-                    {totalArticulos}
-                  </span>
-                )}
-              </div>
-              <MenuUsuario cliente={cliente} onLogin={setCliente} />
+        {/* Encabezado: cápsula de cristal flotante */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '10px 14px', borderRadius: 999, background: 'rgba(255,255,255,0.55)', backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)', border: '1px solid rgba(255,255,255,0.9)', boxShadow: '0 18px 44px rgba(120,80,50,0.14), inset 0 1px 0 #fff' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div onClick={() => volverSeguro(router, '/')} style={{ ...botonGris, fontSize: 20 }}>←</div>
+            <div onClick={() => irAInicio(router, cliente)} style={botonNaranja} title="Inicio">
+              <IconHouse size={18} fill="#fff" />
             </div>
           </div>
-          <div style={{ color: 'rgba(42,33,24,0.65)', fontSize: 13, textAlign: 'center', marginBottom: 14 }}>
-            Productos listos para agregar a tu próxima entrega o de entrega inmediata
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <img src="/assets/wordmark-v2.png" alt="Denog" width={44} height={40} style={{ width: 44, height: 'auto', filter: 'drop-shadow(0 4px 10px rgba(63,95,154,.28))' }} />
+            <div style={{ fontFamily: 'var(--font-baloo2)', color: '#2a2118', fontWeight: 700, fontSize: 22 }}>Mercadito</div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(255,255,255,0.8)', border: '1px solid rgba(255,255,255,0.95)', boxShadow: '0 8px 22px rgba(120,80,50,0.1), inset 0 1px 0 #fff', borderRadius: 14, padding: '11px 14px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div onClick={() => router.push('/mercadito/carrito')} style={{ ...botonCaja, position: 'relative', background: 'rgba(193,85,58,0.13)' }} title="Carrito">
+              <IconCart size={18} fill="#c1553a" />
+              {totalArticulos > 0 && (
+                <span style={{ position: 'absolute', top: -4, right: -4, width: 16, height: 16, background: '#c1553a', color: '#fff', fontSize: 9, fontWeight: 800, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1.5px solid #fbf8f3' }}>
+                  {totalArticulos}
+                </span>
+              )}
+            </div>
+            <MenuUsuario cliente={cliente} onLogin={setCliente} />
+          </div>
+        </div>
+        <div style={{ color: 'rgba(42,33,24,0.65)', fontSize: 13, textAlign: 'center', margin: '14px 4px 0' }}>
+          Productos listos para agregar a tu próxima entrega o de entrega inmediata
+        </div>
+
+        {/* Buscador + categorías sueltas (sin tarjetón) */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, margin: '16px 4px 6px' }}>
+          <div style={{ flex: '1 1 260px', maxWidth: 420, display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(255,255,255,0.8)', border: '1px solid rgba(255,255,255,0.95)', boxShadow: '0 8px 22px rgba(120,80,50,0.1), inset 0 1px 0 #fff', borderRadius: 14, padding: '11px 14px' }}>
             <span style={{ opacity: 0.5, fontSize: 14 }}>🔍</span>
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar producto…"
-              style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: '#2a2118', fontSize: 14 }}
+              style={{ flex: 1, minWidth: 0, background: 'transparent', border: 'none', outline: 'none', color: '#2a2118', fontSize: 14 }}
             />
+          </div>
+          <div className="chips-row" style={{ flex: '1 1 100%', display: 'flex', gap: 8, overflowX: 'auto', padding: '4px 2px 10px', scrollbarWidth: 'none' }}>
+            {categorias.map((c) => {
+              const activa = c === categoriaActiva;
+              return (
+                <button
+                  key={c}
+                  onClick={() => setCategoriaActiva(c)}
+                  style={{
+                    flex: 'none', display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap',
+                    padding: '9px 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit',
+                    fontSize: 12.5, fontWeight: 700,
+                    background: activa ? '#c1553a' : 'rgba(255,255,255,0.8)',
+                    color: activa ? '#fff' : '#2a2118',
+                    border: activa ? '1px solid #c1553a' : '1px solid rgba(255,255,255,0.95)',
+                    boxShadow: activa ? '0 8px 20px rgba(193,85,58,0.3)' : '0 4px 12px rgba(120,80,50,0.08)',
+                  }}
+                >
+                  <span>{c === 'Todos' ? '✨' : emojiPara(c)}</span>{c === 'Todos' ? 'Lo nuevo' : c}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Categorías en chips (se deslizan de lado) */}
-        <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '14px 18px 4px', scrollbarWidth: 'none' }}>
-          {categorias.map((c) => {
-            const activa = c === categoriaActiva;
-            return (
-              <button
-                key={c}
-                onClick={() => setCategoriaActiva(c)}
-                style={{
-                  flex: 'none', display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap',
-                  padding: '9px 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit',
-                  fontSize: 12.5, fontWeight: 700,
-                  background: activa ? '#c1553a' : 'rgba(255,255,255,0.8)',
-                  color: activa ? '#fff' : '#2a2118',
-                  border: activa ? '1px solid #c1553a' : '1px solid rgba(255,255,255,0.95)',
-                  boxShadow: activa ? '0 8px 20px rgba(193,85,58,0.3)' : '0 4px 12px rgba(120,80,50,0.08)',
-                }}
-              >
-                <span>{c === 'Todos' ? '✨' : emojiPara(c)}</span>{c === 'Todos' ? 'Lo nuevo' : c}
-              </button>
-            );
-          })}
-        </div>
-
         {/* Catálogo */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4" style={{ padding: 18, gap: 14 }}>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" style={{ padding: 6, gap: 18 }}>
           {cargando ? (
             <div style={{ gridColumn: '1 / -1', color: 'rgba(42,33,24,0.4)', fontSize: 13, textAlign: 'center', padding: '40px 0' }}>Cargando catálogo…</div>
           ) : productosFiltrados.length === 0 ? (
@@ -216,10 +217,10 @@ export default function MercaditoCatalogo() {
         <div
           onClick={() => router.push('/mercadito/carrito')}
           style={{
-            position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 30,
-            maxWidth: 1100, margin: '0 auto',
+            position: 'fixed', bottom: 14, left: 14, right: 14, zIndex: 30,
+            maxWidth: 620, margin: '0 auto', borderRadius: 18,
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            padding: '14px 18px', background: 'linear-gradient(135deg,#c1553a,#a3432b)', cursor: 'pointer', boxShadow: '0 -10px 30px rgba(193,85,58,0.28)',
+            padding: '14px 20px', background: 'linear-gradient(135deg,#c1553a,#a3432b)', cursor: 'pointer', boxShadow: '0 -10px 30px rgba(193,85,58,0.28)',
           }}
         >
           <div style={{ color: '#fff', fontWeight: 700, fontSize: 13 }}>🛒 {totalArticulos} artículo(s)</div>

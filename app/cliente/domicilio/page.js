@@ -58,6 +58,7 @@ export default function Domicilio() {
   const [dirIdSeleccionada, setDirIdSeleccionada] = useState(null)
   const [perfilCliente, setPerfilCliente] = useState({ nombre: '', celular: '' })
   const [mostrarFormNueva, setMostrarFormNueva] = useState(false)
+  const [detalleAbierto, setDetalleAbierto] = useState({})
   const [form, setForm] = useState(FORM_VACIO)
   const [guardando, setGuardando] = useState(false)
   const [eliminando, setEliminando] = useState(null)
@@ -273,6 +274,31 @@ export default function Domicilio() {
       setEnviandoMercadito(false)
       setConfirmado(true)
     }
+  }
+
+  const fotoDe = (p) => p.imagen_url_firmada || p.imagen_url || null
+  const detallePedido = (entrega) => {
+    const pagado = pagos.filter(a => a.entrega_id === entrega.entrega_id).reduce((s, a) => s + (a.monto || 0), 0)
+    return (
+      <div onClick={(e) => e.stopPropagation()} style={{ marginTop: 12, background: 'rgba(255,255,255,0.7)', border: '1px solid #fff', borderRadius: 16, padding: 14, boxShadow: 'inset 0 1px 3px rgba(120,80,50,0.08)' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {entrega.items.map(p => (
+            <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              {fotoDe(p)
+                ? <img src={fotoDe(p)} alt="" style={{ flex: 'none', width: 44, height: 44, objectFit: 'cover', borderRadius: 12, border: '2px solid #fff', boxShadow: '0 4px 10px rgba(120,80,50,0.15)' }} />
+                : <div style={{ flex: 'none', width: 44, height: 44, borderRadius: 12, background: 'rgba(193,85,58,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>🛍️</div>}
+              <div style={{ flex: 1, minWidth: 0, color: '#2a2118', fontSize: 13, lineHeight: 1.3 }}>{p.cantidad}× {p.descripcion}</div>
+              <div style={{ flex: 'none', color: '#2a2118', fontSize: 13, fontWeight: 700 }}>{money(p.precio_venta)}</div>
+            </div>
+          ))}
+        </div>
+        <div style={{ borderTop: '1px solid rgba(120,80,50,0.15)', marginTop: 12, paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: 'rgba(42,33,24,0.65)' }}><span>Total del pedido</span><span>{money(entrega.total)}</span></div>
+          {pagado > 0 && <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: '#2e7d4f' }}><span>Anticipo pagado</span><span>−{money(pagado)}</span></div>}
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, fontWeight: 800, color: '#c1553a' }}><span>Saldo pendiente</span><span>{money(getPorPagarEntrega(entrega))}</span></div>
+        </div>
+      </div>
+    )
   }
 
   if (cargando) return (
@@ -533,7 +559,6 @@ export default function Domicilio() {
                   const bloqueada = !seleccionada && index > primeraNoSeleccionada
                   const yaAgendada = historial.some(h => h.entrega_ids?.includes(entrega.entrega_id) && ['pendiente','confirmado','en_camino'].includes(h.estado))
                   const lugares = [...new Set(entrega.items.map(p => p.lugar_compra).filter(Boolean))]
-                  const resumenProductos = entrega.items.map(p => `${p.cantidad}x ${p.descripcion}`).join(', ')
                   const disabled = bloqueada || yaAgendada
                   return (
                     <div key={entrega.fecha} onClick={() => !disabled && toggleEntrega(entrega, index)}
@@ -549,14 +574,26 @@ export default function Domicilio() {
                             </div>
                             {index === 0 && <div style={{ background: 'rgba(193,85,58,0.1)', color: '#a3432b', fontSize: 11, fontWeight: 700, borderRadius: 999, padding: '3px 9px' }}>Más antigua</div>}
                           </div>
-                          <div style={{ color: 'rgba(42,33,24,0.6)', fontSize: 13, lineHeight: 1.5 }}>{resumenProductos}</div>
-                          {entrega.items.some(p => p.imagen_url_firmada || p.imagen_url) && (
-                            <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-                              {entrega.items.filter(p => p.imagen_url_firmada || p.imagen_url).slice(0, 6).map(p => (
-                                <img key={p.id} src={p.imagen_url_firmada || p.imagen_url} alt="" style={{ width: 46, height: 46, objectFit: 'cover', borderRadius: 12, border: '2px solid #fff', boxShadow: '0 4px 10px rgba(120,80,50,0.15)' }} />
-                              ))}
-                            </div>
-                          )}
+                          {(() => {
+                            const conFoto = entrega.items.filter(p => fotoDe(p))
+                            const extra = entrega.items.length - Math.min(conFoto.length, 5)
+                            return (
+                              <div style={{ display: 'flex', alignItems: 'center', marginTop: 10, minHeight: 60 }}>
+                                {conFoto.slice(0, 5).map((p, i) => (
+                                  <img key={p.id} src={fotoDe(p)} alt="" style={{ width: 60, height: 60, objectFit: 'cover', borderRadius: 16, border: '3px solid #fff', boxShadow: '0 10px 22px rgba(120,80,50,0.25)', marginLeft: i === 0 ? 0 : -14, transform: `rotate(${(i % 2 ? 4 : -4)}deg)`, background: '#f5f0eb' }} />
+                                ))}
+                                {conFoto.length === 0 && <div style={{ width: 60, height: 60, borderRadius: 16, background: 'rgba(193,85,58,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, boxShadow: '0 10px 22px rgba(120,80,50,0.18)' }}>📦</div>}
+                                <div style={{ marginLeft: 12, color: 'rgba(42,33,24,0.6)', fontSize: 12.5, fontWeight: 600 }}>
+                                  {entrega.items.length} {entrega.items.length === 1 ? 'artículo' : 'artículos'}{extra > 0 && conFoto.length > 0 ? '' : ''}
+                                </div>
+                              </div>
+                            )
+                          })()}
+                          <div onClick={(e) => { e.stopPropagation(); setDetalleAbierto(d => ({ ...d, [entrega.fecha]: !d[entrega.fecha] })) }}
+                            style={{ display: 'inline-block', marginTop: 10, color: '#a3432b', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}>
+                            {detalleAbierto[entrega.fecha] ? 'Ocultar pedido ▴' : 'Ver pedido ▾'}
+                          </div>
+                          {detalleAbierto[entrega.fecha] && detallePedido(entrega)}
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
                             <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 13 }}>Saldo pendiente</div>
                             <div style={{ color: '#c1553a', fontSize: 17, fontWeight: 800 }}>{money(getPorPagarEntrega(entrega))}</div>
@@ -654,10 +691,12 @@ export default function Domicilio() {
                   <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 15 }}>Nueva dirección</div>
                   <button onClick={() => { setMostrarFormNueva(false); setForm(FORM_VACIO); setError('') }} style={{ color: 'rgba(42,33,24,0.4)', fontSize: 13, fontWeight: 700, background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>Cancelar</button>
                 </div>
-                <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>🔎 Busca tu dirección</div>
-                <div style={{ marginBottom: 14 }}>
+                <style>{`.buscador-cli label{display:none!important}.buscador-cli input{background:#fff!important;border:2px solid rgba(193,85,58,0.5)!important;border-radius:14px!important;padding:14px 16px!important;font-size:15px!important;color:#2a2118!important;box-shadow:0 8px 20px rgba(193,85,58,0.14)!important}.buscador-cli input:focus{border-color:#c1553a!important;box-shadow:0 0 0 4px rgba(193,85,58,0.15),0 8px 20px rgba(193,85,58,0.18)!important}.buscador-cli input::placeholder{color:rgba(42,33,24,0.45)}`}</style>
+                <div style={{ color: '#2a2118', fontSize: 14, fontWeight: 700, marginBottom: 8 }}>🔎 Busca tu dirección</div>
+                <div className="buscador-cli" style={{ marginBottom: 6 }}>
                   <BuscadorDireccion onSelect={(l) => setForm(f => ({ ...f, calle: l.direccion || f.calle, colonia: l.colonia || f.colonia, lat: l.lat ?? '', lng: l.lng ?? '' }))} />
                 </div>
+                <div style={{ color: 'rgba(42,33,24,0.5)', fontSize: 12, marginBottom: 14 }}>Escribe la calle y elige tu dirección de la lista; si no aparece, llena los campos de abajo.</div>
                 <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>Nombre / alias (opcional)</div>
                 <input value={form.alias} onChange={e => setForm(f => ({...f, alias: e.target.value}))} placeholder="Ej: Casa, Trabajo, Mamá" style={inputStyle} />
                 <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>Calle y número *</div>
@@ -713,6 +752,20 @@ export default function Domicilio() {
                 <div style={{ fontSize: 15, color: '#2a2118', fontWeight: horario === h ? 700 : 400 }}>{h}</div>
               </div>
             ))}
+
+            {/* Revisar pedido */}
+            <div style={{ ...cristal, borderRadius: 20, padding: 16, marginTop: 18 }}>
+              <div onClick={() => setDetalleAbierto(d => ({ ...d, __sel: !d.__sel }))} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}>
+                <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 15 }}>📦 Revisar mi pedido</div>
+                <div style={{ color: '#a3432b', fontSize: 12.5, fontWeight: 700 }}>{detalleAbierto.__sel ? 'Ocultar ▴' : 'Ver ▾'}</div>
+              </div>
+              {detalleAbierto.__sel && entregasSeleccionadas.map(e => (
+                <div key={e.fecha}>
+                  <div style={{ color: 'rgba(42,33,24,0.6)', fontSize: 12.5, fontWeight: 600, marginTop: 12 }}>Pedido · {formatearFecha(e.fecha)}</div>
+                  {detallePedido(e)}
+                </div>
+              ))}
+            </div>
 
             {/* Resumen del domicilio */}
             {(() => {

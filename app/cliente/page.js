@@ -22,6 +22,7 @@ export default function ClienteInicio() {
   const [cargando, setCargando] = useState(true)
   const [pedidos, setPedidos] = useState([])
   const [domicilios, setDomicilios] = useState([])
+  const [sinLlegar, setSinLlegar] = useState([])
   const [pagos, setPagos] = useState([])
   const [pedidosMercadito, setPedidosMercadito] = useState([])
   const [productosDestacados, setProductosDestacados] = useState([])
@@ -41,6 +42,7 @@ export default function ClienteInicio() {
         if (d.ok) {
           setPedidos(d.pedidos)
           setDomicilios(d.domicilios || [])
+          setSinLlegar(d.sin_llegar || [])
         }
         setCargando(false)
       })
@@ -92,6 +94,19 @@ export default function ClienteInicio() {
     .map(([fecha, info]) => ({ fecha, ...info }))
     .sort((a, b) => new Date(a.fecha) - new Date(b.fecha))
 
+  // Tarjetas de entrega: las que tienen mercancía por entregar + las que solo tienen
+  // artículos pendientes/cancelados (para que el cliente siempre se entere).
+  const tarjetas = (() => {
+    const mapa = {}
+    entregasPendientes.forEach(e => { mapa[e.entrega_id || e.fecha] = { ...e, pendientes: [], cancelados: [] } })
+    sinLlegar.forEach(p => {
+      const k = p.entrega_id || p.entregas?.fecha_entrega || 'sin'
+      if (!mapa[k]) mapa[k] = { fecha: p.entregas?.fecha_entrega || 'Sin entrega', items: [], estado: p.entregas?.estado || 'futura', entrega_id: p.entrega_id, pendientes: [], cancelados: [] }
+      ;(p.tipo === 'pendiente' ? mapa[k].pendientes : mapa[k].cancelados).push(p)
+    })
+    return Object.values(mapa).sort((a, b) => new Date(a.fecha) - new Date(b.fecha))
+  })()
+
   const getPorPagarEntrega = (entrega) => {
     const domicilio = getDomicilioEntrega(entrega.entrega_id)
     const costoEnvio = domicilio?.costo_envio || 0
@@ -108,8 +123,6 @@ export default function ClienteInicio() {
 
   const totalAPagar = totalEncargoPendiente + totalMercadito
 
-  const proximaEntrega = entregasPendientes[0] || null
-  const diasFaltan = proximaEntrega ? (Math.ceil((new Date(proximaEntrega.fecha + 'T12:00:00') - new Date()) / 86400000)) : null
 
   const formatearFecha = (fecha) => {
     if (!fecha) return ''
@@ -160,48 +173,90 @@ export default function ClienteInicio() {
         </div>
 
         <div className="cl-grid"><div>
-        {/* Próxima entrega + total */}
+        {/* Total a pagar */}
         <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg,#c1553a 0%,#a3432b 100%)', borderRadius: 24, padding: 22, marginBottom: 22, boxShadow: '0 18px 40px rgba(193,85,58,.32)' }}>
           <div style={{ position: 'absolute', right: -40, top: -40, width: 150, height: 150, borderRadius: '50%', background: 'rgba(255,255,255,0.1)' }} />
-          {proximaEntrega ? (
-            <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-              <div>
-                <div style={{ color: 'rgba(255,255,255,0.85)', fontSize: 14, fontWeight: 600 }}>🚚 Tu próxima entrega</div>
-                <div style={{ color: '#fff', fontSize: 27, fontWeight: 800, marginTop: 6, lineHeight: 1.1, ...fk }}>{formatearFecha(proximaEntrega.fecha)}</div>
-                <div style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13, fontWeight: 600, marginTop: 6 }}>
-                  📦 {proximaEntrega.items.length} {proximaEntrega.items.length === 1 ? 'artículo' : 'artículos'}
-                </div>
-              </div>
-              <div style={{ flex: 'none', textAlign: 'center', background: 'rgba(255,255,255,0.18)', border: '1.5px solid rgba(255,255,255,0.4)', borderRadius: 18, padding: '10px 14px', minWidth: 74 }}>
-                {diasFaltan !== null && diasFaltan < 0 ? (
-                  <div style={{ color: '#fff', fontSize: 15, fontWeight: 800, lineHeight: 1.2, ...fk }}>Ya en<br />tienda</div>
-                ) : diasFaltan === 0 ? (
-                  <div style={{ color: '#fff', fontSize: 17, fontWeight: 800, ...fk }}>Es hoy</div>
-                ) : (
-                  <>
-                    <div style={{ color: '#fff', fontSize: 30, fontWeight: 800, lineHeight: 1, ...fk }}>{diasFaltan}</div>
-                    <div style={{ color: 'rgba(255,255,255,0.9)', fontSize: 11.5, fontWeight: 700, marginTop: 3 }}>{diasFaltan === 1 ? 'día' : 'días'}</div>
-                  </>
-                )}
-              </div>
-            </div>
-          ) : (
-            <div style={{ position: 'relative' }}>
-              <div style={{ color: 'rgba(255,255,255,0.85)', fontSize: 14, fontWeight: 600 }}>🚚 Tu próxima entrega</div>
-              <div style={{ color: '#fff', fontSize: 18, fontWeight: 700, marginTop: 8 }}>No tienes entregas pendientes</div>
-            </div>
-          )}
-          <div style={{ position: 'relative', borderTop: '1.5px solid rgba(255,255,255,0.25)', marginTop: 18, paddingTop: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' }}>
             <div>
-              <div style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12.5, fontWeight: 600 }}>Total a pagar</div>
-              <div style={{ color: '#fff', fontSize: 24, fontWeight: 800, marginTop: 2, ...fk }}>{money(totalAPagar)}</div>
+              <div style={{ color: 'rgba(255,255,255,0.85)', fontSize: 14, fontWeight: 600 }}>💳 Total a pagar</div>
+              <div style={{ color: '#fff', fontSize: 34, fontWeight: 800, marginTop: 4, lineHeight: 1.1, ...fk }}>{money(totalAPagar)}</div>
+              <div style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: 600, marginTop: 6 }}>
+                {tarjetas.length === 0 ? 'No tienes entregas pendientes' : `${tarjetas.length} ${tarjetas.length === 1 ? 'entrega' : 'entregas'} · detalle abajo`}
+              </div>
             </div>
             <button onClick={() => router.push('/cliente/detalle')} style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', border: 'none', borderRadius: 12, padding: '12px 16px', whiteSpace: 'nowrap', cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 6px 16px rgba(0,0,0,.14)' }}>
-              <div style={{ color: '#a3432b', fontSize: 14, fontWeight: 700 }}>Ver detalle</div>
+              <div style={{ color: '#a3432b', fontSize: 14, fontWeight: 700 }}>Ver mi cuenta</div>
               <div style={{ color: '#a3432b', fontSize: 16 }}>→</div>
             </button>
           </div>
         </div>
+
+        {/* Tus entregas, una tarjeta por cada una */}
+        {tarjetas.length > 0 && (
+          <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 17, marginBottom: 12, ...fk }}>📦 Tus entregas</div>
+        )}
+        {tarjetas.map((t) => {
+          const enTienda = t.estado === 'en_tienda'
+          const conFoto = t.items.filter(p => p.imagen_url_firmada || p.imagen_url)
+          const porPagar = t.items.length > 0 ? getPorPagarEntrega(t) : 0
+          const fechaTxt = t.fecha && t.fecha !== 'Sin entrega' ? formatearFecha(t.fecha) : null
+          return (
+            <div key={t.entrega_id || t.fecha} style={{ ...vidrio, borderRadius: 22, padding: 16, marginBottom: 16 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                <div style={{ color: '#2a2118', fontWeight: 800, fontSize: 17, ...fk }}>{fechaTxt ? `Entrega del ${fechaTxt}` : 'Tu entrega'}</div>
+                {t.items.length > 0 && (
+                  <div style={{ background: enTienda ? 'rgba(46,125,79,0.12)' : 'rgba(224,150,40,0.16)', color: enTienda ? '#2e7d4f' : '#8a5a00', borderRadius: 999, padding: '5px 12px', fontSize: 12.5, fontWeight: 800 }}>
+                    {enTienda ? '✅ Ya en tienda' : '🕐 En proceso'}
+                  </div>
+                )}
+              </div>
+              {t.items.length > 0 && (
+                <>
+                  <div style={{ color: 'rgba(42,33,24,0.6)', fontSize: 13, marginTop: 4 }}>
+                    {enTienda ? 'Pasa por ella a la tienda o pídela a domicilio.' : 'Aún no llega a la tienda. Te avisaremos.'}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 12 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', minHeight: 56 }}>
+                      {conFoto.slice(0, 4).map((p, i) => (
+                        <img key={p.id} src={p.imagen_url_firmada || p.imagen_url} alt="" style={{ width: 56, height: 56, objectFit: 'cover', borderRadius: 14, border: '3px solid #fff', boxShadow: '0 8px 18px rgba(120,80,50,0.22)', marginLeft: i === 0 ? 0 : -14, transform: `rotate(${i % 2 ? 4 : -4}deg)`, background: '#fff' }} />
+                      ))}
+                      {conFoto.length === 0 && <div style={{ width: 56, height: 56, borderRadius: 14, background: 'rgba(193,85,58,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24 }}>📦</div>}
+                      <div style={{ marginLeft: 12, color: 'rgba(42,33,24,0.65)', fontSize: 13, fontWeight: 600 }}>{t.items.length} {t.items.length === 1 ? 'artículo' : 'artículos'}</div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12 }}>Por pagar</div>
+                      <div style={{ color: '#c1553a', fontSize: 20, fontWeight: 800, ...fk }}>{money(porPagar)}</div>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {t.pendientes.length > 0 && (
+                <div style={{ marginTop: 14, background: 'rgba(224,150,40,0.12)', border: '1.5px solid rgba(224,150,40,0.35)', borderRadius: 16, padding: 12 }}>
+                  <div style={{ color: '#8a5a00', fontWeight: 800, fontSize: 14, marginBottom: 8 }}>⏳ Aún no llegan ({t.pendientes.length})</div>
+                  {t.pendientes.map(p => (
+                    <div key={p.id} style={{ marginBottom: 8 }}>
+                      <LineaProducto foto={p.imagen_url_firmada || p.imagen_url} descripcion={p.descripcion} cantidad={p.cantidad} precio={p.precio_venta} tamFoto={40} />
+                    </div>
+                  ))}
+                  <div style={{ color: 'rgba(42,33,24,0.7)', fontSize: 12.5, lineHeight: 1.5 }}>No se cobran todavía. Te avisaremos cuando lleguen; si prefieres cancelarlos, escríbenos por WhatsApp.</div>
+                </div>
+              )}
+
+              {t.cancelados.length > 0 && (
+                <div style={{ marginTop: 14, background: 'rgba(200,60,50,0.08)', border: '1.5px solid rgba(200,60,50,0.28)', borderRadius: 16, padding: 12 }}>
+                  <div style={{ color: '#a33228', fontWeight: 800, fontSize: 14, marginBottom: 8 }}>❌ Cancelados ({t.cancelados.length})</div>
+                  {t.cancelados.map(p => (
+                    <div key={p.id} style={{ marginBottom: 8, opacity: 0.85 }}>
+                      <LineaProducto foto={p.imagen_url_firmada || p.imagen_url} descripcion={p.descripcion} cantidad={p.cantidad} precio={p.precio_venta} tamFoto={40} />
+                    </div>
+                  ))}
+                  <div style={{ color: 'rgba(42,33,24,0.7)', fontSize: 12.5, lineHeight: 1.5 }}>La tienda ya no los tiene y no se cobran. Una disculpa por las molestias.</div>
+                </div>
+              )}
+            </div>
+          )
+        })}
 
         {/* Status domicilios activos */}
         {domiciliosActivos.map(dom => {

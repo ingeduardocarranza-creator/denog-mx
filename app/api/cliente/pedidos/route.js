@@ -39,6 +39,24 @@ export async function GET(req) {
       : (firmadas[p.imagen_url] || null),
   }))
 
+  // Artículos que NO se cobran pero el cliente debe saber: 'pendiente' (aún no llegan)
+  // y 'no_llego' / 'Cancelado' (la tienda los canceló). Los cancelados solo se muestran
+  // si son recientes (60 días) para no llenar la pantalla con historia vieja.
+  const { data: sl } = await supabase
+    .from('pedidos')
+    .select('id, entrega_id, descripcion, cantidad, precio_venta, estado, imagen_url, entregas(fecha_entrega, estado)')
+    .eq('cliente_id', cliente_id)
+    .eq('pendiente_aprobacion', false)
+    .in('estado', ['pendiente', 'no_llego', 'Cancelado'])
+  const limite = new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10)
+  const slFiltradas = (sl || []).filter(p => p.estado === 'pendiente' || (p.entregas?.fecha_entrega || '') >= limite)
+  const firmadasSl = await urlsFirmadas(supabase, slFiltradas.map(p => p.imagen_url), 3600)
+  const sin_llegar = slFiltradas.map(p => ({
+    ...p,
+    tipo: p.estado === 'pendiente' ? 'pendiente' : 'cancelado',
+    imagen_url_firmada: !p.imagen_url ? null : p.imagen_url.startsWith('http') ? p.imagen_url : (firmadasSl[p.imagen_url] || null),
+  }))
+
   // Traer domicilios entregados del cliente
   const { data: domicilios } = await supabase
     .from('domicilios')
@@ -46,5 +64,5 @@ export async function GET(req) {
     .eq('cliente_id', cliente_id)
     .eq('estado', 'entregado')
 
-  return NextResponse.json({ ok: true, pedidos, domicilios: domicilios || [] })
+  return NextResponse.json({ ok: true, pedidos, domicilios: domicilios || [], sin_llegar })
 }

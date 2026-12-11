@@ -13,6 +13,8 @@ const supabase = createClient(
 const money = (n) => `$${Math.round(n || 0).toLocaleString('es-MX')}`
 
 const fk = { fontFamily: 'var(--font-baloo2)' } // encabezados
+// Tarjeta de vidrio (mismo look que la portada)
+const vidrio = { background: 'rgba(255,255,255,0.72)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', border: '1px solid rgba(255,255,255,0.95)', boxShadow: '0 14px 36px rgba(120,80,50,0.12), inset 0 1px 0 #fff' }
 
 export default function ClienteInicio() {
   const [cliente, setCliente] = useState(null)
@@ -60,8 +62,12 @@ export default function ClienteInicio() {
     // que la tira de la portada) — no depende de que el cliente ya haya
     // comprado algo, así siempre hay algo que mostrar.
     supabase.from('productos_tienda').select('id, nombre, precio_venta, imagen_url')
-      .eq('activo', true).eq('mostrar_en_mercadito', true).gt('stock', 0).order('id', { ascending: false }).limit(8)
-      .then(({ data }) => setProductosDestacados(data || []))
+      .eq('activo', true).eq('mostrar_en_mercadito', true).gt('stock', 0).order('id', { ascending: false }).limit(24)
+      .then(({ data }) => {
+        // Los productos con foto van primero; los que no tienen foto siguen activos pero al final.
+        const lista = data || []
+        setProductosDestacados([...lista.filter(p => p.imagen_url), ...lista.filter(p => !p.imagen_url)].slice(0, 8))
+      })
   }, [])
 
   // ---- Agrupar pedidos (Encargos) por entrega — misma lógica que ya existía ----
@@ -130,50 +136,66 @@ export default function ClienteInicio() {
       <div style={{ padding: '22px 20px 40px' }}>
 
         {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 22 }}>
-          <div>
-            <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 20, ...fk }}>USA Compras</div>
-            <div style={{ color: '#c1553a', fontSize: 10.5, fontWeight: 700, letterSpacing: '0.1em', marginTop: 2 }}>MY HAPPY SHOPPING</div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <img src="/assets/wordmark-v2.png" alt="Denog" width={52} height={47} style={{ width: 52, height: 'auto', filter: 'drop-shadow(0 4px 10px rgba(63,95,154,.28))' }} />
+            <div>
+              <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 19, lineHeight: 1.1, ...fk }}>USA Compras</div>
+              <div style={{ color: '#c1553a', fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', marginTop: 2 }}>MY HAPPY SHOPPING</div>
+            </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <BotonCarrito />
-            <button onClick={salir} style={{ color: '#2a2118', fontSize: 13, fontWeight: 700, border: '1.5px solid rgba(0,0,0,0.2)', borderRadius: 12, padding: '9px 16px', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit' }}>
+            <button onClick={salir} style={{ ...vidrio, color: '#2a2118', fontSize: 13, fontWeight: 700, borderRadius: 12, padding: '9px 16px', cursor: 'pointer', fontFamily: 'inherit' }}>
               Salir
             </button>
           </div>
         </div>
 
         {/* Saludo */}
-        <div style={{ color: '#2a2118', fontSize: 15, marginBottom: 2 }}>Hola 👋</div>
-        <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 24, marginBottom: 10, ...fk }}>{cliente?.nombre}</div>
+        <div style={{ color: 'rgba(42,33,24,0.7)', fontSize: 15, marginBottom: 2 }}>Hola 👋</div>
+        <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 27, marginBottom: 10, lineHeight: 1.1, ...fk }}>{cliente?.nombre}</div>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(193,85,58,0.1)', border: '1.5px solid rgba(193,85,58,0.4)', color: '#a3432b', borderRadius: 999, padding: '6px 14px', fontSize: 13, fontWeight: 700, marginBottom: 20 }}>
           ● Happy Shopper
         </div>
 
         {/* Próxima entrega + total */}
-        <div style={{ background: '#c1553a', borderRadius: 20, padding: 22, marginBottom: 22 }}>
+        <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg,#c1553a 0%,#a3432b 100%)', borderRadius: 24, padding: 22, marginBottom: 22, boxShadow: '0 18px 40px rgba(193,85,58,.32)' }}>
+          <div style={{ position: 'absolute', right: -40, top: -40, width: 150, height: 150, borderRadius: '50%', background: 'rgba(255,255,255,0.1)' }} />
           {proximaEntrega ? (
-            <>
-              <div style={{ color: 'rgba(255,255,255,0.85)', fontSize: 14, fontWeight: 600 }}>🚚 Tu próxima entrega</div>
-              <div style={{ color: '#fff', fontSize: 26, fontWeight: 800, marginTop: 6, ...fk }}>{formatearFecha(proximaEntrega.fecha)}</div>
-              <div style={{ color: 'rgba(255,255,255,0.9)', fontSize: 14, fontWeight: 600, marginTop: 4 }}>
-                {diasFaltan === 0 ? 'Es hoy' : diasFaltan === 1 ? 'Falta 1 día' : `Faltan ${diasFaltan} días`}
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <div>
+                <div style={{ color: 'rgba(255,255,255,0.85)', fontSize: 14, fontWeight: 600 }}>🚚 Tu próxima entrega</div>
+                <div style={{ color: '#fff', fontSize: 27, fontWeight: 800, marginTop: 6, lineHeight: 1.1, ...fk }}>{formatearFecha(proximaEntrega.fecha)}</div>
+                <div style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13, fontWeight: 600, marginTop: 6 }}>
+                  📦 {proximaEntrega.items.length} {proximaEntrega.items.length === 1 ? 'artículo' : 'artículos'}
+                </div>
               </div>
-            </>
+              <div style={{ flex: 'none', textAlign: 'center', background: 'rgba(255,255,255,0.18)', border: '1.5px solid rgba(255,255,255,0.4)', borderRadius: 18, padding: '10px 14px', minWidth: 74 }}>
+                {diasFaltan === 0 ? (
+                  <div style={{ color: '#fff', fontSize: 17, fontWeight: 800, ...fk }}>Es hoy</div>
+                ) : (
+                  <>
+                    <div style={{ color: '#fff', fontSize: 30, fontWeight: 800, lineHeight: 1, ...fk }}>{diasFaltan}</div>
+                    <div style={{ color: 'rgba(255,255,255,0.9)', fontSize: 11.5, fontWeight: 700, marginTop: 3 }}>{diasFaltan === 1 ? 'día' : 'días'}</div>
+                  </>
+                )}
+              </div>
+            </div>
           ) : (
-            <>
+            <div style={{ position: 'relative' }}>
               <div style={{ color: 'rgba(255,255,255,0.85)', fontSize: 14, fontWeight: 600 }}>🚚 Tu próxima entrega</div>
               <div style={{ color: '#fff', fontSize: 18, fontWeight: 700, marginTop: 8 }}>No tienes entregas pendientes</div>
-            </>
+            </div>
           )}
-          <div style={{ borderTop: '1.5px solid rgba(255,255,255,0.25)', marginTop: 18, paddingTop: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
+          <div style={{ position: 'relative', borderTop: '1.5px solid rgba(255,255,255,0.25)', marginTop: 18, paddingTop: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
             <div>
               <div style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12.5, fontWeight: 600 }}>Total a pagar</div>
-              <div style={{ color: '#fff', fontSize: 22, fontWeight: 800, marginTop: 2 }}>{money(totalAPagar)}</div>
+              <div style={{ color: '#fff', fontSize: 24, fontWeight: 800, marginTop: 2, ...fk }}>{money(totalAPagar)}</div>
             </div>
-            <button onClick={() => router.push('/cliente/detalle')} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(255,255,255,0.16)', border: '1.5px solid rgba(255,255,255,0.45)', borderRadius: 12, padding: '12px 16px', whiteSpace: 'nowrap', cursor: 'pointer', fontFamily: 'inherit' }}>
-              <div style={{ color: '#fff', fontSize: 14, fontWeight: 700 }}>Ver detalle</div>
-              <div style={{ color: '#fff', fontSize: 16 }}>→</div>
+            <button onClick={() => router.push('/cliente/detalle')} style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', border: 'none', borderRadius: 12, padding: '12px 16px', whiteSpace: 'nowrap', cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 6px 16px rgba(0,0,0,.14)' }}>
+              <div style={{ color: '#a3432b', fontSize: 14, fontWeight: 700 }}>Ver detalle</div>
+              <div style={{ color: '#a3432b', fontSize: 16 }}>→</div>
             </button>
           </div>
         </div>
@@ -214,7 +236,7 @@ export default function ClienteInicio() {
           const isOpen = (k) => !!abiertosDom[`${dom.id}_${k}`]
 
           return (
-            <div key={dom.id} style={{ background: '#fff', border: '1.5px solid rgba(0,0,0,0.08)', borderRadius: 18, padding: 18, marginBottom: 18 }}>
+            <div key={dom.id} style={{ ...vidrio, borderRadius: 22, padding: 18, marginBottom: 18 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                 <div style={{ fontSize: 15, fontWeight: 800, color: '#2a2118' }}>🚚 Tu domicilio</div>
                 <div style={{ background: statusInfo.bg, borderRadius: 999, padding: '4px 10px', fontSize: 11, fontWeight: 700, color: statusInfo.color }}>{statusInfo.label}</div>
@@ -312,43 +334,51 @@ export default function ClienteInicio() {
         })}
 
         {/* Qué quieres hacer */}
-        <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 16, marginBottom: 12 }}>¿Qué quieres hacer?</div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 24 }}>
-          <button onClick={() => router.push('/cliente/domicilio')} style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#c1553a', border: 'none', borderRadius: 16, padding: '16px 18px', minHeight: 52, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
+        <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 17, marginBottom: 12, ...fk }}>¿Qué quieres hacer?</div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 26 }}>
+          <button onClick={() => router.push('/cliente/domicilio')} style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: 14, background: 'linear-gradient(135deg,#c1553a,#a3432b)', border: 'none', borderRadius: 18, padding: '16px 18px', minHeight: 56, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', boxShadow: '0 10px 26px rgba(193,85,58,.32)' }}>
             <div style={{ fontSize: 24 }}>🚚</div>
             <div style={{ color: '#fff', fontSize: 16, fontWeight: 700, flex: 1 }}>Pedir domicilio</div>
-            <div style={{ color: 'rgba(255,255,255,0.7)', fontSize: 18 }}>›</div>
+            <div style={{ color: 'rgba(255,255,255,0.8)', fontSize: 18 }}>›</div>
           </button>
-          <button onClick={() => router.push('/cliente/historial')} style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1.5px solid rgba(0,0,0,0.08)', borderRadius: 16, padding: '16px 18px', minHeight: 52, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
-            <div style={{ fontSize: 24 }}>🧾</div>
-            <div style={{ color: '#2a2118', fontSize: 16, fontWeight: 600, flex: 1 }}>Historial de compras</div>
-            <div style={{ color: 'rgba(0,0,0,0.3)', fontSize: 18 }}>›</div>
+          <button onClick={() => router.push('/cliente/historial')} style={{ ...vidrio, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, borderRadius: 18, padding: '14px 16px', minHeight: 84, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
+            <div style={{ fontSize: 22 }}>🧾</div>
+            <div style={{ color: '#2a2118', fontSize: 14.5, fontWeight: 600 }}>Historial de compras</div>
           </button>
-          <a href="https://wa.me/526625486432" target="_blank" rel="noreferrer" style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#25D366', borderRadius: 16, padding: '16px 18px', minHeight: 52, textDecoration: 'none' }}>
-            <div style={{ fontSize: 24 }}>💬</div>
-            <div style={{ color: '#fff', fontSize: 16, fontWeight: 700, flex: 1 }}>Escríbenos por WhatsApp</div>
-            <div style={{ color: 'rgba(255,255,255,0.7)', fontSize: 18 }}>›</div>
+          <a href="https://wa.me/526625486432" target="_blank" rel="noreferrer" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, background: '#25D366', borderRadius: 18, padding: '14px 16px', minHeight: 84, textDecoration: 'none', boxShadow: '0 10px 24px rgba(37,211,102,.28)' }}>
+            <div style={{ fontSize: 22 }}>💬</div>
+            <div style={{ color: '#fff', fontSize: 14.5, fontWeight: 700 }}>Escríbenos por WhatsApp</div>
           </a>
         </div>
 
         {/* Tu Mercadito */}
         {productosDestacados.length > 0 && (
           <>
-            <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 16, marginBottom: 12 }}>🛍️ Tu Mercadito</div>
-            <div style={{ display: 'flex', gap: 12, overflowX: 'auto', marginBottom: 12, paddingBottom: 4 }}>
-              {productosDestacados.map((p) => (
-                <button key={p.id} onClick={() => router.push(`/mercadito/producto/${p.id}`)} style={{ flex: 'none', width: 132, background: '#fff', border: '1.5px solid rgba(0,0,0,0.08)', borderRadius: 16, padding: 12, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
-                  <div style={{ width: '100%', aspectRatio: '1/1', borderRadius: 12, background: p.imagen_url ? `center/cover no-repeat url(${p.imagen_url})` : 'rgba(193,85,58,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 30 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+              <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 17, ...fk }}>🛍️ Tu Mercadito</div>
+              <button onClick={() => router.push('/mercadito')} style={{ background: 'none', border: 'none', color: '#a3432b', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>Ver todo →</button>
+            </div>
+            <div style={{ color: 'rgba(42,33,24,0.6)', fontSize: 12.5, marginTop: -6, marginBottom: 12 }}>Productos listos para agregar a tu próxima entrega o de entrega inmediata</div>
+            <div style={{ display: 'flex', gap: 12, overflowX: 'auto', marginBottom: 14, padding: '2px 2px 8px', scrollbarWidth: 'none' }}>
+              {productosDestacados.map((p, k) => (
+                <button key={p.id} onClick={() => router.push(`/mercadito/producto/${p.id}`)} style={{ ...vidrio, position: 'relative', flex: 'none', width: 148, borderRadius: 18, padding: 10, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
+                  {p.imagen_url && k < 2 && (
+                    <span style={{ position: 'absolute', top: 16, left: 16, zIndex: 1, background: '#c1553a', color: '#fff', fontSize: 9.5, fontWeight: 800, letterSpacing: '0.06em', padding: '3px 8px', borderRadius: 999 }}>NUEVO</span>
+                  )}
+                  <div style={{ width: '100%', aspectRatio: '1/1', borderRadius: 13, background: p.imagen_url ? `center/cover no-repeat url(${p.imagen_url})` : 'rgba(193,85,58,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 30 }}>
                     {!p.imagen_url && '🛍️'}
                   </div>
-                  <div style={{ color: '#2a2118', fontSize: 13, fontWeight: 600, marginTop: 9, lineHeight: 1.3 }}>{p.nombre}</div>
-                  <div style={{ color: '#c1553a', fontSize: 14, fontWeight: 800, marginTop: 4 }}>{money(p.precio_venta)}</div>
+                  <div style={{ color: '#2a2118', fontSize: 12.5, fontWeight: 600, marginTop: 9, lineHeight: 1.3, height: 32, overflow: 'hidden' }}>{p.nombre}</div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
+                    <span style={{ color: '#c1553a', fontSize: 15, fontWeight: 800, ...fk }}>{money(p.precio_venta)}</span>
+                    <span style={{ width: 26, height: 26, borderRadius: 8, background: '#c1553a', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 800 }}>→</span>
+                  </div>
                 </button>
               ))}
             </div>
           </>
         )}
-        <button onClick={() => router.push('/mercadito')} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', background: '#c1553a', border: 'none', borderRadius: 14, padding: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
+        <button onClick={() => router.push('/mercadito')} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', background: '#c1553a', border: 'none', borderRadius: 14, padding: 15, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 8px 24px rgba(193,85,58,.3)' }}>
           <div style={{ color: '#fff', fontSize: 15, fontWeight: 700 }}>Ver todo el Mercadito</div>
           <div style={{ color: '#fff', fontSize: 16 }}>→</div>
         </button>

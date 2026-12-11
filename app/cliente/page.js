@@ -6,6 +6,7 @@ import TarjetaCliente from '../components/cliente/TarjetaCliente'
 import LineaProducto from '../components/cliente/LineaProducto'
 import FechaEntrega from '../components/cliente/FechaEntrega'
 import AvisosSinLlegar from '../components/cliente/AvisosSinLlegar'
+import PerritoRincon from '../components/cliente/PerritoRincon'
 import BotonCarrito from '../components/mercadito/BotonCarrito'
 
 const supabase = createClient(
@@ -147,6 +148,7 @@ export default function ClienteInicio() {
 
   return (
     <TarjetaCliente maxWidth={1100} plano>
+      <PerritoRincon />
       <style>{`.cl-grid{display:grid;grid-template-columns:1fr;gap:16px 26px;margin-bottom:28px}@media(min-width:900px){.cl-grid{grid-template-columns:1.15fr 1fr;align-items:stretch}}.cl-ent{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:18px;margin-bottom:18px;align-items:stretch}.cl-ent>div{margin-bottom:0!important;display:flex;flex-direction:column}.cl-tile{transition:transform .22s ease,box-shadow .22s ease}.cl-tile:hover{transform:translateY(-4px)}.cl-prod{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:18px}@media(min-width:700px){.cl-prod{grid-template-columns:repeat(4,1fr)}}.cl-card{transition:transform .25s ease,box-shadow .25s ease}.cl-card:hover{transform:translateY(-6px);box-shadow:0 30px 56px rgba(120,80,50,.22)!important}`}</style>
       <div style={{ paddingBottom: 40 }}>
 

@@ -63,7 +63,7 @@ export default function BuscadorDireccion({ onSelect }) {
       {cargandoLugar && <div style={{ color: 'var(--w40)', fontSize: 11, marginTop: 4 }}>Cargando ubicación…</div>}
       {error && <div style={{ color: 'var(--w40)', fontSize: 11, marginTop: 4 }}>Buscador no disponible ({error}). Puedes escribir la dirección a mano abajo.</div>}
       {abierto && sugerencias.length > 0 && (
-        <div style={{ position: 'absolute', left: 0, right: 0, top: '100%', zIndex: 20, marginTop: 4, background: 'var(--surface-2, #fff)', border: '1px solid var(--w10)', borderRadius: 12, overflow: 'hidden', boxShadow: '0 8px 24px rgba(0,0,0,0.12)' }}>
+        <div style={{ position: 'absolute', left: 0, right: 0, top: '100%', zIndex: 1000, marginTop: 4, background: '#ffffff', border: '1px solid rgba(42,33,24,0.12)', borderRadius: 14, overflow: 'hidden', boxShadow: '0 18px 44px rgba(120,80,50,0.28)' }}>
           {sugerencias.map((s) => (
             <div key={s.placeId} onMouseDown={(e) => { e.preventDefault(); elegir(s) }}
               style={{ padding: '10px 12px', cursor: 'pointer', borderBottom: '1px solid var(--w05)' }}>

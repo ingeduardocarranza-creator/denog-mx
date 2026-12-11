@@ -594,7 +594,7 @@ export default function Domicilio() {
                             {detalleAbierto[entrega.fecha] ? 'Ocultar pedido ▴' : 'Ver pedido ▾'}
                           </div>
                           {detalleAbierto[entrega.fecha] && detallePedido(entrega)}
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
+                          <div style={{ display: detalleAbierto[entrega.fecha] ? 'none' : 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
                             <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 13 }}>Saldo pendiente</div>
                             <div style={{ color: '#c1553a', fontSize: 17, fontWeight: 800 }}>{money(getPorPagarEntrega(entrega))}</div>
                           </div>

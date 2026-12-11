@@ -26,11 +26,13 @@ export async function POST(req) {
     const calle = comp('route')
     const numero = comp('street_number')
     const colonia = comp('sublocality_level_1') || comp('sublocality') || comp('neighborhood')
+    const codigo_postal = (comp('postal_code') || '').replace(/\D/g, '').slice(0, 5)
 
     return NextResponse.json({
       ok: true,
       direccion: [calle, numero].filter(Boolean).join(' ').trim(),
       colonia,
+      codigo_postal,
       lat, lng,
       formateada: data.formattedAddress || '',
     })

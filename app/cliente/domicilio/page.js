@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@supabase/supabase-js'
 import TarjetaCliente from '../../components/cliente/TarjetaCliente'
 import LineaProducto from '../../components/cliente/LineaProducto'
-import BuscadorDireccion from '../../components/domicilios/BuscadorDireccion'
+import FormDireccion from '../../components/cliente/FormDireccion'
 import ResumenDomicilio from '../../components/domicilios/ResumenDomicilio'
 import { horariosDelDia } from '../../../lib/domicilios/horarios'
 import BotonCarrito from '../../components/mercadito/BotonCarrito'
@@ -40,7 +40,7 @@ const fk = { fontFamily: 'var(--font-baloo2)' }
 const cristal = { background: 'rgba(255,255,255,0.62)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', border: '1px solid rgba(255,255,255,0.95)', boxShadow: '0 14px 36px rgba(120,80,50,0.12), inset 0 1px 0 #fff' }
 const inputStyle = { width: '100%', background: 'rgba(255,255,255,0.85)', border: '1px solid #fff', boxShadow: 'inset 0 1px 3px rgba(120,80,50,0.1)', borderRadius: 14, padding: '12px 14px', color: '#2a2118', fontSize: 14.5, marginBottom: 12, outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' }
 
-const FORM_VACIO = { alias: '', calle: '', colonia: '', entre_calles: '', referencias: '', instrucciones_acceso: '', celular: '', lat: '', lng: '' }
+const FORM_VACIO = { alias: '', calle: '', colonia: '', cp: '', entre_calles: '', referencias: '', instrucciones_acceso: '', celular: '', lat: '', lng: '' }
 
 export default function Domicilio() {
   const [cliente, setCliente] = useState(null)
@@ -163,7 +163,7 @@ export default function Domicilio() {
       const res = await fetch('/api/clientes/direcciones', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lat: form.lat === '' ? null : Number(form.lat), lng: form.lng === '' ? null : Number(form.lng), cliente_id: cliente.id, alias: form.alias || null, direccion: form.calle, colonia: form.colonia, entre_calles: form.entre_calles, referencias: form.referencias, instrucciones_acceso: form.instrucciones_acceso, celular_contacto: form.celular }),
+        body: JSON.stringify({ lat: form.lat === '' ? null : Number(form.lat), lng: form.lng === '' ? null : Number(form.lng), cliente_id: cliente.id, alias: form.alias || null, direccion: form.calle, colonia: form.colonia, codigo_postal: form.cp || null, entre_calles: form.entre_calles, referencias: form.referencias, instrucciones_acceso: form.instrucciones_acceso, celular_contacto: form.celular }),
       }).then(r => r.json())
       if (res.ok) {
         const nuevas = [res.direccion, ...direcciones]
@@ -179,7 +179,7 @@ export default function Domicilio() {
 
   const iniciarEdicion = (d) => {
     setEditandoId(d.id)
-    setFormEditar({ alias: d.alias || '', calle: d.direccion, colonia: d.colonia, entre_calles: d.entre_calles || '', referencias: d.referencias || '', instrucciones_acceso: d.instrucciones_acceso || '', celular: d.celular_contacto || '' })
+    setFormEditar({ alias: d.alias || '', calle: d.direccion, colonia: d.colonia, cp: d.codigo_postal || '', entre_calles: d.entre_calles || '', referencias: d.referencias || '', instrucciones_acceso: d.instrucciones_acceso || '', celular: d.celular_contacto || '' })
     setMostrarFormNueva(false)
     setError('')
   }
@@ -191,7 +191,7 @@ export default function Domicilio() {
       const res = await fetch('/api/clientes/direcciones', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: editandoId, cliente_id: cliente.id, alias: formEditar.alias || null, direccion: formEditar.calle, colonia: formEditar.colonia, entre_calles: formEditar.entre_calles, referencias: formEditar.referencias, instrucciones_acceso: formEditar.instrucciones_acceso, celular_contacto: formEditar.celular }),
+        body: JSON.stringify({ id: editandoId, cliente_id: cliente.id, alias: formEditar.alias || null, direccion: formEditar.calle, colonia: formEditar.colonia, codigo_postal: formEditar.cp || null, entre_calles: formEditar.entre_calles, referencias: formEditar.referencias, instrucciones_acceso: formEditar.instrucciones_acceso, celular_contacto: formEditar.celular }),
       }).then(r => r.json())
       if (res.ok) {
         setDirecciones(direcciones.map(d => d.id === editandoId ? res.direccion : d))
@@ -632,20 +632,7 @@ export default function Domicilio() {
                       <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 15 }}>Editar dirección</div>
                       <button onClick={() => { setEditandoId(null); setFormEditar(FORM_VACIO); setError('') }} style={{ color: 'rgba(42,33,24,0.4)', fontSize: 13, fontWeight: 700, background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>Cancelar</button>
                     </div>
-                    <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>Nombre / alias (opcional)</div>
-                    <input value={formEditar.alias} onChange={e => setFormEditar(f => ({...f, alias: e.target.value}))} placeholder="Ej: Casa, Trabajo, Mamá" style={inputStyle} />
-                    <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>Calle y número *</div>
-                    <input value={formEditar.calle} onChange={e => setFormEditar(f => ({...f, calle: e.target.value}))} placeholder="Ej: Blvd. Morelos #432" style={inputStyle} />
-                    <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>Colonia *</div>
-                    <input value={formEditar.colonia} onChange={e => setFormEditar(f => ({...f, colonia: e.target.value}))} placeholder="Ej: Villa del Real" style={inputStyle} />
-                    <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>Entre calles</div>
-                    <input value={formEditar.entre_calles} onChange={e => setFormEditar(f => ({...f, entre_calles: e.target.value}))} placeholder="Ej: Pino y Cedro" style={inputStyle} />
-                    <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>Referencias</div>
-                    <input value={formEditar.referencias} onChange={e => setFormEditar(f => ({...f, referencias: e.target.value}))} placeholder="Color de casa, cerca de..." style={inputStyle} />
-                    <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>Instrucciones para llegar</div>
-                    <input value={formEditar.instrucciones_acceso} onChange={e => setFormEditar(f => ({...f, instrucciones_acceso: e.target.value}))} placeholder="Ej: Tocar timbre, portón negro" style={inputStyle} />
-                    <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>Celular</div>
-                    <input value={formEditar.celular} onChange={e => setFormEditar(f => ({...f, celular: e.target.value}))} placeholder="662 000 0000" style={{ ...inputStyle, marginBottom: 16 }} />
+                    <FormDireccion f={formEditar} setF={setFormEditar} conBuscador={false} />
                     <button onClick={guardarEdicion} disabled={guardando}
                       style={{ width: '100%', background: 'linear-gradient(135deg,#c1553a,#a3432b)', boxShadow: '0 10px 24px rgba(193,85,58,0.3)', color: '#fff', fontWeight: 700, fontSize: 15, border: 'none', borderRadius: 12, padding: 13, cursor: guardando ? 'default' : 'pointer', opacity: guardando ? 0.7 : 1, fontFamily: 'inherit' }}>
                       {guardando ? 'Guardando…' : 'Guardar cambios'}
@@ -657,7 +644,8 @@ export default function Domicilio() {
                     <div style={{ flex: 'none', width: 20, height: 20, borderRadius: 10, border: dirIdSeleccionada === d.id ? '6px solid #c1553a' : '2px solid rgba(0,0,0,0.2)', background: '#fff', marginTop: 2 }} />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       {d.alias && <div style={{ fontSize: 13, fontWeight: 800, color: '#2a2118', marginBottom: 2 }}>{d.alias}</div>}
-                      <div style={{ fontSize: 14, color: '#2a2118', lineHeight: 1.6 }}>{d.direccion}, {d.colonia}</div>
+                      <div style={{ fontSize: 14.5, color: '#2a2118', lineHeight: 1.5, fontWeight: 600 }}>{d.direccion}</div>
+                      <div style={{ fontSize: 13.5, color: 'rgba(42,33,24,0.7)' }}>{d.colonia}{d.codigo_postal ? ` · C.P. ${d.codigo_postal}` : ''}</div>
                       {d.entre_calles && <div style={{ fontSize: 12, color: 'rgba(42,33,24,0.5)', marginTop: 2 }}>Entre {d.entre_calles}</div>}
                       {d.referencias && <div style={{ fontSize: 12, color: 'rgba(42,33,24,0.5)', marginTop: 2 }}>{d.referencias}</div>}
                       {d.instrucciones_acceso && <div style={{ fontSize: 12, color: 'rgba(42,33,24,0.5)' }}>Acceso: {d.instrucciones_acceso}</div>}
@@ -686,26 +674,7 @@ export default function Domicilio() {
                   <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 15 }}>Nueva dirección</div>
                   <button onClick={() => { setMostrarFormNueva(false); setForm(FORM_VACIO); setError('') }} style={{ color: 'rgba(42,33,24,0.4)', fontSize: 13, fontWeight: 700, background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>Cancelar</button>
                 </div>
-                <style>{`.buscador-cli label{display:none!important}.buscador-cli input{background:#fff!important;border:2px solid rgba(193,85,58,0.5)!important;border-radius:14px!important;padding:14px 16px!important;font-size:15px!important;color:#2a2118!important;box-shadow:0 8px 20px rgba(193,85,58,0.14)!important}.buscador-cli input:focus{border-color:#c1553a!important;box-shadow:0 0 0 4px rgba(193,85,58,0.15),0 8px 20px rgba(193,85,58,0.18)!important}.buscador-cli input::placeholder{color:rgba(42,33,24,0.45)}`}</style>
-                <div style={{ color: '#2a2118', fontSize: 14, fontWeight: 700, marginBottom: 8 }}>🔎 Busca tu dirección</div>
-                <div className="buscador-cli" style={{ marginBottom: 6 }}>
-                  <BuscadorDireccion onSelect={(l) => setForm(f => ({ ...f, calle: l.direccion || f.calle, colonia: l.colonia || f.colonia, lat: l.lat ?? '', lng: l.lng ?? '' }))} />
-                </div>
-                <div style={{ color: 'rgba(42,33,24,0.5)', fontSize: 12, marginBottom: 14 }}>Escribe la calle y elige tu dirección de la lista; si no aparece, llena los campos de abajo.</div>
-                <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>Nombre / alias (opcional)</div>
-                <input value={form.alias} onChange={e => setForm(f => ({...f, alias: e.target.value}))} placeholder="Ej: Casa, Trabajo, Mamá" style={inputStyle} />
-                <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>Calle y número *</div>
-                <input value={form.calle} onChange={e => setForm(f => ({...f, calle: e.target.value, lat: '', lng: ''}))} placeholder="Ej: Blvd. Morelos #432" style={inputStyle} />
-                <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>Colonia *</div>
-                <input value={form.colonia} onChange={e => setForm(f => ({...f, colonia: e.target.value, lat: '', lng: ''}))} placeholder="Ej: Villa del Real" style={inputStyle} />
-                <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>Entre calles</div>
-                <input value={form.entre_calles} onChange={e => setForm(f => ({...f, entre_calles: e.target.value}))} placeholder="Ej: Pino y Cedro" style={inputStyle} />
-                <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>Referencias</div>
-                <input value={form.referencias} onChange={e => setForm(f => ({...f, referencias: e.target.value}))} placeholder="Color de casa, cerca de..." style={inputStyle} />
-                <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>Instrucciones para llegar</div>
-                <input value={form.instrucciones_acceso} onChange={e => setForm(f => ({...f, instrucciones_acceso: e.target.value}))} placeholder="Ej: Tocar timbre, portón negro" style={inputStyle} />
-                <div style={{ color: 'rgba(42,33,24,0.55)', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>Celular</div>
-                <input value={form.celular} onChange={e => setForm(f => ({...f, celular: e.target.value}))} placeholder="662 000 0000" style={{ ...inputStyle, marginBottom: 16 }} />
+                <FormDireccion f={form} setF={setForm} />
                 <button onClick={guardarNuevaDireccion} disabled={guardando}
                   style={{ width: '100%', background: 'linear-gradient(135deg,#c1553a,#a3432b)', boxShadow: '0 10px 24px rgba(193,85,58,0.3)', color: '#fff', fontWeight: 700, fontSize: 15, border: 'none', borderRadius: 12, padding: 13, cursor: guardando ? 'default' : 'pointer', opacity: guardando ? 0.7 : 1, fontFamily: 'inherit' }}>
                   {guardando ? 'Guardando…' : 'Usar esta dirección'}

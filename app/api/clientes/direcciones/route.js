@@ -50,30 +50,30 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
-  const { cliente_id, alias, direccion, colonia, referencias, celular_contacto, entre_calles, recibe_nombre, instrucciones_acceso, lat, lng } = await req.json()
+  const { cliente_id, alias, direccion, colonia, referencias, celular_contacto, entre_calles, recibe_nombre, instrucciones_acceso, lat, lng, codigo_postal } = await req.json()
   if (!requerirDuenoOStaff(req, String(cliente_id))) return NextResponse.json({ ok: false, mensaje: 'No autorizado' }, { status: 401 })
   if (!direccion?.trim() || !colonia?.trim()) return NextResponse.json({ ok: false, mensaje: 'Dirección y colonia son obligatorias' })
 
-  const { data, error } = await supabase
-    .from('direcciones_clientes')
-    .insert({ cliente_id, alias: alias?.trim() || null, direccion: direccion.trim(), colonia: colonia.trim(), referencias: referencias?.trim() || null, celular_contacto: celular_contacto?.trim() || null, entre_calles: entre_calles?.trim() || null, recibe_nombre: recibe_nombre?.trim() || null, instrucciones_acceso: instrucciones_acceso?.trim() || null, lat: typeof lat === 'number' ? lat : null, lng: typeof lng === 'number' ? lng : null })
-    .select().single()
+  const fila = { cliente_id, alias: alias?.trim() || null, direccion: direccion.trim(), colonia: colonia.trim(), referencias: referencias?.trim() || null, celular_contacto: celular_contacto?.trim() || null, entre_calles: entre_calles?.trim() || null, recibe_nombre: recibe_nombre?.trim() || null, instrucciones_acceso: instrucciones_acceso?.trim() || null, lat: typeof lat === 'number' ? lat : null, lng: typeof lng === 'number' ? lng : null }
+  const cp = String(codigo_postal || '').replace(/\D/g, '').slice(0, 5)
+  // El código postal se guarda si la columna existe; si no, se guarda lo demás igual.
+  let { data, error } = await supabase.from('direcciones_clientes').insert(cp ? { ...fila, codigo_postal: cp } : fila).select().single()
+  if (error && cp && /codigo_postal/.test(error.message || '')) ({ data, error } = await supabase.from('direcciones_clientes').insert(fila).select().single())
 
   if (error) return NextResponse.json({ ok: false, mensaje: error.message })
   return NextResponse.json({ ok: true, direccion: data })
 }
 
 export async function PATCH(req) {
-  const { id, cliente_id, alias, direccion, colonia, referencias, celular_contacto, entre_calles, instrucciones_acceso } = await req.json()
+  const { id, cliente_id, alias, direccion, colonia, referencias, celular_contacto, entre_calles, instrucciones_acceso, codigo_postal } = await req.json()
   if (!requerirDuenoOStaff(req, String(cliente_id))) return NextResponse.json({ ok: false, mensaje: 'No autorizado' }, { status: 401 })
   if (!direccion?.trim() || !colonia?.trim()) return NextResponse.json({ ok: false, mensaje: 'Dirección y colonia son obligatorias' })
 
-  const { data, error } = await supabase
-    .from('direcciones_clientes')
-    .update({ alias: alias?.trim() || null, direccion: direccion.trim(), colonia: colonia.trim(), referencias: referencias?.trim() || null, celular_contacto: celular_contacto?.trim() || null, entre_calles: entre_calles?.trim() || null, instrucciones_acceso: instrucciones_acceso?.trim() || null })
-    .eq('id', id)
-    .eq('cliente_id', cliente_id)
-    .select().single()
+  const fila = { alias: alias?.trim() || null, direccion: direccion.trim(), colonia: colonia.trim(), referencias: referencias?.trim() || null, celular_contacto: celular_contacto?.trim() || null, entre_calles: entre_calles?.trim() || null, instrucciones_acceso: instrucciones_acceso?.trim() || null }
+  const cp = String(codigo_postal || '').replace(/\D/g, '').slice(0, 5)
+  const act = (f) => supabase.from('direcciones_clientes').update(f).eq('id', id).eq('cliente_id', cliente_id).select().single()
+  let { data, error } = await act({ ...fila, codigo_postal: cp || null })
+  if (error && /codigo_postal/.test(error.message || '')) ({ data, error } = await act(fila))
 
   if (error) return NextResponse.json({ ok: false, mensaje: error.message })
   return NextResponse.json({ ok: true, direccion: data })

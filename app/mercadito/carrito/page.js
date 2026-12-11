@@ -8,6 +8,8 @@ import { IconHouse } from '../../components/mercadito/HeaderIcons';
 import MenuUsuario from '../../components/mercadito/MenuUsuario';
 import { leerCarrito, guardarCarrito, actualizarCantidad, quitarLinea, calcularTotales, sincronizarStock } from '../../../lib/mercadito/carritoUtils';
 import { irAInicio, volverSeguro } from '../../../lib/mercadito/navegacion';
+import { separarTalla } from '../../../lib/tallas';
+import { CantidadBox, TallaTag } from '../../components/cliente/LineaProducto';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL || '',
@@ -129,7 +131,8 @@ export default function CarritoMercadito() {
                       {!ci.imagenUrl && '🛍️'}
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ color: '#2a2118', fontSize: 13.5, fontWeight: 600, lineHeight: 1.3 }}>{ci.nombre}</div>
+                      <div style={{ color: '#2a2118', fontSize: 13.5, fontWeight: 600, lineHeight: 1.3 }}>{separarTalla(ci.nombre).nombre || ci.nombre}</div>
+                      {separarTalla(ci.nombre).talla && <div style={{ marginTop: 4 }}><TallaTag talla={separarTalla(ci.nombre).talla} /></div>}
                       <div style={{ color: 'rgba(42,33,24,0.5)', fontSize: 12, marginTop: 2 }}>
                         ${money(ci.precioUnitario)} c/u · Subtotal ${money(ci.precioUnitario * ci.cantidad)}
                       </div>
@@ -140,7 +143,7 @@ export default function CarritoMercadito() {
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <div onClick={() => actualizar(actualizarCantidad(cart, ci.productoId, ci.cantidad - 1, stockDisponible))} style={{ width: 36, height: 36, borderRadius: 11, fontSize: 18, fontWeight: 800, background: 'rgba(193,85,58,0.1)', color: '#a3432b', userSelect: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>−</div>
-                        <div style={{ color: '#2a2118', fontSize: 13, fontWeight: 700, width: 20, textAlign: 'center' }}>{ci.cantidad}</div>
+                        <CantidadBox n={ci.cantidad} />
                         <div
                           onClick={() => !enTope && actualizar(actualizarCantidad(cart, ci.productoId, ci.cantidad + 1, stockDisponible))}
                           style={{ width: 36, height: 36, borderRadius: 11, fontSize: 18, fontWeight: 800, userSelect: 'none', background: enTope ? 'rgba(0,0,0,0.03)' : 'rgba(193,85,58,0.1)', color: enTope ? 'rgba(42,33,24,0.25)' : '#a3432b', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: enTope ? 'not-allowed' : 'pointer' }}

@@ -108,7 +108,7 @@ export default function ClienteInicio() {
   const totalAPagar = totalEncargoPendiente + totalMercadito
 
   const proximaEntrega = entregasPendientes[0] || null
-  const diasFaltan = proximaEntrega ? Math.max(0, Math.ceil((new Date(proximaEntrega.fecha + 'T12:00:00') - new Date()) / 86400000)) : null
+  const diasFaltan = proximaEntrega ? (Math.ceil((new Date(proximaEntrega.fecha + 'T12:00:00') - new Date()) / 86400000)) : null
 
   const formatearFecha = (fecha) => {
     if (!fecha) return ''
@@ -172,7 +172,9 @@ export default function ClienteInicio() {
                 </div>
               </div>
               <div style={{ flex: 'none', textAlign: 'center', background: 'rgba(255,255,255,0.18)', border: '1.5px solid rgba(255,255,255,0.4)', borderRadius: 18, padding: '10px 14px', minWidth: 74 }}>
-                {diasFaltan === 0 ? (
+                {diasFaltan !== null && diasFaltan < 0 ? (
+                  <div style={{ color: '#fff', fontSize: 15, fontWeight: 800, lineHeight: 1.2, ...fk }}>Ya en<br />tienda</div>
+                ) : diasFaltan === 0 ? (
                   <div style={{ color: '#fff', fontSize: 17, fontWeight: 800, ...fk }}>Es hoy</div>
                 ) : (
                   <>

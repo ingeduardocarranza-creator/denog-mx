@@ -8,6 +8,8 @@ import FechaEntrega from '../components/cliente/FechaEntrega'
 import AvisosSinLlegar from '../components/cliente/AvisosSinLlegar'
 import PerritoRincon from '../components/cliente/PerritoRincon'
 import BotonCarrito from '../components/mercadito/BotonCarrito'
+import { emojiPara } from '../../lib/mercadito/categorias'
+import { leerCarrito, guardarCarrito, agregarAlCarrito } from '../../lib/mercadito/carritoUtils'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL || '',
@@ -29,6 +31,8 @@ export default function ClienteInicio() {
   const [pagos, setPagos] = useState([])
   const [pedidosMercadito, setPedidosMercadito] = useState([])
   const [productosDestacados, setProductosDestacados] = useState([])
+  const [categoriasMercadito, setCategoriasMercadito] = useState([])
+  const [agregados, setAgregados] = useState({})
   const [domiciliosActivos, setDomiciliosActivos] = useState([])
   const [abiertosDom, setAbiertosDom] = useState({})
   const router = useRouter()
@@ -67,14 +71,31 @@ export default function ClienteInicio() {
     // Productos destacados del catálogo público del Mercadito (mismo criterio
     // que la tira de la portada) — no depende de que el cliente ya haya
     // comprado algo, así siempre hay algo que mostrar.
-    supabase.from('productos_tienda').select('id, nombre, precio_venta, imagen_url')
-      .eq('activo', true).eq('mostrar_en_mercadito', true).gt('stock', 0).order('id', { ascending: false }).limit(24)
+    supabase.from('productos_tienda').select('id, nombre, precio_venta, imagen_url, categoria, stock, variante, grupo_id')
+      .eq('activo', true).eq('mostrar_en_mercadito', true).gt('stock', 0).order('id', { ascending: false }).limit(300)
       .then(({ data }) => {
         // Los productos con foto van primero; los que no tienen foto siguen activos pero al final.
-        const lista = data || []
+        const todos = data || []
+        // Los artículos con tallas/variantes se muestran una sola vez (la cabeza del grupo).
+        const cabezas = new Set(todos.map(x => x.grupo_id).filter(Boolean))
+        const lista = todos.filter(x => !x.grupo_id).map(x => ({ ...x, conVariantes: cabezas.has(x.id) || !!x.variante }))
         setProductosDestacados([...lista.filter(p => p.imagen_url), ...lista.filter(p => !p.imagen_url)].slice(0, 8))
+        // Categorías con más productos primero (las 6 más grandes se ven a la vez).
+        const cuenta = {}
+        lista.forEach(p => { if (p.categoria) cuenta[p.categoria] = (cuenta[p.categoria] || 0) + 1 })
+        setCategoriasMercadito(Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a]).slice(0, 6))
       })
   }, [])
+
+  // Botón "+" de los productos: lo mete al carrito sin salir de la pantalla.
+  // Si el artículo tiene tallas/variantes, mejor se abre su página para elegir.
+  const agregarRapido = (e, p) => {
+    e.stopPropagation()
+    if (p.conVariantes) { router.push(`/mercadito/producto/${p.id}`); return }
+    guardarCarrito(agregarAlCarrito(leerCarrito(), p, 1))
+    setAgregados(a => ({ ...a, [p.id]: true }))
+    setTimeout(() => setAgregados(a => ({ ...a, [p.id]: false })), 1600)
+  }
 
   // ---- Agrupar pedidos (Encargos) por entrega — misma lógica que ya existía ----
   const porEntrega = pedidos.reduce((acc, p) => {
@@ -418,6 +439,16 @@ export default function ClienteInicio() {
               <button onClick={() => router.push('/mercadito')} style={{ background: 'none', border: 'none', color: '#a3432b', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>Ver todo →</button>
             </div>
             <div style={{ color: 'rgba(42,33,24,0.6)', fontSize: 12.5, marginTop: -6, marginBottom: 12 }}>Productos listos para agregar a tu próxima entrega o de entrega inmediata</div>
+            {categoriasMercadito.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+                {categoriasMercadito.map(c => (
+                  <button key={c} onClick={() => router.push(`/mercadito?categoria=${encodeURIComponent(c)}`)} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 700, background: 'rgba(255,255,255,0.8)', color: '#2a2118', border: '1px solid rgba(255,255,255,0.95)', boxShadow: '0 4px 12px rgba(120,80,50,0.08)', whiteSpace: 'nowrap' }}>
+                    <span>{emojiPara(c)}</span>{c}
+                  </button>
+                ))}
+                <button onClick={() => router.push('/mercadito')} style={{ padding: '9px 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 700, background: 'rgba(193,85,58,0.12)', color: '#a3432b', border: 'none', whiteSpace: 'nowrap' }}>Ver todas →</button>
+              </div>
+            )}
             <div className="cl-prod">
               {productosDestacados.map((p, k) => (
                 <button key={p.id} onClick={() => router.push(`/mercadito/producto/${p.id}`)} className="cl-card" style={{ ...vidrio, boxShadow: '0 16px 36px rgba(120,80,50,0.15), inset 0 1px 0 #fff', position: 'relative', borderRadius: 22, padding: 10, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
@@ -430,7 +461,7 @@ export default function ClienteInicio() {
                   <div style={{ color: '#2a2118', fontSize: 12.5, fontWeight: 600, marginTop: 9, lineHeight: 1.3, height: 32, overflow: 'hidden' }}>{p.nombre}</div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
                     <span style={{ color: '#c1553a', fontSize: 15, fontWeight: 800, ...fk }}>{money(p.precio_venta)}</span>
-                    <span style={{ width: 26, height: 26, borderRadius: 8, background: '#c1553a', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 800 }}>→</span>
+                    <span role="button" aria-label={agregados[p.id] ? 'Agregado' : 'Agregar al carrito'} onClick={(e) => agregarRapido(e, p)} style={{ minWidth: 32, height: 32, padding: agregados[p.id] ? '0 10px' : 0, borderRadius: 10, background: agregados[p.id] ? '#2e7d4f' : '#c1553a', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: agregados[p.id] ? 12 : 20, fontWeight: 800, transition: 'background .2s' }}>{agregados[p.id] ? '✔ Agregado' : '+'}</span>
                   </div>
                 </button>
               ))}

@@ -1668,11 +1668,18 @@ const horariosDelDia = (f) => {
                         {d.estado === 'pendiente' && (
                           <div>
                             <div style={{ color: 'var(--w40)', fontSize: 10, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>Elige el costo de envío</div>
+                            {d.cobro_anterior && (
+                              <div style={{ color: 'var(--tinta)', fontSize: 12, marginBottom: 8, padding: '6px 10px', borderRadius: 8, background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.25)' }}>
+                                🔁 La vez pasada a esta dirección se cobró <strong>{fmtDom(d.cobro_anterior.costo_envio)}</strong>{d.cobro_anterior.fecha ? ` (${fmtFechaDom(d.cobro_anterior.fecha)})` : ''}
+                              </div>
+                            )}
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
                               {[{ monto: 50, label: 'Zona corta · 0-5 km', color: 'var(--verde)', bg: 'rgba(16,185,129,0.1)', border: 'rgba(16,185,129,0.2)' },
-                                { monto: 70, label: 'Zona larga · 5.1+ km', color: '#818cf8', bg: 'rgba(99,102,241,0.1)', border: 'rgba(99,102,241,0.2)' }].map(op => (
+                                { monto: 70, label: 'Zona larga · 5.1+ km', color: '#818cf8', bg: 'rgba(99,102,241,0.1)', border: 'rgba(99,102,241,0.2)' },
+                                ...(d.cobro_anterior && d.cobro_anterior.costo_envio > 0 && ![50, 70].includes(d.cobro_anterior.costo_envio)
+                                  ? [{ monto: d.cobro_anterior.costo_envio, label: 'Igual que la vez pasada', color: 'var(--verde)', bg: 'rgba(16,185,129,0.1)', border: 'rgba(16,185,129,0.2)' }] : [])].map(op => (
                                 <button key={op.monto} onClick={() => confirmarCostoDomicilio(d, op.monto)}
-                                  style={{ background: op.bg, border: `1px solid ${op.border}`, borderRadius: 10, padding: 12, cursor: 'pointer' }}>
+                                  style={{ background: op.bg, border: d.cobro_anterior?.costo_envio === op.monto ? `2px solid ${op.color}` : `1px solid ${op.border}`, borderRadius: 10, padding: 12, cursor: 'pointer' }}>
                                   <div style={{ color: op.color, fontSize: 20, fontWeight: 800 }}>${op.monto}</div>
                                   <div style={{ color: 'var(--w40)', fontSize: 10 }}>{op.label}</div>
                                 </button>

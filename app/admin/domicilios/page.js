@@ -1017,23 +1017,48 @@ const horariosDelDia = (fecha) => {
               {d.estado === 'pendiente' && (
                 <div style={{ marginBottom: 8 }}>
                   <div style={{ color: 'var(--tinta)', fontSize: 15, fontWeight: 800, marginBottom: 8 }}>Elige el costo de envío</div>
-                  {d.distancia_km != null && (
-                    <div style={{ fontSize: 14.5, marginBottom: 10, color: Number(d.distancia_km) > 15 ? 'var(--rojo-t)' : 'var(--tinta)' }}>
-                      📏 {Number(d.distancia_km)} km desde la tienda · {Number(d.distancia_km) > 15 ? 'fuera de la zona de cobertura' : <>sugerido <strong>{Number(d.distancia_km) <= 5 ? '$50' : '$70'}</strong></>}
-                    </div>
-                  )}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
-                    <button onClick={() => confirmarCosto(d, 50)}
-                      style={{ background: 'rgba(16,185,129,0.12)', border: d.distancia_km != null && Number(d.distancia_km) <= 5 ? '3px solid var(--verde)' : '1px solid rgba(16,185,129,0.3)', borderRadius: 14, padding: '16px 8px', cursor: 'pointer' }}>
-                      <div style={{ color: 'var(--verde)', fontSize: 30, fontWeight: 900 }}>$50</div>
-                      <div style={{ color: 'var(--w60)', fontSize: 13, fontWeight: 600 }}>Zona corta · 0-5 km</div>
-                    </button>
-                    <button onClick={() => confirmarCosto(d, 70)}
-                      style={{ background: 'rgba(99,102,241,0.12)', border: d.distancia_km != null && Number(d.distancia_km) > 5 && Number(d.distancia_km) <= 15 ? '3px solid #818cf8' : '1px solid rgba(99,102,241,0.3)', borderRadius: 14, padding: '16px 8px', cursor: 'pointer' }}>
-                      <div style={{ color: '#6366f1', fontSize: 30, fontWeight: 900 }}>$70</div>
-                      <div style={{ color: 'var(--w60)', fontSize: 13, fontWeight: 600 }}>Zona larga · 5.1+ km</div>
-                    </button>
-                  </div>
+                  {(() => {
+                    const ant = d.cobro_anterior
+                    // Si ya se le había cobrado a esta misma dirección, se
+                    // marca ese monto; si no, el sugerido por distancia.
+                    const marcado = ant ? ant.costo_envio
+                      : d.distancia_km != null && Number(d.distancia_km) <= 5 ? 50
+                      : d.distancia_km != null && Number(d.distancia_km) <= 15 ? 70 : null
+                    return (
+                      <>
+                        {ant ? (
+                          <div style={{ fontSize: 14.5, marginBottom: 10, padding: '8px 12px', borderRadius: 10, background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.3)', color: 'var(--tinta)' }}>
+                            🔁 La vez pasada a esta dirección se cobró <strong>{fmt(ant.costo_envio)}</strong>{ant.fecha ? <> ({formatearFecha(ant.fecha)})</> : null}
+                          </div>
+                        ) : (
+                          <div style={{ fontSize: 13.5, marginBottom: 8, color: 'var(--w60)' }}>Primera vez que se cobra envío a esta dirección.</div>
+                        )}
+                        {d.distancia_km != null && (
+                          <div style={{ fontSize: 14.5, marginBottom: 10, color: Number(d.distancia_km) > 15 ? 'var(--rojo-t)' : 'var(--tinta)' }}>
+                            📏 {Number(d.distancia_km)} km desde la tienda · {Number(d.distancia_km) > 15 ? 'fuera de la zona de cobertura' : <>sugerido <strong>{Number(d.distancia_km) <= 5 ? '$50' : '$70'}</strong></>}
+                          </div>
+                        )}
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
+                          <button onClick={() => confirmarCosto(d, 50)}
+                            style={{ background: 'rgba(16,185,129,0.12)', border: marcado === 50 ? '3px solid var(--verde)' : '1px solid rgba(16,185,129,0.3)', borderRadius: 14, padding: '16px 8px', cursor: 'pointer' }}>
+                            <div style={{ color: 'var(--verde)', fontSize: 30, fontWeight: 900 }}>$50</div>
+                            <div style={{ color: 'var(--w60)', fontSize: 13, fontWeight: 600 }}>Zona corta · 0-5 km</div>
+                          </button>
+                          <button onClick={() => confirmarCosto(d, 70)}
+                            style={{ background: 'rgba(99,102,241,0.12)', border: marcado === 70 ? '3px solid #818cf8' : '1px solid rgba(99,102,241,0.3)', borderRadius: 14, padding: '16px 8px', cursor: 'pointer' }}>
+                            <div style={{ color: '#6366f1', fontSize: 30, fontWeight: 900 }}>$70</div>
+                            <div style={{ color: 'var(--w60)', fontSize: 13, fontWeight: 600 }}>Zona larga · 5.1+ km</div>
+                          </button>
+                        </div>
+                        {ant && ant.costo_envio > 0 && ![50, 70].includes(ant.costo_envio) && (
+                          <button onClick={() => confirmarCosto(d, ant.costo_envio)}
+                            style={{ width: '100%', minHeight: 50, marginBottom: 10, background: 'rgba(16,185,129,0.12)', border: '3px solid var(--verde)', borderRadius: 14, color: 'var(--verde)', fontSize: 17, fontWeight: 800, cursor: 'pointer' }}>
+                            🔁 Cobrar {fmt(ant.costo_envio)}, igual que la vez pasada
+                          </button>
+                        )}
+                      </>
+                    )
+                  })()}
                   <button onClick={() => cancelarDomicilio(d)}
                     style={{ width: '100%', minHeight: 46, background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.3)', borderRadius: 12, color: 'var(--rojo-t)', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
                     ❌ Cancelar domicilio

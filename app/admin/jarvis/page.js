@@ -113,7 +113,7 @@ export default function JarvisPage() {
   // Se refresca solo cada 15 segundos y al volver a la pestaña: así Jarvis detecta
   // lo que ya hiciste y te muestra lo siguiente sin que tengas que picar nada.
   useEffect(() => {
-    const refrescar = () => { cargar(); if (vista === 'comisiones') cargarComisiones() }
+    const refrescar = () => { if (document.hidden) return; cargar(); if (vista === 'comisiones') cargarComisiones() }
     const t = setInterval(refrescar, 15000)
     const alVolver = () => { if (document.visibilityState === 'visible') refrescar() }
     document.addEventListener('visibilitychange', alVolver)

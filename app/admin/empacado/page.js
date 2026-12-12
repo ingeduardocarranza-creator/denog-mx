@@ -140,7 +140,7 @@ export default function Empacado() {
       } catch {}
     }
     tick()
-    const id = setInterval(tick, 3000)
+    const id = setInterval(tick, 10000)
     return () => { vigente = false; clearInterval(id) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entregaId])

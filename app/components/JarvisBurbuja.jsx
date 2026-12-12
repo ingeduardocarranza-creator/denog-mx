@@ -68,6 +68,7 @@ export default function JarvisBurbuja() {
     }
 
     const revisar = async () => {
+      if (document.hidden) return
       try {
         const res = await fetch('/api/jarvis').then(r => r.json())
         if (!vivo || !res?.ok) return

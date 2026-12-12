@@ -106,6 +106,7 @@ export default function MenuLateral({ grupos, fijos = [], acordeon = false, chil
 
   useEffect(() => {
     const verificar = async () => {
+      if (document.hidden) return
       const hoy = new Date().toISOString().split('T')[0]
       const res  = await fetch(`/api/domicilios/listar?fecha=${hoy}`)
       const data = await res.json()
@@ -116,43 +117,46 @@ export default function MenuLateral({ grupos, fijos = [], acordeon = false, chil
       }
     }
     verificar()
-    const intervalo = setInterval(verificar, 60000)
+    const intervalo = setInterval(verificar, 300000)
     return () => clearInterval(intervalo)
   }, [])
 
   const [mercaditoPendientes, setMercaditoPendientes] = useState(0)
   useEffect(() => {
     const verificar = async () => {
+      if (document.hidden) return
       const res  = await fetch('/api/mercadito/pendientes')
       const data = await res.json()
       if (data.ok) setMercaditoPendientes(data.count)
     }
     verificar()
-    const intervalo = setInterval(verificar, 60000)
+    const intervalo = setInterval(verificar, 300000)
     return () => clearInterval(intervalo)
   }, [])
 
   const [pendientesWhatsApp, setPendientesWhatsApp] = useState(0)
   useEffect(() => {
     const verificar = async () => {
+      if (document.hidden) return
       const res  = await fetch('/api/pendientes/count')
       const data = await res.json()
       if (data.ok) setPendientesWhatsApp(data.count)
     }
     verificar()
-    const intervalo = setInterval(verificar, 20000)
+    const intervalo = setInterval(verificar, 120000)
     return () => clearInterval(intervalo)
   }, [])
 
   const [gastosPendientes, setGastosPendientes] = useState(0)
   useEffect(() => {
     const verificar = async () => {
+      if (document.hidden) return
       const res  = await fetch('/api/gastos/count')
       const data = await res.json()
       if (data.ok) setGastosPendientes(data.count)
     }
     verificar()
-    const intervalo = setInterval(verificar, 60000)
+    const intervalo = setInterval(verificar, 300000)
     return () => clearInterval(intervalo)
   }, [])
 

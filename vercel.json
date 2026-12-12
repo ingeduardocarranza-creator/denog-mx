@@ -32,6 +32,14 @@
     {
       "path": "/api/cron/whatsapp-catalogo",
       "schedule": "30 3 * * *"
+    },
+    {
+      "path": "/api/cron/cobranza-avisos",
+      "schedule": "0 17 * * *"
+    },
+    {
+      "path": "/api/cron/cobranza-avisos",
+      "schedule": "0 19 * * *"
     }
   ]
 }

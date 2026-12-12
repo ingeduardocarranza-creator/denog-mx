@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { clienteSupabaseServicio } from '@/lib/mercadolibre/api'
 import { cargarCobranza, dentroDeHorario, hoyHermosillo } from '@/lib/cobranza/calcular'
 import { enviarRecordatorio } from '@/lib/cobranza/recordar'
-import { avisosDelDia, avisosEncendidos } from '@/lib/cobranza/automatico'
+import { avisosDelDia, avisosEncendidos, PRIMERA_ENTREGA } from '@/lib/cobranza/automatico'
 
 export const runtime = 'nodejs'
 export const maxDuration = 300
@@ -52,7 +52,7 @@ export async function GET(req) {
   for (const m of mandar) {
     if (Date.now() - inicio > 270_000) { faltan.push(m.clienteId); continue }
     try {
-      const r = await enviarRecordatorio(supabase, { clienteId: m.clienteId, enviadoPor: null, cache })
+      const r = await enviarRecordatorio(supabase, { clienteId: m.clienteId, enviadoPor: null, cache, desde: PRIMERA_ENTREGA })
       if (r.ok) enviados.push({ clienteId: m.clienteId, numero: m.numero, aviso: r.aviso, via: r.via })
       else fallas.push({ clienteId: m.clienteId, mensaje: r.mensaje })
     } catch (e) {

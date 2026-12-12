@@ -1,5 +1,6 @@
 'use client'
 import { useState, useEffect, useMemo } from 'react'
+import FotoPedido from '../../components/FotoPedido'
 
 // ---------------------------------------------------------------------------
 // Cobranza — quién tiene mercancía en tienda sin pagar.
@@ -267,6 +268,7 @@ export default function Cobranza() {
                         <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
                           <span style={{ color: 'var(--tinta)', fontWeight: 700, fontSize: 15 }}>{c.nombre}</span>
                           {c.pausa ? <Pastilla tono="gris">⏸ En pausa hasta {fechaCorta(c.pausa.hasta)}</Pastilla> : <Pastilla tono={est.tono}>{est.texto}</Pastilla>}
+                          {!c.pausa && c.aviso === 'por_vencer' && c.entregasVencidas > 0 && <Pastilla tono="rojo">{c.entregasVencidas === 1 ? '1 entrega vencida' : `${c.entregasVencidas} entregas vencidas`}</Pastilla>}
                           {c.promesa && (c.promesa.incumplida
                             ? <Pastilla tono="rojo">Promesa incumplida · {fechaCorta(c.promesa.fecha)}</Pastilla>
                             : <Pastilla tono="azul">Prometió pasar el {fechaCorta(c.promesa.fecha)}</Pastilla>)}
@@ -321,18 +323,13 @@ export default function Cobranza() {
                       </div>
                     )}
 
-                    <div style={{ borderTop: '1px solid var(--w06)', background: 'var(--w02)', padding: '6px 16px 8px' }}>
-                      {c.grupos.map(g => (
-                        <div key={g.entregaId} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 12.5, padding: '4px 0', color: 'var(--w60)' }}>
-                          <span>Entrega {fechaCorta(g.fechaEntrega)} · límite {fechaCorta(g.fechaLimite)}{g.limiteEstimado ? ' (estimada)' : ''} · {g.pedidosEnTienda} en tienda</span>
-                          <span style={{ display: 'flex', gap: 14 }}>
-                            <span style={{ color: g.vencida ? 'var(--rojo-t)' : g.diasRestantes <= 2 ? 'var(--ambar-t)' : 'var(--verde-t)', fontSize: 11.5, fontWeight: 600 }}>
-                              {g.vencida ? 'Vencida' : g.diasRestantes === 0 ? 'Vence hoy' : g.diasRestantes === 1 ? 'Vence mañana' : 'En plazo'}
-                            </span>
-                            <span className="monto" style={{ color: 'var(--tinta)', fontWeight: 700, minWidth: 70, textAlign: 'right' }}>{fmt(g.saldo)}</span>
-                          </span>
-                        </div>
-                      ))}
+                    <div style={{ borderTop: '1px solid var(--w06)', background: 'var(--w02)', padding: '8px 12px 10px' }}>
+                      <div style={{ color: tenue, fontSize: 11, fontWeight: 700, letterSpacing: 0.3, textTransform: 'uppercase', padding: '2px 4px 6px' }}>
+                        {c.grupos.length === 1 ? '1 entrega pendiente' : `${c.grupos.length} entregas pendientes`}
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {c.grupos.map(g => <EntregaPendiente key={g.entregaId} clienteId={c.clienteId} g={g} />)}
+                      </div>
                     </div>
                   </div>
                 )
@@ -392,6 +389,98 @@ function Linea({ k, v }) {
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
       <span style={{ color: 'var(--w45)' }}>{k}</span>
       <span style={{ color: 'var(--tinta)', fontWeight: 600, textAlign: 'right' }}>{v}</span>
+    </div>
+  )
+}
+
+// Una entrega pendiente del cliente. Cerrada muestra fecha, límite, estado y
+// saldo; al abrirla trae sus artículos con foto (como en el punto de venta)
+// para identificar rápido qué tiene en tienda. Los artículos se piden solo al
+// abrir: firmar fotos de todos los clientes de golpe haría lenta la pantalla.
+function EntregaPendiente({ clienteId, g }) {
+  const [abierta, setAbierta] = useState(false)
+  const [det, setDet] = useState(null)      // { articulos, abonado } | { error }
+  const [ampliada, setAmpliada] = useState(null)
+
+  const alternar = async () => {
+    const abrir = !abierta
+    setAbierta(abrir)
+    if (abrir && (!det || det.error)) {
+      setDet(null)
+      try {
+        const r = await fetch(`/api/cobranza/articulos?cliente_id=${encodeURIComponent(clienteId)}&entrega_id=${encodeURIComponent(g.entregaId)}`, { cache: 'no-store' }).then(r => r.json())
+        if (!r.ok) throw new Error(r.mensaje || 'No se pudo cargar')
+        setDet({ articulos: r.articulos, abonado: r.abonado })
+      } catch (e) { setDet({ error: e.message }) }
+    }
+  }
+
+  const tono = g.vencida ? 'rojo' : g.diasRestantes != null && g.diasRestantes <= 2 ? 'ambar' : 'verde'
+  const textoEstado = g.vencida
+    ? (g.diasRestantes === -1 ? 'Venció ayer' : `Vencida hace ${Math.abs(g.diasRestantes)} días`)
+    : g.diasRestantes === 0 ? 'Vence hoy' : g.diasRestantes === 1 ? 'Vence mañana' : g.diasRestantes == null ? 'Sin fecha límite' : `En plazo · ${g.diasRestantes} días`
+
+  const enTienda = det?.articulos?.filter(a => !a.entregado) || []
+  const llevados = det?.articulos?.filter(a => a.entregado) || []
+  const piezas = (l) => l.reduce((s, a) => s + (a.cantidad || 1), 0)
+  const suma = (l) => l.reduce((s, a) => s + a.precio, 0)
+
+  return (
+    <div style={{ border: `1px solid ${abierta ? 'var(--w14)' : 'var(--w07)'}`, borderRadius: 11, background: 'var(--sup)', overflow: 'hidden' }}>
+      <button onClick={alternar} style={{ all: 'unset', boxSizing: 'border-box', width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', cursor: 'pointer', flexWrap: 'wrap' }}>
+        <span style={{ color: 'var(--w45)', fontSize: 11, width: 10, transition: 'transform .15s', transform: abierta ? 'rotate(90deg)' : 'none' }}>▶</span>
+        <span style={{ flex: 1, minWidth: 200 }}>
+          <span style={{ color: 'var(--tinta)', fontWeight: 700, fontSize: 13.5 }}>Entrega del {fechaCorta(g.fechaEntrega)}</span>
+          <span style={{ color: 'var(--w50)', fontSize: 12 }}> · límite {fechaCorta(g.fechaLimite)}{g.limiteEstimado ? ' (estimada)' : ''} · {g.pedidosEnTienda} {g.pedidosEnTienda === 1 ? 'artículo' : 'artículos'} en tienda</span>
+        </span>
+        <Pastilla tono={tono}>{textoEstado}</Pastilla>
+        <span className="monto" style={{ color: 'var(--tinta)', fontWeight: 800, fontSize: 14, minWidth: 80, textAlign: 'right' }}>{fmt(g.saldo)}</span>
+      </button>
+
+      {abierta && (
+        <div style={{ borderTop: '1px solid var(--w06)' }}>
+          {!det && <div style={{ padding: 14, color: 'var(--w35)', fontSize: 12.5 }}>Cargando artículos…</div>}
+          {det?.error && <div style={{ padding: 14, color: 'var(--rojo-t)', fontSize: 12.5 }}>{det.error}</div>}
+          {det?.articulos && (
+            <>
+              {enTienda.length === 0 && <div style={{ padding: 14, color: 'var(--w45)', fontSize: 12.5 }}>Ya no tiene artículos en tienda de esta entrega.</div>}
+              {enTienda.map(a => <FilaArticulo key={a.id} a={a} onAmpliar={() => setAmpliada(a)} />)}
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '8px 12px', background: 'var(--w03)', borderTop: '1px solid var(--w06)', fontSize: 12, color: 'var(--w55)' }}>
+                <span>En tienda: {piezas(enTienda)} {piezas(enTienda) === 1 ? 'pieza' : 'piezas'} · {fmt(suma(enTienda))}</span>
+                <span>
+                  {llevados.length > 0 && <>Ya se llevó {piezas(llevados)} ({fmt(suma(llevados))}) · </>}
+                  Abonado {fmt(det.abonado)} · <b style={{ color: 'var(--tinta)' }}>Debe {fmt(g.saldo)}</b>
+                </span>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {ampliada && (
+        <div onClick={() => setAmpliada(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', zIndex: 60, padding: 20, gap: 12, cursor: 'zoom-out' }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={ampliada.foto} alt={ampliada.descripcion || ''} style={{ maxWidth: '92vw', maxHeight: '80vh', borderRadius: 12, objectFit: 'contain' }} />
+          <div style={{ color: '#fff', fontSize: 14, fontWeight: 600, textAlign: 'center', maxWidth: 600 }}>{ampliada.descripcion}</div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function FilaArticulo({ a, onAmpliar }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '8px 12px', borderTop: '1px solid var(--w05)' }}>
+      <FotoPedido url={a.foto} descripcion={a.descripcion} tam={52} onAmpliar={a.foto ? onAmpliar : undefined} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ color: 'var(--tinta)', fontSize: 13, fontWeight: 600, lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{a.descripcion || 'Sin descripción'}</div>
+        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 4 }}>
+          {a.fragil && <Pastilla tono="ambar">⚠️ Frágil</Pastilla>}
+          {String(a.estado).toLowerCase() !== 'empacado' && <Pastilla tono="gris">Sin empacar</Pastilla>}
+        </div>
+      </div>
+      <div style={{ flex: 'none', background: 'var(--w05)', color: 'var(--tinta)', fontSize: 12.5, fontWeight: 700, padding: '3px 9px', borderRadius: 8 }}>× {a.cantidad}</div>
+      <div className="monto" style={{ flex: 'none', color: 'var(--tinta)', fontWeight: 700, fontSize: 13, minWidth: 70, textAlign: 'right' }}>{fmt(a.precio)}</div>
     </div>
   )
 }

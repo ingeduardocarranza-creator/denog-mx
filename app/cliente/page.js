@@ -7,6 +7,7 @@ import LineaProducto from '../components/cliente/LineaProducto'
 import FechaEntrega from '../components/cliente/FechaEntrega'
 import AvisosSinLlegar from '../components/cliente/AvisosSinLlegar'
 import PerritoRincon from '../components/cliente/PerritoRincon'
+import SeccionMercadito from '../components/cliente/SeccionMercadito'
 import BotonCarrito from '../components/mercadito/BotonCarrito'
 import { emojiPara } from '../../lib/mercadito/categorias'
 import { leerCarrito, guardarCarrito, agregarAlCarrito } from '../../lib/mercadito/carritoUtils'
@@ -33,6 +34,7 @@ export default function ClienteInicio() {
   const [productosDestacados, setProductosDestacados] = useState([])
   const [categoriasMercadito, setCategoriasMercadito] = useState([])
   const [agregados, setAgregados] = useState({})
+  const [catalogoTotal, setCatalogoTotal] = useState(0)
   const [domiciliosActivos, setDomiciliosActivos] = useState([])
   const [abiertosDom, setAbiertosDom] = useState({})
   const router = useRouter()
@@ -81,6 +83,7 @@ export default function ClienteInicio() {
         const lista = todos.filter(x => !x.grupo_id).map(x => ({ ...x, conVariantes: cabezas.has(x.id) || !!x.variante }))
         setProductosDestacados([...lista.filter(p => p.imagen_url), ...lista.filter(p => !p.imagen_url)].slice(0, 8))
         // Categorías con más productos primero (las 6 más grandes se ven a la vez).
+        setCatalogoTotal(lista.length)
         const cuenta = {}
         lista.forEach(p => { if (p.categoria) cuenta[p.categoria] = (cuenta[p.categoria] || 0) + 1 })
         setCategoriasMercadito(Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a]).slice(0, 6))
@@ -432,46 +435,7 @@ export default function ClienteInicio() {
         </div>
 
         {/* Tu Mercadito */}
-        {productosDestacados.length > 0 && (
-          <>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 17, ...fk }}>🛍️ Tu Mercadito</div>
-              <button onClick={() => router.push('/mercadito')} style={{ background: 'none', border: 'none', color: '#a3432b', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>Ver todo →</button>
-            </div>
-            <div style={{ color: 'rgba(42,33,24,0.6)', fontSize: 12.5, marginTop: -6, marginBottom: 12 }}>Productos listos para agregar a tu próxima entrega o de entrega inmediata</div>
-            {categoriasMercadito.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
-                {categoriasMercadito.map(c => (
-                  <button key={c} onClick={() => router.push(`/mercadito?categoria=${encodeURIComponent(c)}`)} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 700, background: 'rgba(255,255,255,0.8)', color: '#2a2118', border: '1px solid rgba(255,255,255,0.95)', boxShadow: '0 4px 12px rgba(120,80,50,0.08)', whiteSpace: 'nowrap' }}>
-                    <span>{emojiPara(c)}</span>{c}
-                  </button>
-                ))}
-                <button onClick={() => router.push('/mercadito')} style={{ padding: '9px 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 700, background: 'rgba(193,85,58,0.12)', color: '#a3432b', border: 'none', whiteSpace: 'nowrap' }}>Ver todas →</button>
-              </div>
-            )}
-            <div className="cl-prod">
-              {productosDestacados.map((p, k) => (
-                <button key={p.id} onClick={() => router.push(`/mercadito/producto/${p.id}`)} className="cl-card" style={{ ...vidrio, boxShadow: '0 16px 36px rgba(120,80,50,0.15), inset 0 1px 0 #fff', position: 'relative', borderRadius: 22, padding: 10, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
-                  {p.imagen_url && k < 2 && (
-                    <span style={{ position: 'absolute', top: 16, left: 16, zIndex: 1, background: '#c1553a', color: '#fff', fontSize: 9.5, fontWeight: 800, letterSpacing: '0.06em', padding: '3px 8px', borderRadius: 999 }}>NUEVO</span>
-                  )}
-                  <div style={{ width: '100%', aspectRatio: '1/1', borderRadius: 13, background: p.imagen_url ? `center/cover no-repeat url(${p.imagen_url})` : 'rgba(193,85,58,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 30 }}>
-                    {!p.imagen_url && '🛍️'}
-                  </div>
-                  <div style={{ color: '#2a2118', fontSize: 12.5, fontWeight: 600, marginTop: 9, lineHeight: 1.3, height: 32, overflow: 'hidden' }}>{p.nombre}</div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
-                    <span style={{ color: '#c1553a', fontSize: 15, fontWeight: 800, ...fk }}>{money(p.precio_venta)}</span>
-                    <span role="button" aria-label={agregados[p.id] ? 'Agregado' : 'Agregar al carrito'} onClick={(e) => agregarRapido(e, p)} style={{ minWidth: 32, height: 32, padding: agregados[p.id] ? '0 10px' : 0, borderRadius: 10, background: agregados[p.id] ? '#2e7d4f' : '#c1553a', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: agregados[p.id] ? 12 : 20, fontWeight: 800, transition: 'background .2s' }}>{agregados[p.id] ? '✔ Agregado' : '+'}</span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-        <button onClick={() => router.push('/mercadito')} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', background: '#c1553a', border: 'none', borderRadius: 14, padding: 15, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 8px 24px rgba(193,85,58,.3)' }}>
-          <div style={{ color: '#fff', fontSize: 15, fontWeight: 700 }}>Ver todo el Mercadito</div>
-          <div style={{ color: '#fff', fontSize: 16 }}>→</div>
-        </button>
+        <SeccionMercadito productos={productosDestacados} categorias={categoriasMercadito} total={catalogoTotal} agregados={agregados} onAgregar={agregarRapido} onIr={(ruta) => router.push(ruta)} />
       </div>
     </TarjetaCliente>
   )

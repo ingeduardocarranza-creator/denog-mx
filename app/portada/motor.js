@@ -320,15 +320,17 @@ export function iniciarPortada() {
   LS('resize',render);
   function typing(){var a=document.activeElement;return !!a&&/INPUT|TEXTAREA/.test(a.tagName)}
   var dead=false,idx=0,anim=false,lastWheel=0,acc=0,sdeb;
-  function goTo(i){
+  function goTo(i,dur,ease){
     i=Math.max(0,Math.min(3,i));
     var from=window.scrollY,to=i*window.innerHeight;idx=i;
     if(reduce||Math.abs(to-from)<2){window.scrollTo(0,to);return}
-    anim=true;var t0=performance.now(),D=1000;
-    (function step(now){
-      var k=Math.min(1,(now-t0)/D),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+    var D=dur||1000;
+    var ef=ease||function(k){return k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2};
+    anim=true;var t0=performance.now();
+    (function tick(now){
+      var k=Math.min(1,(now-t0)/D),e=ef(k);
       if(dead)return;window.scrollTo(0,from+(to-from)*e);
-      if(k<1)requestAnimationFrame(step);else{anim=false;window.scrollTo(0,to)}
+      if(k<1)requestAnimationFrame(tick);else{anim=false;window.scrollTo(0,to)}
     })(t0);
   }
   function cur(){return Math.round(window.scrollY/window.innerHeight)}
@@ -349,30 +351,26 @@ export function iniciarPortada() {
     if(Math.abs(acc)>30){var d=acc>0?1:-1;acc=0;lastWheel=now+700;step(d)}
   },{passive:false});
   var ty=null,atTop=false,atBot=false;
+  var easeOut=function(k){return 1-Math.pow(1-k,3)};
   LS('touchstart',function(e){
     if(e.touches.length>1){ty=null;return}
     ty=e.touches[0].clientY;
     var el=scenes[Math.max(0,Math.min(3,idx))];
-    // Se lee el borde al inicio del gesto, antes de que se mueva nada.
-    // touchend usa estos valores para saber si navegar, no el scrollTop final
-    // (que puede diferir por el momentum del gesto anterior).
     atTop=!canScroll(el,-1);
     atBot=!canScroll(el,1);
   },{passive:true});
   LS('touchmove',function(e){
     if(ty===null||e.touches.length>1)return;
     var el=scenes[Math.max(0,Math.min(3,idx))];
-    // Si la escena tiene contenido que no cabe, iOS lo desplaza nativamente.
-    // Si cabe completa, bloqueamos para que el swipe cambie de sección.
     if(el.scrollHeight>el.clientHeight+2)return;
     if(e.cancelable)e.preventDefault();
   },{passive:false});
   LS('touchend',function(e){
     if(ty===null||!e.changedTouches.length)return;
     var dy=ty-e.changedTouches[0].clientY; ty=null;
-    if(Math.abs(dy)<50||anim)return;
-    if(dy>0&&atBot)goTo(idx+1);
-    else if(dy<0&&atTop)goTo(idx-1);
+    if(Math.abs(dy)<30||anim)return;
+    if(dy>0&&atBot)goTo(idx+1,320,easeOut);
+    else if(dy<0&&atTop)goTo(idx-1,320,easeOut);
   },{passive:true});
   LS('keydown',function(e){
     var k=e.key,tg=(e.target.tagName||'');if(/INPUT|TEXTAREA|SELECT|BUTTON|A/.test(tg)&&k===' ')return;if(/INPUT|TEXTAREA|SELECT/.test(tg)||e.ctrlKey||e.metaKey||e.altKey)return;

@@ -348,19 +348,29 @@ export function iniciarPortada() {
     var now=performance.now();if(now-lastWheel>220)acc=0;lastWheel=now;acc+=e.deltaY;
     if(Math.abs(acc)>30){var d=acc>0?1:-1;acc=0;lastWheel=now+700;step(d)}
   },{passive:false});
-  var ty=null;
-  // touchmove {passive:false} bloquea el scroll nativo de iOS para que el swipe entre
-  // escenas funcione. Sin esto, iOS detecta overflow en la escena, desliza el contenido
-  // interno y el touchend ve que scrollTop cambió → no navega. El formulario de s1 se
-  // alcanza mediante el botón "Iniciar sesión" del encabezado (irAlFormulario).
-  LS('touchstart',function(e){if(e.touches.length>1){ty=null;return}ty=e.touches[0].clientY},{passive:true});
-  LS('touchmove',function(e){if(e.touches.length>1)return;if(e.cancelable)e.preventDefault()},{passive:false});
+  var ty=null,sc0=0;
+  LS('touchstart',function(e){
+    if(e.touches.length>1){ty=null;return}
+    ty=e.touches[0].clientY;
+    sc0=scenes[Math.max(0,Math.min(3,idx))].scrollTop;
+  },{passive:true});
+  LS('touchmove',function(e){
+    if(ty===null||e.touches.length>1)return;
+    var el=scenes[Math.max(0,Math.min(3,idx))];
+    // Si la escena tiene contenido que no cabe, iOS lo desplaza nativamente (con momentum).
+    // Si cabe completa, bloqueamos el gesto para convertirlo en navegación entre escenas.
+    if(el.scrollHeight>el.clientHeight+2)return;
+    if(e.cancelable)e.preventDefault();
+  },{passive:false});
   LS('touchend',function(e){
     if(ty===null||!e.changedTouches.length)return;
-    var dy=ty-e.changedTouches[0].clientY;
-    ty=null;
+    var dy=ty-e.changedTouches[0].clientY; ty=null;
+    var el=scenes[Math.max(0,Math.min(3,idx))];
+    // Si la escena se desplazó internamente, el gesto fue scroll, no navegación.
+    if(Math.abs(el.scrollTop-sc0)>10)return;
     if(Math.abs(dy)<50)return;
-    if(!anim)goTo(idx+(dy>0?1:-1));
+    var dir=dy>0?1:-1;
+    if(!canScroll(el,dir)&&!anim)goTo(idx+dir);
   },{passive:true});
   LS('keydown',function(e){
     var k=e.key,tg=(e.target.tagName||'');if(/INPUT|TEXTAREA|SELECT|BUTTON|A/.test(tg)&&k===' ')return;if(/INPUT|TEXTAREA|SELECT/.test(tg)||e.ctrlKey||e.metaKey||e.altKey)return;

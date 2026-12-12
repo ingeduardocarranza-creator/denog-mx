@@ -348,23 +348,19 @@ export function iniciarPortada() {
     var now=performance.now();if(now-lastWheel>220)acc=0;lastWheel=now;acc+=e.deltaY;
     if(Math.abs(acc)>30){var d=acc>0?1:-1;acc=0;lastWheel=now+700;step(d)}
   },{passive:false});
-  var ty=null, sc0=0;
-  // iOS Safari: tocar position:fixed no mueve window.scrollY, así que sceneEl()/cur() siempre
-  // devuelven escena 0. Usamos idx (mantenido por goTo) para saber en qué escena estamos.
-  function sceneCur(){return scenes[Math.max(0,Math.min(3,idx))]}
-  LS('touchstart',function(e){if(e.touches.length>1)return;ty=e.touches[0].clientY;sc0=sceneCur().scrollTop},{passive:true});
+  var ty=null;
+  // touchmove {passive:false} bloquea el scroll nativo de iOS para que el swipe entre
+  // escenas funcione. Sin esto, iOS detecta overflow en la escena, desliza el contenido
+  // interno y el touchend ve que scrollTop cambió → no navega. El formulario de s1 se
+  // alcanza mediante el botón "Iniciar sesión" del encabezado (irAlFormulario).
+  LS('touchstart',function(e){if(e.touches.length>1){ty=null;return}ty=e.touches[0].clientY},{passive:true});
+  LS('touchmove',function(e){if(e.touches.length>1)return;if(e.cancelable)e.preventDefault()},{passive:false});
   LS('touchend',function(e){
     if(ty===null||!e.changedTouches.length)return;
     var dy=ty-e.changedTouches[0].clientY;
     ty=null;
-    var el=sceneCur();
-    // Si la escena desplazó internamente, no navegar.
-    if(Math.abs(el.scrollTop-sc0)>2)return;
-    // Umbral mínimo de 50px para evitar navegación accidental.
     if(Math.abs(dy)<50)return;
-    var dir=dy>0?1:-1;
-    // Llama directamente goTo() — igual que los puntos laterales — sin depender de window.scrollY.
-    if(!canScroll(el,dir)&&!anim)goTo(idx+dir);
+    if(!anim)goTo(idx+(dy>0?1:-1));
   },{passive:true});
   LS('keydown',function(e){
     var k=e.key,tg=(e.target.tagName||'');if(/INPUT|TEXTAREA|SELECT|BUTTON|A/.test(tg)&&k===' ')return;if(/INPUT|TEXTAREA|SELECT/.test(tg)||e.ctrlKey||e.metaKey||e.altKey)return;

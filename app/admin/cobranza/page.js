@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect, useMemo } from 'react'
 import FotoPedido from '../../components/FotoPedido'
+import AvisosAutomaticos from './AvisosAutomaticos'
 
 // ---------------------------------------------------------------------------
 // Cobranza — quién tiene mercancía en tienda sin pagar.
@@ -222,6 +223,8 @@ export default function Cobranza() {
               <Cifra etiqueta="Promesas incumplidas" valor={conteo.incumplidas} tono={conteo.incumplidas ? 'var(--rojo-t)' : undefined} />
             </div>
 
+            <AvisosAutomaticos automatico={datos.automatico} />
+
             {/* ── Filtros, búsqueda y envío por lote ── */}
             <div style={{ display: 'flex', gap: 7, marginBottom: 12, alignItems: 'center', flexWrap: 'wrap' }}>
               {FILTROS.map(([v, t]) => (
@@ -282,7 +285,7 @@ export default function Cobranza() {
                         <div style={{ color: c.recordatorios.enviadoHoy ? 'var(--verde-t)' : tenue, fontSize: 11.5, marginTop: 3 }}>
                           {c.recordatorios.total === 0
                             ? 'Sin recordatorios'
-                            : <>{c.recordatorios.enviadoHoy ? '✓ ' : ''}Último recordatorio: {hace(c.recordatorios.ultimoEn, datos.hoy)}{c.recordatorios.ultimoPor ? ` por ${c.recordatorios.ultimoPor}` : ''}{c.recordatorios.total > 1 ? ` · ${c.recordatorios.total} en total` : ''}</>}
+                            : <>{c.recordatorios.enviadoHoy ? '✓ ' : ''}Último recordatorio: {hace(c.recordatorios.ultimoEn, datos.hoy)}{c.recordatorios.ultimoPor ? ` por ${c.recordatorios.ultimoPor}` : ' (automático)'}{c.recordatorios.total > 1 ? ` · ${c.recordatorios.total} en total` : ''}</>}
                           {(c.pausa?.nota || c.promesa?.nota) && <span style={{ color: 'var(--w45)' }}> · “{c.pausa?.nota || c.promesa?.nota}”</span>}
                         </div>
                         <div style={{ display: 'flex', gap: 12, marginTop: 6 }}>

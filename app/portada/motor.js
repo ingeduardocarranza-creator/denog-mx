@@ -348,16 +348,24 @@ export function iniciarPortada() {
     var now=performance.now();if(now-lastWheel>220)acc=0;lastWheel=now;acc+=e.deltaY;
     if(Math.abs(acc)>30){var d=acc>0?1:-1;acc=0;lastWheel=now+700;step(d)}
   },{passive:false});
-  var ty=null;
-  var sc0=0;
-  // touchSnap: en iOS Safari usamos scroll-snap CSS nativo (evita conflicto con e.preventDefault que
-  // en iOS ≥15 bloquea window.scrollTo() durante todo el gesto touch).
-  var touchSnap=typeof CSS!=='undefined'&&CSS.supports&&CSS.supports('scroll-snap-type','y mandatory')&&window.matchMedia('(hover:none)and(pointer:coarse)').matches;
-  LS('touchstart',function(e){ty=e.touches[0].clientY;sc0=sceneEl().scrollTop},{passive:true});
-  // touchmove SIN preventDefault: en iOS, llamar preventDefault bloquea window.scrollTo() en ese gesto.
-  // El scroll interno de las escenas lo maneja el navegador de forma nativa (overflow-y:auto).
-  LS('touchmove',function(e){if(e.touches.length>1||e.touches.length===0)return},{passive:true});
-  LS('touchend',function(e){if(ty===null)return;var dy=ty-e.changedTouches[0].clientY;ty=null;var el=sceneEl();if(Math.abs(el.scrollTop-sc0)>2)return;if(!touchSnap&&Math.abs(dy)>38&&!canScroll(el,dy>0?1:-1))step(dy>0?1:-1)},{passive:true});
+  var ty=null, sc0=0;
+  // iOS Safari: tocar position:fixed no mueve window.scrollY, así que sceneEl()/cur() siempre
+  // devuelven escena 0. Usamos idx (mantenido por goTo) para saber en qué escena estamos.
+  function sceneCur(){return scenes[Math.max(0,Math.min(3,idx))]}
+  LS('touchstart',function(e){if(e.touches.length>1)return;ty=e.touches[0].clientY;sc0=sceneCur().scrollTop},{passive:true});
+  LS('touchend',function(e){
+    if(ty===null||!e.changedTouches.length)return;
+    var dy=ty-e.changedTouches[0].clientY;
+    ty=null;
+    var el=sceneCur();
+    // Si la escena desplazó internamente, no navegar.
+    if(Math.abs(el.scrollTop-sc0)>2)return;
+    // Umbral mínimo de 50px para evitar navegación accidental.
+    if(Math.abs(dy)<50)return;
+    var dir=dy>0?1:-1;
+    // Llama directamente goTo() — igual que los puntos laterales — sin depender de window.scrollY.
+    if(!canScroll(el,dir)&&!anim)goTo(idx+dir);
+  },{passive:true});
   LS('keydown',function(e){
     var k=e.key,tg=(e.target.tagName||'');if(/INPUT|TEXTAREA|SELECT|BUTTON|A/.test(tg)&&k===' ')return;if(/INPUT|TEXTAREA|SELECT/.test(tg)||e.ctrlKey||e.metaKey||e.altKey)return;
     var dk=(k==='ArrowDown'||k==='PageDown'||(k===' '&&!e.shiftKey))?1:(k==='ArrowUp'||k==='PageUp'||(k===' '&&e.shiftKey))?-1:0;

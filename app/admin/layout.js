@@ -24,7 +24,7 @@ import { useTema } from '../../lib/tema'
 const fijos = [
   // Primero: es donde se registra todo (pedido por Lalo el 13 dic 2026).
   { label: 'Por aprobar',    icon: '📋', href: '/admin/pedidos/aprobar', ancho: true },
-  { label: 'Jarvis · Mis misiones', icon: '🎯', href: '/admin/jarvis', ancho: true },
+  { label: 'Chapo · Mis misiones', icon: '🐶', href: '/admin/jarvis', ancho: true },
   { label: 'Punto de venta', icon: '🏪', href: '/admin/punto-venta' },
   { label: 'Domicilios',     icon: '🚚', href: '/admin/domicilios', badgeKey: 'domicilios' },
   { label: 'Empacado',       icon: '📦', href: '/admin/empacado' },

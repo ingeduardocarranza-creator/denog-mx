@@ -38,7 +38,7 @@ function BloqueComision({ esAdmin, quien, setQuien, ventaPropia, setVentaPropia,
   return (
     <div style={{ background: 'var(--w05)', border: '1px solid var(--w10)', borderRadius: 16, padding: 14 }}>
       <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 2 }}>🤝 ¿De quién es el cliente?</div>
-      <div style={{ fontSize: 11, opacity: .6, marginBottom: 10 }}>Si fue venta con comisión, se aprueba después en Jarvis → Comisiones.</div>
+      <div style={{ fontSize: 11, opacity: .6, marginBottom: 10 }}>Si fue venta con comisión, se aprueba después en Chapo → Comisiones.</div>
       <div style={{ display: 'flex', gap: 8 }}>
         {opcion('normal', '🏬', 'De la tienda', 'Sin comisión')}
         {!esAdmin && opcion('mio', '🙋', 'Es mío', 'Comisión para mí')}

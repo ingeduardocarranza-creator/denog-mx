@@ -89,7 +89,7 @@ export default function VistaEstadisticas({ tarjeta }) {
                 )
               })}
             </div>
-            <div style={{ fontSize: 11.5, fontWeight: 700, opacity: .55, marginTop: 6 }}>Verde más fuerte = más actividades hechas. Un punto (·) = ese día con turno no abrió Jarvis. Gris = sin turno.</div>
+            <div style={{ fontSize: 11.5, fontWeight: 700, opacity: .55, marginTop: 6 }}>Verde más fuerte = más actividades hechas. Un punto (·) = ese día con turno no abrió Chapo. Gris = sin turno.</div>
           </div>
         )
       })}

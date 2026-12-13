@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
+import ChapoOrbe from '../../components/ChapoOrbe'
 import Link from 'next/link'
 import { PanelConfirmar, VistaEnTienda, subirFoto } from './EnTienda'
 import { VistaResumen } from './Resumen'
@@ -131,7 +132,7 @@ export default function JarvisPage() {
   const atrasadas = datos ? datos.tareas.filter(t => t.estado === 'pendiente' && t.toca) : []
   useEffect(() => {
     if (!datos) return
-    document.title = atrasadas.length ? `(${atrasadas.length}) Jarvis` : 'Jarvis'
+    document.title = atrasadas.length ? `(${atrasadas.length}) Chapo` : 'Chapo'
   }, [datos, atrasadas.length])
 
   const marcar = async (plantilla_id, accion, extra = {}) => {
@@ -190,9 +191,12 @@ export default function JarvisPage() {
     <div style={{ maxWidth: 560, margin: '0 auto', padding: '20px 16px 80px', fontFamily: 'inherit', color: 'var(--tinta, #2a2118)' }}>
       {/* Encabezado */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <ChapoOrbe tamano={72} />
         <div>
           <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 1.5, opacity: .55 }}>{esAdmin ? 'MIS MISIONES' : 'MI TURNO'}{datos.turno ? ` · ${datos.turno.desde}–${datos.turno.hasta}` : ''}</div>
           <h1 style={{ margin: 0, fontSize: 26, fontWeight: 900 }}>Hola, {nombre} 👋</h1>
+        </div>
         </div>
         <div style={{ display: esAdmin && vista !== 'dia' ? 'none' : 'flex', gap: 8 }}>
           <div style={{ ...tarjeta, padding: '8px 12px', textAlign: 'center' }}>
@@ -321,7 +325,7 @@ export default function JarvisPage() {
 
               {detalle && atrasadas.length > 1 && !todoListo && (
                 <div style={{ background: 'rgba(255,150,0,0.14)', border: '2px solid rgba(255,150,0,0.4)', borderRadius: 14, padding: '10px 14px', fontSize: 13, fontWeight: 800, marginBottom: 14 }}>
-                  ⏰ Jarvis: llevas {atrasadas.length} actividades por hacer. Empieza por la de abajo.
+                  ⏰ Chapo: llevas {atrasadas.length} actividades por hacer. Empieza por la de abajo.
                 </div>
               )}
 
@@ -355,7 +359,7 @@ export default function JarvisPage() {
                     {siguiente.auto && hayTareaSeguim && seguim?.clientes?.length > 0 ? null : siguiente.auto ? (
                       <div style={{ background: 'rgba(28,176,246,0.10)', border: '2px solid rgba(28,176,246,0.3)', borderRadius: 14, padding: '10px 14px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 900 }}>
-                          <span>🤖 Jarvis lo revisa solo</span>
+                          <span>🐶 Chapo lo revisa solo</span>
                           <span>{siguiente.actual}/{siguiente.meta}</span>
                         </div>
                         <div style={{ height: 10, borderRadius: 5, background: 'rgba(42,33,24,0.10)', margin: '8px 0 6px', overflow: 'hidden' }}>

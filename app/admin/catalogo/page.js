@@ -1558,13 +1558,13 @@ export default function CatalogoTienda() {
 
               <div className="space-y-1">
                 <label className="text-slate-400 font-bold">🤝 Comisión al colaborador (% de la utilidad)</label>
-                <input type="number" step="0.5" min="0" max="100" value={comisionPct} onChange={(e) => setComisionPct(e.target.value)} placeholder="Vacío = el % estándar de Jarvis" className="w-full bg-[#1e2533] border border-slate-700 rounded-xl px-3 py-2.5 text-white font-mono focus:outline-none" />
+                <input type="number" step="0.5" min="0" max="100" value={comisionPct} onChange={(e) => setComisionPct(e.target.value)} placeholder="Vacío = el % estándar de Chapo" className="w-full bg-[#1e2533] border border-slate-700 rounded-xl px-3 py-2.5 text-white font-mono focus:outline-none" />
                 {comisionPct !== '' && precioVenta && costoMxn > 0 && (
                   <div className="text-[11px] mt-1.5 px-1 text-emerald-400">
                     Por pieza vendida como venta propia: ${(Math.max(0, utilidad) * (Number(comisionPct) || 0) / 100).toFixed(2)}
                   </div>
                 )}
-                <div className="text-[11px] px-1 text-slate-500">Solo aplica cuando el colaborador marca &quot;Es mi cliente&quot;. Tú la apruebas en Jarvis.</div>
+                <div className="text-[11px] px-1 text-slate-500">Solo aplica cuando el colaborador marca &quot;Es mi cliente&quot;. Tú la apruebas en Chapo.</div>
               </div>
 
               <div className="space-y-1">

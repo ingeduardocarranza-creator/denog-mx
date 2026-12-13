@@ -254,7 +254,7 @@ function Tarjeta({ p, otros, fecha, hoy, tarjeta, elegirDia, alGuardar }) {
               💰 {p.ventas.tickets} {p.ventas.tickets === 1 ? 'venta' : 'ventas'} · {peso(p.ventas.monto)}
             </span>
             <span style={{ fontSize: 12.5, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: p.apertura ? 'rgba(28,176,246,0.14)' : 'rgba(229,72,77,0.14)' }}>
-              {p.apertura ? `📱 Abrió Jarvis ${p.apertura.primera}` : '📱 No abrió Jarvis'}
+              {p.apertura ? `📱 Abrió Chapo ${p.apertura.primera}` : '📱 No abrió Chapo'}
             </span>
           </div>
 

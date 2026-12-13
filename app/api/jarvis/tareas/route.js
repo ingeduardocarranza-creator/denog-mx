@@ -68,7 +68,7 @@ export async function POST(req) {
       const para = body.para_usuario ? String(body.para_usuario) : null
       if (para) {
         const { data: h } = await supabase.from('jarvis_horarios').select('usuario_id').eq('usuario_id', para).limit(1)
-        if (!h?.length) return NextResponse.json({ ok: false, mensaje: 'Esa persona no es colaborador de Jarvis' }, { status: 400 })
+        if (!h?.length) return NextResponse.json({ ok: false, mensaje: 'Esa persona no es colaborador de Chapo' }, { status: 400 })
       }
       const { data, error } = await supabase.from('jarvis_tareas').insert({
         titulo, detalle: limpio(body.detalle, 300) || null, prioridad, es_venta: !!body.es_venta, requiere_foto: !!body.requiere_foto,

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
+import ChapoOrbe from './ChapoOrbe'
 
 // Jarvis, siempre a la vista: una burbuja flotante en todas las pantallas del
 // sistema que cuenta lo que toca hacer y INSISTE — avisa cuando una actividad
@@ -62,7 +63,7 @@ export default function JarvisBurbuja() {
       setToast(texto)
       pitar()
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        try { new Notification('Jarvis', { body: texto, tag: clave }) } catch { /* algunos móviles no lo permiten */ }
+        try { new Notification('Chapo', { body: texto, tag: clave }) } catch { /* algunos móviles no lo permiten */ }
       }
       setTimeout(() => setToast(t => (t === texto ? '' : t)), 12000)
     }
@@ -133,13 +134,13 @@ export default function JarvisBurbuja() {
           )}
         </div>
       )}
-      <button onClick={() => router.push('/admin/jarvis')} aria-label="Abrir Jarvis" style={{
+      <button onClick={() => router.push('/admin/jarvis')} aria-label="Abrir Chapo" style={{
         display: 'flex', alignItems: 'center', gap: 8, border: 0, cursor: 'pointer', borderRadius: 999,
-        background: color, color: '#fff', padding: '12px 18px', fontWeight: 900, fontSize: 15,
+        background: color, color: '#fff', padding: '6px 18px 6px 6px', fontWeight: 900, fontSize: 15,
         boxShadow: `0 4px 0 rgba(0,0,0,.25), 0 8px 20px rgba(0,0,0,.2)`,
       }}>
-        <span style={{ fontSize: 20 }}>🎯</span>
-        {equipo.length ? `Equipo atrasado` : `Jarvis · ${atrasadas.length} por hacer`}
+        <ChapoOrbe tamano={44} />
+        {equipo.length ? `Equipo atrasado` : `Chapo · ${atrasadas.length} por hacer`}
       </button>
     </div>
   )

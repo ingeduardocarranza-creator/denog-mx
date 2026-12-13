@@ -1,8 +1,10 @@
 'use client'
 import BuscadorDireccion from '../domicilios/BuscadorDireccion'
+import ConfirmarPunto from '../domicilios/ConfirmarPunto'
 
 // Formulario de dirección para clientes: grande, con íconos y en pasos sencillos.
-// f = { alias, calle, colonia, cp, entre_calles, referencias, instrucciones_acceso, celular, lat, lng }
+// f = { alias, calle, colonia, cp, entre_calles, referencias, instrucciones_acceso, celular, lat, lng, punto_ok }
+// punto_ok = el cliente confirmó el punto exacto en el mapa (obligatorio para guardar).
 const tinta = '#2a2118'
 const suave = 'rgba(42,33,24,0.6)'
 const caja = { width: '100%', background: '#fff', border: '1.5px solid rgba(42,33,24,0.14)', boxShadow: 'inset 0 1px 3px rgba(120,80,50,0.08)', borderRadius: 14, padding: '14px 16px', color: tinta, fontSize: 16, outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' }
@@ -38,7 +40,7 @@ function Campo({ etiqueta, children, style }) {
 export default function FormDireccion({ f, setF, conBuscador = true }) {
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
   // Si cambian a mano calle/colonia/CP, la ubicación exacta del mapa ya no es confiable.
-  const setManual = (k, v) => setF((x) => ({ ...x, [k]: v, lat: '', lng: '' }))
+  const setManual = (k, v) => setF((x) => ({ ...x, [k]: v, lat: '', lng: '', punto_ok: false }))
   const aliasEsAtajo = ALIAS.some((a) => a.v === f.alias)
 
   return (
@@ -48,7 +50,7 @@ export default function FormDireccion({ f, setF, conBuscador = true }) {
       {conBuscador && (
         <Seccion icono="🔎" titulo="Busca tu dirección" ayuda="Escribe tu calle y elige tu dirección de la lista. Se llenan solitos los datos de abajo.">
           <div className="buscador-cli">
-            <BuscadorDireccion onSelect={(l) => setF((x) => ({ ...x, calle: l.direccion || x.calle, colonia: l.colonia || x.colonia, cp: l.codigo_postal || x.cp, lat: l.lat ?? '', lng: l.lng ?? '' }))} />
+            <BuscadorDireccion onSelect={(l) => setF((x) => ({ ...x, calle: l.direccion || x.calle, colonia: l.colonia || x.colonia, cp: l.codigo_postal || x.cp, lat: l.lat ?? '', lng: l.lng ?? '', punto_ok: false }))} />
           </div>
         </Seccion>
       )}
@@ -65,6 +67,13 @@ export default function FormDireccion({ f, setF, conBuscador = true }) {
             <input className="fd-in" value={f.cp || ''} inputMode="numeric" maxLength={5} onChange={(e) => set('cp', e.target.value.replace(/\D/g, '').slice(0, 5))} placeholder="83000" style={{ ...caja, letterSpacing: 2, fontWeight: 700 }} />
           </Campo>
         </div>
+      </Seccion>
+
+      <Seccion icono="🗺️" titulo="Confirma tu casa en el mapa" ayuda="Mueve el mapa hasta que el pin quede justo en tu casa y toca Confirmar.">
+        <ConfirmarPunto claro lat={f.lat} lng={f.lng} confirmado={!!f.punto_ok}
+          direccion={f.calle} colonia={f.colonia} cp={f.cp} entre_calles={f.entre_calles}
+          onConfirmar={(p) => setF((x) => ({ ...x, lat: p.lat, lng: p.lng, punto_ok: true }))}
+          onMover={() => setF((x) => ({ ...x, punto_ok: false }))} />
       </Seccion>
 
       <Seccion icono="🏡" titulo="Para encontrar tu casa fácil" ayuda="Esto es opcional, pero ayuda mucho al repartidor.">

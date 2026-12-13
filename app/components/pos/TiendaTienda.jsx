@@ -124,7 +124,7 @@ export default function TiendaTienda({
   const [clientePickerOpen, setClientePickerOpen] = useState(false);
   const [clienteQuery, setClienteQuery] = useState('');
 
-  const domFormVacio = { nombre: '', telefono: '', direccion: '', colonia: '', referencias: '', entre_calles: '', instrucciones_acceso: '', exige_hora: false, hora_exacta: '', lat: '', lng: '', lat_ok: '', fecha_preferida: '', horario: '', costo_envio: '', forma_pago: 'contra_entrega', pago_anticipado: '', metodo_pago_ant: 'Transferencia', notas: '' }
+  const domFormVacio = { nombre: '', telefono: '', direccion: '', colonia: '', referencias: '', entre_calles: '', instrucciones_acceso: '', exige_hora: false, hora_exacta: '', lat: '', lng: '', lat_ok: '', codigo_postal: '', fecha_preferida: '', horario: '', costo_envio: '', forma_pago: 'contra_entrega', pago_anticipado: '', metodo_pago_ant: 'Transferencia', notas: '' }
   const [modalDom, setModalDom] = useState(false)
   const [domForm, setDomForm] = useState(domFormVacio)
   const [agendando, setAgendando] = useState(false)
@@ -157,6 +157,9 @@ export default function TiendaTienda({
   const agendarDomicilio = async () => {
     if (!domForm.nombre || !domForm.telefono || !domForm.direccion || !domForm.colonia || !domForm.fecha_preferida || !domForm.horario || !domForm.costo_envio) {
       alert('Completa todos los campos obligatorios'); return
+    }
+    if (domForm.lat_ok !== `${domForm.direccion}|${domForm.colonia}` || domForm.lat === '' || domForm.lng === '') {
+      alert('Confirma el punto exacto en el mapa (mueve el mapa hasta la casa y toca Confirmar este punto)'); return
     }
     setAgendando(true)
     const { lineas } = calcularTotalesCarrito(cart, { tipo: null, valor: 0 })

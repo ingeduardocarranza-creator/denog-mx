@@ -62,7 +62,7 @@ export default function PuntoDeVenta() {
   const [pagoDomicilio, setPagoDomicilio] = useState({ metodo1: 'Efectivo', monto1: '', recibido1: '', metodo2: 'Transferencia', mostrar2: false, recibido2: '' })
   const [domiciliosBadge, setDomiciliosBadge] = useState(0)
   const [mostrarFormDom, setMostrarFormDom] = useState(false)
-  const [formNuevo, setFormNuevo] = useState({ cliente_id: '', direccion: '', colonia: '', referencias: '', celular_contacto: '', celular_contacto_adicional: '', fecha_preferida: '', horario: '', notas: '', entre_calles: '', recibe_nombre: '', instrucciones_acceso: '', hora_exacta: '', direccion_id: '', lat: '', lng: '', lat_ok: '' })
+  const [formNuevo, setFormNuevo] = useState({ cliente_id: '', direccion: '', colonia: '', referencias: '', celular_contacto: '', celular_contacto_adicional: '', fecha_preferida: '', horario: '', notas: '', entre_calles: '', recibe_nombre: '', instrucciones_acceso: '', hora_exacta: '', direccion_id: '', lat: '', lng: '', lat_ok: '', codigo_postal: '' })
   // Direcciones guardadas del cliente elegido -- mismo criterio que
   // app/admin/domicilios/page.js, para que las dos pantallas de agendar un
   // domicilio se vean y se comporten igual ("no debe ser diferente").
@@ -228,18 +228,21 @@ const horariosDelDia = (f) => {
       celular_contacto: d.celular_contacto || f.celular_contacto,
       entre_calles: d.entre_calles || '', recibe_nombre: d.recibe_nombre || '', instrucciones_acceso: d.instrucciones_acceso || '',
       direccion_id: d.id,
-      lat: d.lat ?? '', lng: d.lng ?? '', lat_ok: d.lat != null ? `${d.direccion || ''}|${d.colonia || ''}` : '',
+      lat: d.lat ?? '', lng: d.lng ?? '', lat_ok: d.lat != null ? `${d.direccion || ''}|${d.colonia || ''}` : '', codigo_postal: d.codigo_postal || '',
     }))
   }
 
   const elegirDireccionNuevaDom = () => {
     setDireccionSeleccionadaIdDom('nueva')
-    setFormNuevo(f => ({ ...f, direccion: '', colonia: '', referencias: '', entre_calles: '', recibe_nombre: '', instrucciones_acceso: '', direccion_id: '', lat: '', lng: '', lat_ok: '' }))
+    setFormNuevo(f => ({ ...f, direccion: '', colonia: '', referencias: '', entre_calles: '', recibe_nombre: '', instrucciones_acceso: '', direccion_id: '', lat: '', lng: '', lat_ok: '', codigo_postal: '' }))
   }
 
   const crearDomicilio = async () => {
     if (!formNuevo.cliente_id || entregasSeleccionadasDom.length === 0 || !formNuevo.direccion || !formNuevo.colonia || !formNuevo.fecha_preferida || !formNuevo.horario) {
       alert('Llena todos los campos obligatorios'); return
+    }
+    if (formNuevo.lat_ok !== `${formNuevo.direccion}|${formNuevo.colonia}` || formNuevo.lat === '' || formNuevo.lng === '') {
+      alert('Confirma el punto exacto en el mapa (mueve el mapa hasta la casa y toca Confirmar este punto)'); return
     }
     setGuardandoDom(true)
     const subtotal = entregasSeleccionadasDom.reduce((s, e) => s + e.total, 0)
@@ -273,13 +276,14 @@ const horariosDelDia = (f) => {
           entre_calles: formNuevo.entre_calles, recibe_nombre: formNuevo.recibe_nombre, instrucciones_acceso: formNuevo.instrucciones_acceso,
           lat: formNuevo.lat_ok === `${formNuevo.direccion}|${formNuevo.colonia}` && formNuevo.lat !== '' ? Number(formNuevo.lat) : null,
           lng: formNuevo.lat_ok === `${formNuevo.direccion}|${formNuevo.colonia}` && formNuevo.lng !== '' ? Number(formNuevo.lng) : null,
+          codigo_postal: formNuevo.codigo_postal || null,
         })
       })
     }
     setGuardandoDom(false)
     setMostrarFormDom(false)
     setEntregasSeleccionadasDom([])
-    setFormNuevo({ cliente_id: '', direccion: '', colonia: '', referencias: '', celular_contacto: '', celular_contacto_adicional: '', fecha_preferida: '', horario: '', notas: '', entre_calles: '', recibe_nombre: '', instrucciones_acceso: '', hora_exacta: '', direccion_id: '', lat: '', lng: '', lat_ok: '' })
+    setFormNuevo({ cliente_id: '', direccion: '', colonia: '', referencias: '', celular_contacto: '', celular_contacto_adicional: '', fecha_preferida: '', horario: '', notas: '', entre_calles: '', recibe_nombre: '', instrucciones_acceso: '', hora_exacta: '', direccion_id: '', lat: '', lng: '', lat_ok: '', codigo_postal: '' })
     setPedidosClienteDom([])
     setAnticiposClienteDom([])
     setDireccionesClienteDom([])

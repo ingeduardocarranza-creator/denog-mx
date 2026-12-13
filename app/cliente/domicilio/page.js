@@ -41,7 +41,7 @@ const fk = { fontFamily: 'var(--font-baloo2)' }
 const cristal = { background: 'rgba(255,255,255,0.62)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', border: '1px solid rgba(255,255,255,0.95)', boxShadow: '0 14px 36px rgba(120,80,50,0.12), inset 0 1px 0 #fff' }
 const inputStyle = { width: '100%', background: 'rgba(255,255,255,0.85)', border: '1px solid #fff', boxShadow: 'inset 0 1px 3px rgba(120,80,50,0.1)', borderRadius: 14, padding: '12px 14px', color: '#2a2118', fontSize: 14.5, marginBottom: 12, outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' }
 
-const FORM_VACIO = { alias: '', calle: '', colonia: '', cp: '', entre_calles: '', referencias: '', instrucciones_acceso: '', celular: '', lat: '', lng: '' }
+const FORM_VACIO = { alias: '', calle: '', colonia: '', cp: '', entre_calles: '', referencias: '', instrucciones_acceso: '', celular: '', lat: '', lng: '', punto_ok: false }
 
 export default function Domicilio() {
   const [cliente, setCliente] = useState(null)
@@ -159,6 +159,7 @@ export default function Domicilio() {
 
   const guardarNuevaDireccion = async () => {
     if (!form.calle.trim() || !form.colonia.trim()) { setError('Calle y colonia son obligatorias'); return }
+    if (!form.punto_ok || form.lat === '' || form.lng === '') { setError('Confirma tu casa en el mapa antes de guardar'); return }
     setGuardando(true); setError('')
     try {
       const res = await fetch('/api/clientes/direcciones', {
@@ -180,19 +181,20 @@ export default function Domicilio() {
 
   const iniciarEdicion = (d) => {
     setEditandoId(d.id)
-    setFormEditar({ alias: d.alias || '', calle: d.direccion, colonia: d.colonia, cp: d.codigo_postal || '', entre_calles: d.entre_calles || '', referencias: d.referencias || '', instrucciones_acceso: d.instrucciones_acceso || '', celular: d.celular_contacto || '' })
+    setFormEditar({ alias: d.alias || '', calle: d.direccion, colonia: d.colonia, cp: d.codigo_postal || '', entre_calles: d.entre_calles || '', referencias: d.referencias || '', instrucciones_acceso: d.instrucciones_acceso || '', celular: d.celular_contacto || '', lat: typeof d.lat === 'number' ? d.lat : '', lng: typeof d.lng === 'number' ? d.lng : '', punto_ok: typeof d.lat === 'number' && typeof d.lng === 'number' })
     setMostrarFormNueva(false)
     setError('')
   }
 
   const guardarEdicion = async () => {
     if (!formEditar.calle.trim() || !formEditar.colonia.trim()) { setError('Calle y colonia son obligatorias'); return }
+    if (!formEditar.punto_ok || formEditar.lat === '' || formEditar.lng === '') { setError('Confirma tu casa en el mapa antes de guardar'); return }
     setGuardando(true); setError('')
     try {
       const res = await fetch('/api/clientes/direcciones', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: editandoId, cliente_id: cliente.id, alias: formEditar.alias || null, direccion: formEditar.calle, colonia: formEditar.colonia, codigo_postal: formEditar.cp || null, entre_calles: formEditar.entre_calles, referencias: formEditar.referencias, instrucciones_acceso: formEditar.instrucciones_acceso, celular_contacto: formEditar.celular }),
+        body: JSON.stringify({ id: editandoId, cliente_id: cliente.id, lat: formEditar.lat === '' ? null : Number(formEditar.lat), lng: formEditar.lng === '' ? null : Number(formEditar.lng), alias: formEditar.alias || null, direccion: formEditar.calle, colonia: formEditar.colonia, codigo_postal: formEditar.cp || null, entre_calles: formEditar.entre_calles, referencias: formEditar.referencias, instrucciones_acceso: formEditar.instrucciones_acceso, celular_contacto: formEditar.celular }),
       }).then(r => r.json())
       if (res.ok) {
         setDirecciones(direcciones.map(d => d.id === editandoId ? res.direccion : d))

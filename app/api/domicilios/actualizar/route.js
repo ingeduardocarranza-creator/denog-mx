@@ -1,4 +1,6 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
+import { createClient } from '@supabase/supabase-js'
+import { avisarClienteDomicilio } from '@/lib/push/enviar'
 import { requerirStaff } from '@/lib/auth/session'
 import { supabaseConSesion } from '@/lib/auth/supabaseConSesion'
 
@@ -64,6 +66,15 @@ export async function POST(req) {
       tipo: 'Venta Liquidación',
       monto: monto_cobrado_ext,
       metodo: metodo_cobrado_ext || 'Efectivo',
+    })
+  }
+
+  // Aviso al teléfono del cliente (apagado hasta PUSH_CLIENTES=si).
+  if (process.env.PUSH_CLIENTES === 'si' && ['confirmado', 'en_camino', 'entregado'].includes(estado)) {
+    after(async () => {
+      const servicio = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
+      const { data: dom } = await servicio.from('domicilios').select('cliente_id').eq('id', id).maybeSingle()
+      if (dom?.cliente_id) await avisarClienteDomicilio(servicio, { cliente_id: dom.cliente_id, estado })
     })
   }
 

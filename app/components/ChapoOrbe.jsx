@@ -1,27 +1,68 @@
 'use client'
 
-// Chapo, el perrito de Denog, dentro de un círculo naranja con volumen
-// (como el círculo de "escuchando" de las apps de voz). Está tecleando en
-// su laptop: la cara sube y baja un poquito, las patitas golpean el teclado
-// por turnos y el círculo "respira". Antes se llamaba Jarvis.
+import { useId } from 'react'
+import chapoSvg from './chapoSvg'
+
+// Chapo, el perrito de Denog, dentro de un círculo naranja con volumen.
+// Trae audífonos con micrófono y teclea en vivo: las patitas golpean el
+// teclado a ritmos distintos y las teclas se prenden debajo, mueve la cabeza
+// al ritmo de la música, parpadea, mira el teclado, mueve las orejas y le
+// salen notitas de los audífonos. El círculo respira y tiene un brillo que gira.
 //
 // tamano = diámetro en px. trabajando = false lo deja quieto.
 // Respeta "reducir movimiento" del teléfono.
 
 const CSS = `
-@keyframes chapo-respira { 0%,100% { transform: scale(1) } 50% { transform: scale(1.04) } }
-@keyframes chapo-halo { 0%,100% { opacity: .45; transform: scale(1) } 50% { opacity: .8; transform: scale(1.12) } }
-@keyframes chapo-cabeza { 0%,100% { transform: translateY(0) rotate(0deg) } 25% { transform: translateY(1.5%) rotate(-1.5deg) } 75% { transform: translateY(1.5%) rotate(1.5deg) } }
-@keyframes chapo-pata { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-38%) } }
-@keyframes chapo-tecla { 0%,100% { opacity: .15 } 50% { opacity: 1 } }
+@keyframes chapo-respira { 0%,100% { transform: scale(1) } 50% { transform: scale(1.035) } }
+@keyframes chapo-halo { 0%,100% { opacity: .45; transform: scale(1) } 50% { opacity: .85; transform: scale(1.12) } }
+@keyframes chapo-cabeza { 0%,100% { transform: rotate(0) translateY(0) } 25% { transform: rotate(-2.2deg) translateY(1.2px) } 50% { transform: rotate(0) translateY(0) } 75% { transform: rotate(2.2deg) translateY(1.2px) } }
+@keyframes chapo-oreja-d { 0%,86%,100% { transform: rotate(0) } 89% { transform: rotate(9deg) } 92% { transform: rotate(-4deg) } 95% { transform: rotate(2deg) } }
+@keyframes chapo-oreja-i { 0%,86%,100% { transform: rotate(0) } 89% { transform: rotate(-9deg) } 92% { transform: rotate(4deg) } 95% { transform: rotate(-2deg) } }
+@keyframes chapo-parpadea { 0%,92%,100% { transform: scaleY(1) } 95% { transform: scaleY(.08) } }
+@keyframes chapo-mira { 0%,28%,100% { transform: translate(0,0) } 36%,60% { transform: translate(-1px,4px) } 68%,82% { transform: translate(1.5px,0) } }
+@keyframes chapo-tecla-i { 0%,100% { transform: rotate(0) translateY(0) } 45% { transform: rotate(-4deg) translateY(-6px) } }
+@keyframes chapo-tecla-d { 0%,100% { transform: rotate(0) translateY(0) } 45% { transform: rotate(4deg) translateY(-6px) } }
+@keyframes chapo-pulsa { 0%,100% { opacity: .95 } 22%,78% { opacity: 0 } }
+@keyframes chapo-chispa { 0%,100% { opacity: 0 } 6% { opacity: 1 } 20% { opacity: 0 } }
+@keyframes chapo-parpadeo-luz { 0%,100% { opacity: .55 } 50% { opacity: 1 } }
+@keyframes chapo-lengua { 0%,100% { transform: rotate(0) } 50% { transform: rotate(-9deg) } }
+@keyframes chapo-nota1 { 0% { opacity: 0; transform: translate(0,6px) scale(.7) } 15% { opacity: 1 } 70% { opacity: .9 } 100% { opacity: 0; transform: translate(12px,-26px) rotate(14deg) scale(1) } }
+@keyframes chapo-nota2 { 0% { opacity: 0; transform: translate(0,6px) scale(.7) } 15% { opacity: 1 } 70% { opacity: .9 } 100% { opacity: 0; transform: translate(-10px,-24px) rotate(-14deg) scale(1) } }
+@keyframes chapo-gira { to { transform: rotate(360deg) } }
+@keyframes chapo-luz { 0% { opacity: .7 } 20% { opacity: 1 } 35% { opacity: .6 } 60% { opacity: .9 } 80% { opacity: .65 } 100% { opacity: .7 } }
 .chapo-orbe, .chapo-orbe * { box-sizing: border-box }
-.chapo-orbe .ch-anim { animation-play-state: running }
-.chapo-orbe.quieto .ch-anim { animation: none !important }
-@media (prefers-reduced-motion: reduce) { .chapo-orbe .ch-anim { animation: none !important } }
+.chapo-orbe svg { display: block; overflow: visible }
+.chapo-orbe .cb { transform-box: view-box }
+.chapo-orbe .cb-cabeza { transform-origin: 100px 132px; animation: chapo-cabeza 1.15s ease-in-out infinite }
+.chapo-orbe .cb-oreja-d { transform-origin: 136px 74px; animation: chapo-oreja-d 4.6s ease-in-out infinite }
+.chapo-orbe .cb-oreja-i { transform-origin: 64px 74px; animation: chapo-oreja-i 5.3s ease-in-out -2.4s infinite }
+.chapo-orbe .cb-ojo { transform-box: fill-box; transform-origin: center; animation: chapo-parpadea 4.4s ease-in-out infinite }
+.chapo-orbe .cb-iris { animation: chapo-mira 6.5s ease-in-out infinite }
+.chapo-orbe .cb-pata-i { transform-origin: 64px 136px; animation: chapo-tecla-i .42s ease-in-out infinite }
+.chapo-orbe .cb-pata-d { transform-origin: 136px 136px; animation: chapo-tecla-d .37s ease-in-out -.19s infinite }
+.chapo-orbe .cb-k-i { animation: chapo-pulsa .42s linear infinite }
+.chapo-orbe .cb-k-d { animation: chapo-pulsa .37s linear -.19s infinite }
+.chapo-orbe .cb-k-a { opacity: 0; animation: chapo-chispa 1.3s linear infinite }
+.chapo-orbe .cb-k-b { opacity: 0; animation: chapo-chispa .9s linear -.3s infinite }
+.chapo-orbe .cb-k-c { opacity: 0; animation: chapo-chispa 1.7s linear -.8s infinite }
+.chapo-orbe .cb-k-e { opacity: 0; animation: chapo-chispa 2.6s linear -1.1s infinite }
+.chapo-orbe .cb-rgb, .chapo-orbe .cb-led { animation: chapo-parpadeo-luz 1.15s ease-in-out infinite }
+.chapo-orbe .cb-lengua { transform-box: fill-box; transform-origin: 15% 10%; animation: chapo-lengua 2.3s ease-in-out infinite }
+.chapo-orbe .cb-nota1 { transform-box: fill-box; transform-origin: center; opacity: 0; animation: chapo-nota1 3.2s ease-out infinite }
+.chapo-orbe .cb-nota2 { transform-box: fill-box; transform-origin: center; opacity: 0; animation: chapo-nota2 3.2s ease-out -1.6s infinite }
+.chapo-orbe .cb-gira { transform-origin: 100px 100px; animation: chapo-gira 10s linear infinite }
+.chapo-orbe .cb-luz { animation: chapo-luz 2.7s ease-in-out infinite }
+.chapo-orbe.quieto .cb, .chapo-orbe.quieto .ch-anim { animation: none !important }
+.chapo-orbe.quieto .cb-nota1, .chapo-orbe.quieto .cb-nota2 { opacity: 0 }
+@media (prefers-reduced-motion: reduce) {
+  .chapo-orbe .cb, .chapo-orbe .ch-anim { animation: none !important }
+  .chapo-orbe .cb-nota1, .chapo-orbe .cb-nota2 { opacity: 0 }
+}
 `
 
 export default function ChapoOrbe({ tamano = 64, trabajando = true, style }) {
   const t = tamano
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   return (
     <span
       className={`chapo-orbe${trabajando ? '' : ' quieto'}`}
@@ -36,61 +77,16 @@ export default function ChapoOrbe({ tamano = 64, trabajando = true, style }) {
         background: 'radial-gradient(circle, rgba(255,150,0,.45) 0%, rgba(255,150,0,0) 70%)',
         animation: 'chapo-halo 2.4s ease-in-out infinite',
       }} />
-      {/* el círculo con volumen */}
-      <span className="ch-anim" style={{
-        position: 'absolute', inset: 0, borderRadius: '50%', overflow: 'hidden',
-        background: 'radial-gradient(circle at 32% 26%, #ffd9a0 0%, #ffb347 28%, #ff8a1e 62%, #e0600a 100%)',
-        boxShadow: `inset ${-t * 0.06}px ${-t * 0.08}px ${t * 0.16}px rgba(150,50,0,.45), inset ${t * 0.04}px ${t * 0.05}px ${t * 0.1}px rgba(255,255,255,.45), 0 ${t * 0.06}px ${t * 0.16}px rgba(200,80,0,.35)`,
-        animation: 'chapo-respira 2.4s ease-in-out infinite',
-      }}>
-        {/* Chapo */}
-        <img
-          className="ch-anim"
-          src="/assets/chapo/chapo-cara.png"
-          alt=""
-          draggable={false}
-          style={{
-            position: 'absolute', left: '14%', top: '10%', width: '74%', height: 'auto',
-            transformOrigin: '50% 90%',
-            animation: 'chapo-cabeza .9s ease-in-out infinite',
-            userSelect: 'none', pointerEvents: 'none',
-          }}
-        />
-        {/* la laptop: tapa de atrás y teclado */}
-        <span style={{
-          position: 'absolute', left: '16%', right: '16%', bottom: '17%', height: '20%',
-          borderRadius: `${t * 0.04}px ${t * 0.04}px ${t * 0.015}px ${t * 0.015}px`,
-          background: 'linear-gradient(180deg, #3b5f8f 0%, #2b4a74 100%)',
-          boxShadow: `0 ${t * 0.015}px 0 rgba(0,0,0,.2)`,
-        }}>
-          {/* luz de la pantalla y teclitas que se prenden */}
-          <span style={{ position: 'absolute', left: '42%', top: '30%', width: '16%', height: '16%', borderRadius: '50%', background: '#fff', opacity: .85 }} />
-          {[0, 1, 2].map(i => (
-            <span key={i} className="ch-anim" style={{
-              position: 'absolute', bottom: '14%', left: `${22 + i * 22}%`, width: '12%', height: '12%', borderRadius: 2,
-              background: '#bfe3ff', animation: `chapo-tecla .45s ${i * 0.15}s ease-in-out infinite`,
-            }} />
-          ))}
-        </span>
-        <span style={{
-          position: 'absolute', left: '8%', right: '8%', bottom: '11%', height: '7%', borderRadius: t * 0.02,
-          background: 'linear-gradient(180deg, #d9e2ec 0%, #aab8c8 100%)', boxShadow: '0 1px 0 rgba(0,0,0,.25)',
-        }} />
-        {/* patitas tecleando, una y una */}
-        {[0, 1].map(i => (
-          <span key={i} className="ch-anim" style={{
-            position: 'absolute', bottom: '15%', left: i === 0 ? '27%' : '57%', width: '16%', height: '10%',
-            borderRadius: '50%', background: '#debca6', border: `${Math.max(1, t * 0.02)}px solid #3b5f8f`,
-            animation: `chapo-pata .3s ${i * 0.15}s ease-in-out infinite`,
-          }} />
-        ))}
-        {/* brillo de arriba, para el volumen */}
-        <span style={{
-          position: 'absolute', left: '16%', top: '7%', width: '42%', height: '24%', borderRadius: '50%',
-          background: 'radial-gradient(ellipse, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 70%)',
-          pointerEvents: 'none',
-        }} />
-      </span>
+      {/* el círculo con Chapo dibujado adentro */}
+      <span
+        className="ch-anim"
+        style={{
+          position: 'absolute', inset: 0, borderRadius: '50%',
+          boxShadow: `0 ${t * 0.06}px ${t * 0.16}px rgba(200,80,0,.35)`,
+          animation: 'chapo-respira 2.4s ease-in-out infinite',
+        }}
+        dangerouslySetInnerHTML={{ __html: chapoSvg(uid || 'c') }}
+      />
     </span>
   )
 }

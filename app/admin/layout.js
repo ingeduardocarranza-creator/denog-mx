@@ -22,6 +22,8 @@ import { useTema } from '../../lib/tema'
 
 // Accesos fijos de HOY: lo que se usa todos los días, siempre a la mano.
 const fijos = [
+  // Primero: es donde se registra todo (pedido por Lalo el 13 dic 2026).
+  { label: 'Por aprobar',    icon: '📋', href: '/admin/pedidos/aprobar', ancho: true },
   { label: 'Jarvis · Mis misiones', icon: '🎯', href: '/admin/jarvis', ancho: true },
   { label: 'Punto de venta', icon: '🏪', href: '/admin/punto-venta' },
   { label: 'Domicilios',     icon: '🚚', href: '/admin/domicilios', badgeKey: 'domicilios' },
@@ -49,6 +51,7 @@ const grupos = [
   {
     label: 'Encargos', icono: 'Package',
     items: [
+      { label: 'Por aprobar',       icon: '📋', href: '/admin/pedidos/aprobar' },
       { label: 'Pedidos',           icon: '📝', href: '/admin/pedidos', badgeKey: 'pendientes' },
       { label: 'Cotizador',         icon: '🧮', href: '/admin/cotizador' },
       { label: 'Paquetes Nogales',  icon: '📥', href: '/admin/paquetes-nogales' },

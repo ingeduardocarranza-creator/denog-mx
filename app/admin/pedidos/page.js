@@ -32,7 +32,8 @@ export default function Pedidos() {
   // llega DEL CLIENTE. Antes eran cinco pestañas al mismo nivel y no se
   // distinguía cuál era cuál.
   const [modo, setModo] = useState('captura')
-  const [pestana, setPestana] = useState('capturar')
+  // Abre en Por aprobar: es la sección que más se usa (Lalo, 13 dic 2026).
+  const [pestana, setPestana] = useState('aprobar')
   const [nSolicitudes, setNSolicitudes] = useState(0)
   const [nPorAprobar, setNPorAprobar] = useState(0)
 
@@ -353,7 +354,7 @@ export default function Pedidos() {
           ].map(([v, t, n]) => {
             const on = modo === v
             return (
-              <button key={v} onClick={() => { setModo(v); setPestana(v === 'captura' ? 'capturar' : 'whatsapp'); setPagina(1) }}
+              <button key={v} onClick={() => { setModo(v); setPestana(v === 'captura' ? 'aprobar' : 'whatsapp'); setPagina(1) }}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 9,
                   padding: '11px 20px', borderRadius: 12, cursor: 'pointer', fontSize: 14,
@@ -377,14 +378,14 @@ export default function Pedidos() {
         <div style={{ display: 'flex', gap: 6, marginBottom: 20, flexWrap: 'wrap' }}>
           {modo === 'captura' ? (
             <>
+              <button onClick={() => setPestana('aprobar')} style={subTab(pestana === 'aprobar')}>
+                Por aprobar{nPorAprobar > 0 ? ` · ${nPorAprobar}` : ''}
+              </button>
               {[['capturar', 'Uno por uno'], ['ver', 'Ver y editar']].map(([key, lbl]) => (
                 <button key={key} onClick={() => { setPestana(key); setPagina(1) }}
                   style={subTab(pestana === key)}>{lbl}</button>
               ))}
               <Link href="/admin/pedidos/lote" style={{ ...subTab(false), textDecoration: 'none' }}>Captura en lote</Link>
-              <button onClick={() => setPestana('aprobar')} style={subTab(pestana === 'aprobar')}>
-                Por aprobar{nPorAprobar > 0 ? ` · ${nPorAprobar}` : ''}
-              </button>
             </>
           ) : (
             <>

@@ -24,7 +24,7 @@ function cargarLeaflet() {
   return promesaLeaflet
 }
 
-const cssMov = `.chapo-mov{transition:transform 1s linear}.leaflet-zoom-anim .chapo-mov{transition:none}`
+const cssMov = `.chapo-mov{transition:transform 1s linear}.leaflet-zoom-anim .chapo-mov{transition:none}.leaflet-tile-pane{filter:grayscale(.55) saturate(.7) brightness(1.06) contrast(.88)}`
 const fondo = { minHeight: '100vh', background: '#FFF6E9', fontFamily: "Poppins, system-ui, -apple-system, 'Segoe UI', sans-serif", color: '#2a2118', display: 'flex', flexDirection: 'column' }
 
 export default function Seguimiento({ token, compacto = false }) {
@@ -98,7 +98,7 @@ export default function Seguimiento({ token, compacto = false }) {
     if (!L || !hayMapa || !mapaRef.current || mapa.current.map) return
     const m = mapa.current
     m.map = L.map(mapaRef.current, { zoomControl: false }).setView([datos.destino.lat, datos.destino.lng], 15)
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png', { maxZoom: 19, subdomains: 'abcd', attribution: '© OpenStreetMap © CARTO' }).addTo(m.map)
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m.map)
     m.dest = L.marker([datos.destino.lat, datos.destino.lng], {
       icon: L.divIcon({ className: '', html: '<div style="font-size:34px;line-height:34px;transform:translate(-50%,-100%)">🏠</div>', iconSize: [0, 0] }),
     }).addTo(m.map)

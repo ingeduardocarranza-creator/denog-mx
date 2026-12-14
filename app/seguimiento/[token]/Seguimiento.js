@@ -27,7 +27,7 @@ function cargarLeaflet() {
 const cssMov = `.chapo-mov{transition:transform 1s linear}.leaflet-zoom-anim .chapo-mov{transition:none}`
 const fondo = { minHeight: '100vh', background: '#FFF6E9', fontFamily: "Poppins, system-ui, -apple-system, 'Segoe UI', sans-serif", color: '#2a2118', display: 'flex', flexDirection: 'column' }
 
-export default function Seguimiento({ token }) {
+export default function Seguimiento({ token, compacto = false }) {
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState('')
   const mapaRef = useRef(null)
@@ -134,6 +134,8 @@ export default function Seguimiento({ token }) {
     }
   }, [L, datos])
 
+  if (compacto && (error || (datos && datos.estado !== 'en_camino'))) return null
+  if (compacto && !datos) return null
   if (error) {
     return (
       <div style={{ ...fondo, alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 24 }}>
@@ -154,6 +156,29 @@ export default function Seguimiento({ token }) {
   if (estado === 'cancelado') { titulo = 'Este domicilio fue cancelado'; sub = 'Escríbenos por WhatsApp y lo reagendamos.' }
   if (estado === 'pendiente' || estado === 'confirmado') { titulo = 'Tu domicilio está agendado 📦'; sub = 'Aquí podrás seguir a tu repartidor cuando salga.' }
   const verMapa = hayMapa
+
+  if (compacto) {
+    return (
+      <div style={{ background: '#fff', borderRadius: 22, overflow: 'hidden', boxShadow: '0 10px 28px rgba(122,74,42,.14)', marginBottom: 18, fontFamily: fondo.fontFamily, color: '#2a2118' }}>
+        <style>{cssMov}</style>
+        <div ref={mapaRef} style={{ height: 230, background: '#EADFCF' }}>
+          {mapaError && <div style={{ padding: 24, color: '#7a6a5a' }}>No se pudo cargar el mapa.</div>}
+        </div>
+        <div style={{ padding: '14px 18px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <div>
+            <div style={{ fontSize: 17, fontWeight: 800 }}>{titulo}</div>
+            <div style={{ fontSize: 13.5, color: '#7a6a5a', marginTop: 2 }}>{sub}</div>
+          </div>
+          {repartidor && etaMin != null && distanciaKm >= 0.15 && (
+            <div style={{ textAlign: 'center', background: '#FFF1E6', color: '#C2603A', borderRadius: 14, padding: '6px 12px', minWidth: 58 }}>
+              <div style={{ fontSize: 22, fontWeight: 800, lineHeight: 1 }}>{etaMin}</div>
+              <div style={{ fontSize: 11, fontWeight: 700 }}>min</div>
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div style={fondo}>

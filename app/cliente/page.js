@@ -6,6 +6,7 @@ import TarjetaCliente from '../components/cliente/TarjetaCliente'
 import LineaProducto from '../components/cliente/LineaProducto'
 import FechaEntrega from '../components/cliente/FechaEntrega'
 import AvisosSinLlegar from '../components/cliente/AvisosSinLlegar'
+import Seguimiento from '../seguimiento/[token]/Seguimiento'
 import PerritoRincon from '../components/cliente/PerritoRincon'
 import SeccionMercadito from '../components/cliente/SeccionMercadito'
 import BotonCarrito from '../components/mercadito/BotonCarrito'
@@ -28,6 +29,7 @@ export default function ClienteInicio() {
   const [cargando, setCargando] = useState(true)
   const [pedidos, setPedidos] = useState([])
   const [domicilios, setDomicilios] = useState([])
+  const [demoMapa] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('demo_mapa') === '1')
   const [sinLlegar, setSinLlegar] = useState([])
   const [pagos, setPagos] = useState([])
   const [pedidosMercadito, setPedidosMercadito] = useState([])
@@ -303,6 +305,11 @@ export default function ClienteInicio() {
 
         {/* Status domicilios activos */}
         <div className="cl-ent">
+        {/* Mapa del repartidor: solo aparece cuando el domicilio está en camino */}
+        {domiciliosActivos.filter(d => d.estado === 'en_camino' && d.seguimiento_token).map(d => (
+          <Seguimiento key={`mapa_${d.id}`} token={d.seguimiento_token} compacto />
+        ))}
+        {demoMapa && <Seguimiento token="demo" compacto />}
         {domiciliosActivos.map(dom => {
           const statusInfo = {
             pendiente:  { label: '⏳ Pendiente de confirmar', color: '#a3432b', bg: 'rgba(193,85,58,0.08)' },

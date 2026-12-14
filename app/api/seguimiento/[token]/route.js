@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { haversineKm } from '@/lib/domicilios/ruta'
+import { obtenerRuta } from '@/lib/seguimiento/ruta'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -28,6 +29,11 @@ async function minutosGoogle(origen, destino) {
 // del repartidor: nada de dinero ni de otros datos del cliente.
 export async function GET(_req, { params }) {
   const { token } = await params
+  if (token === 'demo') {
+    // Solo para ver el diseño en localhost: ruta fija entre dos puntos de Hermosillo.
+    const ruta = await obtenerRuta({ lat: 29.0950, lng: -110.9560 }, { lat: 29.0892, lng: -110.9613 })
+    return NextResponse.json({ ok: true, ruta })
+  }
   if (!UUID.test(token)) return NextResponse.json({ ok: false, mensaje: 'Link inválido' }, { status: 404 })
 
   const { data: d } = await supabase
@@ -59,5 +65,7 @@ export async function GET(_req, { params }) {
     }
   }
 
-  return NextResponse.json({ ok: true, estado: d.estado, nombre, destino, repartidor, etaMin, distanciaKm })
+  const ruta = repartidor && destino ? await obtenerRuta(repartidor, destino) : null
+
+  return NextResponse.json({ ok: true, estado: d.estado, nombre, destino, repartidor, etaMin, distanciaKm, ruta })
 }

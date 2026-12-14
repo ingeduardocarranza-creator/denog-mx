@@ -38,32 +38,39 @@ export default function Seguimiento({ token, compacto = false }) {
     let vivo = true
     if (token === 'demo') {
       const destino = { lat: 29.0892, lng: -110.9613 }
-      const inicio = { lat: 29.0985, lng: -110.9500 }
       const DURACION = 60 // segundos que tarda en "llegar"
       let seg = 0
-      const km = (a, b) => {
-        const R = 6371, rad = (x) => (x * Math.PI) / 180
-        const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng)
-        const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2
-        return 2 * R * Math.asin(Math.sqrt(h))
-      }
-      const paso = () => {
+      let t = null
+      fetch('/api/seguimiento/demo', { cache: 'no-store' }).then((x) => x.json()).then((r) => {
         if (!vivo) return
-        const p = Math.min(1, seg / DURACION)
-        const rep = { lat: inicio.lat + (destino.lat - inicio.lat) * p, lng: inicio.lng + (destino.lng - inicio.lng) * p }
-        const d = Math.round(km(rep, destino) * 10) / 10
-        const entregado = seg > DURACION + 8
-        setDatos({
-          ok: true, nombre: 'Abelardo', destino,
-          estado: entregado ? 'entregado' : 'en_camino',
-          repartidor: entregado ? null : { lat: rep.lat, lng: rep.lng, hace_seg: 2 },
-          distanciaKm: d, etaMin: Math.max(1, Math.round((d / 25) * 60)),
-        })
-        seg = seg > DURACION + 14 ? 0 : seg + 1
-      }
-      paso()
-      const t = setInterval(paso, 1000)
-      return () => { vivo = false; clearInterval(t) }
+        const ruta = r.ruta && r.ruta.length > 1 ? r.ruta : [[-110.9560, 29.0950], [destino.lng, destino.lat]]
+        const acum = [0]
+        for (let i = 1; i < ruta.length; i++) acum.push(acum[i - 1] + Math.hypot(ruta[i][0] - ruta[i - 1][0], (ruta[i][1] - ruta[i - 1][1])))
+        const total = acum[acum.length - 1] || 1
+        const puntoEn = (p) => {
+          const objetivo = p * total
+          let i = 1
+          while (i < acum.length - 1 && acum[i] < objetivo) i++
+          const f = (objetivo - acum[i - 1]) / ((acum[i] - acum[i - 1]) || 1)
+          return [ruta[i - 1][0] + (ruta[i][0] - ruta[i - 1][0]) * f, ruta[i - 1][1] + (ruta[i][1] - ruta[i - 1][1]) * f]
+        }
+        const paso = () => {
+          const p = Math.min(1, seg / DURACION)
+          const [lng, lat] = puntoEn(p)
+          const km = (1 - p) * 0.9
+          const entregado = seg > DURACION + 8
+          setDatos({
+            ok: true, nombre: 'Abelardo', destino, ruta,
+            estado: entregado ? 'entregado' : 'en_camino',
+            repartidor: entregado ? null : { lat, lng, hace_seg: 2 },
+            distanciaKm: Math.round(km * 10) / 10, etaMin: Math.max(1, Math.round((km / 25) * 60)),
+          })
+          seg = seg > DURACION + 14 ? 0 : seg + 1
+        }
+        paso()
+        t = setInterval(paso, 1000)
+      }).catch(() => {})
+      return () => { vivo = false; if (t) clearInterval(t) }
     }
     const pedir = async () => {
       try {
@@ -113,10 +120,16 @@ export default function Seguimiento({ token, compacto = false }) {
     })
     m.map.on('load', () => {
       for (const capa of m.map.getStyle().layers) {
-        if (capa.type === 'symbol') m.map.setLayoutProperty(capa.id, 'visibility', 'none')
+        const id = capa.id.toLowerCase()
+        if (capa.type === 'symbol' || /path|service|track|pedestrian|footway|rail|transit|aeroway|boundary/.test(id)) {
+          m.map.setLayoutProperty(capa.id, 'visibility', 'none')
+        } else if (capa.type === 'line' && /minor/.test(id)) {
+          m.map.setPaintProperty(capa.id, 'line-opacity', 0.55)
+        }
       }
       m.map.addSource('ruta', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
-      m.map.addLayer({ id: 'ruta', type: 'line', source: 'ruta', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#C2603A', 'line-width': 5, 'line-dasharray': [0.1, 2] } })
+      m.map.addLayer({ id: 'ruta-borde', type: 'line', source: 'ruta', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 11, 'line-opacity': 0.95 } })
+      m.map.addLayer({ id: 'ruta', type: 'line', source: 'ruta', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#C2603A', 'line-width': 6 } })
       const casa = document.createElement('div')
       casa.style.cssText = 'font-size:34px;line-height:34px'
       casa.textContent = '🏠'
@@ -142,6 +155,17 @@ export default function Seguimiento({ token, compacto = false }) {
     const desde = m.actual
     const DUR = token === 'demo' ? 1000 : 7000
     const t0 = performance.now()
+    // Ruta por calles (si el servidor la dio); si no, línea recta.
+    const ruta = datos.ruta && datos.ruta.length > 1 ? [...datos.ruta, dest] : [aPos, dest]
+    m.ruta = ruta
+    const restante = (cur) => {
+      let mejor = 0, dMin = Infinity
+      for (let i = 0; i < ruta.length; i++) {
+        const dd = (ruta[i][0] - cur[0]) ** 2 + (ruta[i][1] - cur[1]) ** 2
+        if (dd < dMin) { dMin = dd; mejor = i }
+      }
+      return [cur, ...ruta.slice(mejor + 1)]
+    }
     cancelAnimationFrame(m.raf)
     const paso = (ahora) => {
       const k = Math.min(1, (ahora - t0) / DUR)
@@ -149,14 +173,16 @@ export default function Seguimiento({ token, compacto = false }) {
       m.actual = cur
       m.rep.setLngLat(cur)
       const src = m.map && m.map.getSource('ruta')
-      if (src) src.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: [cur, dest] } })
+      if (src) src.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: restante(cur) } })
       if (k < 1) m.raf = requestAnimationFrame(paso)
     }
     m.raf = requestAnimationFrame(paso)
 
-    const sw = [Math.min(aPos[0], dest[0]), Math.min(aPos[1], dest[1])]
-    const ne = [Math.max(aPos[0], dest[0]), Math.max(aPos[1], dest[1])]
-    const opciones = { padding: compacto ? { top: 60, bottom: 30, left: 60, right: 60 } : 90, maxZoom: 16.5 }
+    // Encuadre: que quepa lo que falta de la ruta, bien cerrado.
+    const pts = restante(aPos)
+    const sw = [Math.min(...pts.map((q) => q[0])), Math.min(...pts.map((q) => q[1]))]
+    const ne = [Math.max(...pts.map((q) => q[0])), Math.max(...pts.map((q) => q[1]))]
+    const opciones = { padding: compacto ? { top: 70, bottom: 30, left: 50, right: 50 } : 90, maxZoom: 17.5 }
     if (!m.ajustado) {
       m.map.fitBounds([sw, ne], { ...opciones, duration: 0 })
       m.ajustado = true
@@ -192,7 +218,7 @@ export default function Seguimiento({ token, compacto = false }) {
     return (
       <div style={{ background: '#fff', borderRadius: 22, overflow: 'hidden', boxShadow: '0 10px 28px rgba(122,74,42,.14)', marginBottom: 18, fontFamily: fondo.fontFamily, color: '#2a2118' }}>
         <style>{cssMov}</style>
-        <div ref={mapaRef} style={{ height: 230, background: '#EADFCF' }}>
+        <div ref={mapaRef} style={{ height: 300, background: '#EADFCF' }}>
           {mapaError && <div style={{ padding: 24, color: '#7a6a5a' }}>No se pudo cargar el mapa.</div>}
         </div>
         <div style={{ padding: '14px 18px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>

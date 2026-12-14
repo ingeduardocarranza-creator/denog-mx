@@ -24,6 +24,7 @@ function cargarLeaflet() {
   return promesaLeaflet
 }
 
+const cssMov = `.chapo-mov{transition:transform 1s linear}.leaflet-zoom-anim .chapo-mov{transition:none}`
 const fondo = { minHeight: '100vh', background: '#FFF6E9', fontFamily: "Poppins, system-ui, -apple-system, 'Segoe UI', sans-serif", color: '#2a2118', display: 'flex', flexDirection: 'column' }
 
 export default function Seguimiento({ token }) {
@@ -89,7 +90,7 @@ export default function Seguimiento({ token }) {
   // Si el mapa deja de verse (entregado), lo limpia para poder crearlo de nuevo.
   useEffect(() => {
     const m = mapa.current
-    if (!hayMapa && m.map) { m.map.remove(); m.map = null; m.rep = null; m.dest = null }
+    if (!hayMapa && m.map) { m.map.remove(); m.map = null; m.rep = null; m.dest = null; m.linea = null; m.ajustado = false }
   }, [hayMapa])
 
   // Crea el mapa cuando ya hay Leaflet y el contenedor existe.
@@ -97,7 +98,7 @@ export default function Seguimiento({ token }) {
     if (!L || !hayMapa || !mapaRef.current || mapa.current.map) return
     const m = mapa.current
     m.map = L.map(mapaRef.current, { zoomControl: false }).setView([datos.destino.lat, datos.destino.lng], 15)
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m.map)
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png', { maxZoom: 19, subdomains: 'abcd', attribution: '© OpenStreetMap © CARTO' }).addTo(m.map)
     m.dest = L.marker([datos.destino.lat, datos.destino.lng], {
       icon: L.divIcon({ className: '', html: '<div style="font-size:34px;line-height:34px;transform:translate(-50%,-100%)">🏠</div>', iconSize: [0, 0] }),
     }).addTo(m.map)
@@ -109,16 +110,28 @@ export default function Seguimiento({ token }) {
     const m = mapa.current
     if (!L || !m.map || !datos?.repartidor || !datos?.destino) return
     const pos = [datos.repartidor.lat, datos.repartidor.lng]
+    const destino = [datos.destino.lat, datos.destino.lng]
     if (!m.rep) {
       m.rep = L.marker(pos, {
         icon: L.divIcon({
-          className: '',
-          html: '<img src="/assets/portada/caminar.webp" style="width:72px;height:72px;object-fit:contain;transform:translate(-50%,-70%);filter:drop-shadow(0 4px 6px rgba(0,0,0,.25))" />',
+          className: 'chapo-mov',
+          html: '<img src="/assets/portada/caminar.webp" style="width:76px;height:76px;object-fit:contain;transform:translate(-50%,-72%);filter:drop-shadow(0 5px 5px rgba(0,0,0,.3))" />',
           iconSize: [0, 0],
         }),
+        zIndexOffset: 1000,
       }).addTo(m.map)
-    } else m.rep.setLatLng(pos)
-    m.map.fitBounds(L.latLngBounds([pos, [datos.destino.lat, datos.destino.lng]]), { padding: [70, 70], maxZoom: 17, animate: false })
+      m.linea = L.polyline([pos, destino], { color: '#C2603A', weight: 5, opacity: 0.85, dashArray: '1 11', lineCap: 'round' }).addTo(m.map)
+    } else {
+      m.rep.setLatLng(pos)
+      m.linea.setLatLngs([pos, destino])
+    }
+    const limites = L.latLngBounds([pos, destino])
+    if (!m.ajustado) {
+      m.map.fitBounds(limites, { padding: [80, 80], maxZoom: 17, animate: false })
+      m.ajustado = true
+    } else if (!m.map.getBounds().pad(-0.12).contains(pos)) {
+      m.map.flyToBounds(limites, { padding: [80, 80], maxZoom: 17, duration: 1.2 })
+    }
   }, [L, datos])
 
   if (error) {
@@ -144,6 +157,7 @@ export default function Seguimiento({ token }) {
 
   return (
     <div style={fondo}>
+      <style>{cssMov}</style>
       {verMapa
         ? <div ref={mapaRef} style={{ flex: 1, minHeight: '60vh', background: '#EADFCF' }}>
             {mapaError && <div style={{ padding: 24, color: '#7a6a5a' }}>No se pudo cargar el mapa. Revisa tu internet.</div>}

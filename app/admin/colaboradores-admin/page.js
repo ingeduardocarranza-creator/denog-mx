@@ -59,9 +59,9 @@ export default function ColaboradoresAdmin() {
     setNuevo(prev => ({ ...prev, nombre, usuario: usuarioManual ? prev.usuario : usuarioUnico(base) }))
   }
 
-  const mostrarMsg = (texto, ok = true) => {
+  const mostrarMsg = (texto, ok = true, ms = 3000) => {
     setMsg({ texto, ok })
-    setTimeout(() => setMsg({ texto: '', ok: true }), 3000)
+    setTimeout(() => setMsg({ texto: '', ok: true }), ms)
   }
 
   // ── Crear ────────────────────────────────────────────────────────
@@ -76,18 +76,21 @@ export default function ColaboradoresAdmin() {
     const res  = await fetch('/api/colaboradores', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(nuevo),
+      body: JSON.stringify({ ...nuevo, usuarioAuto: !usuarioManual }),
     })
     const data = await res.json()
     setCargando(false)
     if (data.ok) {
-      mostrarMsg('Colaborador creado ✓')
+      const usuarioFinal = data.colaborador?.usuario || nuevo.usuario
+      mostrarMsg(usuarioFinal !== nuevo.usuario
+        ? `Colaborador creado ✓ · Su usuario es ${usuarioFinal} (${nuevo.usuario} ya estaba en uso)`
+        : 'Colaborador creado ✓', true, usuarioFinal !== nuevo.usuario ? 12000 : 3000)
       setNuevo({ nombre: '', usuario: '', password: '', rol: 'vendedor' })
       setUsuarioManual(false)
       setMostrarForm(false)
       cargar()
     } else {
-      mostrarMsg(data.mensaje || 'Error al crear', false)
+      mostrarMsg(data.mensaje || 'Error al crear', false, 8000)
     }
   }
 

@@ -121,7 +121,11 @@ export default function Seguimiento({ token, compacto = false }) {
     m.map.on('load', () => {
       for (const capa of m.map.getStyle().layers) {
         const id = capa.id.toLowerCase()
-        if (capa.type === 'symbol' || /path|service|track|pedestrian|footway|rail|transit|aeroway|boundary/.test(id)) {
+        if (capa.type === 'symbol' && /highway_name_(other|primary|secondary|tertiary|minor|trunk)/.test(id)) {
+          m.map.setPaintProperty(capa.id, 'text-color', '#8d857b')
+          m.map.setPaintProperty(capa.id, 'text-halo-color', '#ffffff')
+          m.map.setPaintProperty(capa.id, 'text-halo-width', 1.5)
+        } else if (capa.type === 'symbol' || /path|service|track|pedestrian|footway|rail|transit|aeroway|boundary/.test(id)) {
           m.map.setLayoutProperty(capa.id, 'visibility', 'none')
         } else if (capa.type === 'line' && /minor/.test(id)) {
           m.map.setPaintProperty(capa.id, 'line-opacity', 0.55)

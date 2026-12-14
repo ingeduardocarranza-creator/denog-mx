@@ -127,10 +127,10 @@ export default function Seguimiento({ token, compacto = false }) {
     }
     const limites = L.latLngBounds([pos, destino])
     if (!m.ajustado) {
-      m.map.fitBounds(limites, { padding: [80, 80], maxZoom: 17, animate: false })
+      m.map.fitBounds(limites, { padding: compacto ? [28, 40] : [80, 80], maxZoom: 17, animate: false })
       m.ajustado = true
     } else if (!m.map.getBounds().pad(-0.12).contains(pos)) {
-      m.map.flyToBounds(limites, { padding: [80, 80], maxZoom: 17, duration: 1.2 })
+      m.map.flyToBounds(limites, { padding: compacto ? [28, 40] : [80, 80], maxZoom: 17, duration: 1.2 })
     }
   }, [L, datos])
 

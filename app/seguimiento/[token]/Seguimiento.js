@@ -24,7 +24,7 @@ function cargarLeaflet() {
   return promesaLeaflet
 }
 
-const cssMov = `.chapo-mov{transition:transform 1s linear}.leaflet-zoom-anim .chapo-mov{transition:none}.leaflet-tile-pane{filter:grayscale(.55) saturate(.7) brightness(1.06) contrast(.88)}`
+const cssMov = `.chapo-mov{transition:transform 1s linear}.leaflet-zoom-anim .chapo-mov{transition:none}.leaflet-tile-pane{filter:grayscale(1) sepia(.25) contrast(.5) brightness(1.22)}.leaflet-container{background:#f4ece0}`
 const fondo = { minHeight: '100vh', background: '#FFF6E9', fontFamily: "Poppins, system-ui, -apple-system, 'Segoe UI', sans-serif", color: '#2a2118', display: 'flex', flexDirection: 'column' }
 
 export default function Seguimiento({ token, compacto = false }) {

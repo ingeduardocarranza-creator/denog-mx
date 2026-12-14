@@ -39,10 +39,10 @@ const nextConfig = {
               // /admin/conectar-whatsapp (B7) — coexistencia de WhatsApp.
               "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://connect.facebook.net",
               "style-src 'self' 'unsafe-inline'",
-              "img-src 'self' data: blob: https://*.supabase.co https://*.mlstatic.com https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com",
+              "img-src 'self' data: blob: https://*.supabase.co https://*.mlstatic.com https://tiles.openfreemap.org",
               // Videos cortos de los productos (pantalla de la tienda y catálogo).
               "media-src 'self' blob: https://*.supabase.co",
-              "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://graph.facebook.com https://*.facebook.com",
+              "connect-src 'self' https://tiles.openfreemap.org https://*.supabase.co wss://*.supabase.co https://graph.facebook.com https://*.facebook.com",
               "frame-src https://www.facebook.com https://web.facebook.com https://staticxx.facebook.com",
               "font-src 'self'",
               "frame-ancestors 'none'",

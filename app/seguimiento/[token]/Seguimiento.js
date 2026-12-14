@@ -2,36 +2,35 @@
 
 import { useEffect, useRef, useState } from 'react'
 
-const LEAFLET_JS = '/vendor/leaflet/leaflet.js'
-const LEAFLET_CSS = '/vendor/leaflet/leaflet.css'
-
-let promesaLeaflet = null
-function cargarLeaflet() {
-  if (promesaLeaflet) return promesaLeaflet
-  promesaLeaflet = new Promise((resolve, reject) => {
-    if (window.L) return resolve(window.L)
-    if (!document.getElementById('leaflet-css')) {
+const ESTILO = 'https://tiles.openfreemap.org/styles/positron'
+let promesaMapa = null
+function cargarMapa() {
+  if (promesaMapa) return promesaMapa
+  promesaMapa = new Promise((resolve, reject) => {
+    const listo = () => { window.maplibregl.setWorkerUrl('/vendor/maplibre/maplibre-gl-csp-worker.js'); resolve(window.maplibregl) }
+    if (window.maplibregl) return listo()
+    if (!document.getElementById('maplibre-css')) {
       const l = document.createElement('link')
-      l.id = 'leaflet-css'; l.rel = 'stylesheet'; l.href = LEAFLET_CSS
+      l.id = 'maplibre-css'; l.rel = 'stylesheet'; l.href = '/vendor/maplibre/maplibre-gl.css'
       document.head.appendChild(l)
     }
     const s = document.createElement('script')
-    s.src = LEAFLET_JS
-    s.onload = () => resolve(window.L)
-    s.onerror = () => { promesaLeaflet = null; reject(new Error('leaflet')) }
+    s.src = '/vendor/maplibre/maplibre-gl-csp.js'
+    s.onload = listo
+    s.onerror = () => { promesaMapa = null; reject(new Error('maplibre')) }
     document.body.appendChild(s)
   })
-  return promesaLeaflet
+  return promesaMapa
 }
 
-const cssMov = `.chapo-mov{transition:transform 1s linear}.leaflet-zoom-anim .chapo-mov{transition:none}.leaflet-tile-pane{filter:grayscale(1) sepia(.25) contrast(.5) brightness(1.22)}.leaflet-container{background:#f4ece0}`
+const cssMov = `.maplibregl-ctrl-attrib{font-size:10px!important;opacity:.7}`
 const fondo = { minHeight: '100vh', background: '#FFF6E9', fontFamily: "Poppins, system-ui, -apple-system, 'Segoe UI', sans-serif", color: '#2a2118', display: 'flex', flexDirection: 'column' }
 
 export default function Seguimiento({ token, compacto = false }) {
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState('')
   const mapaRef = useRef(null)
-  const mapa = useRef({ map: null, rep: null, dest: null, L: null })
+  const mapa = useRef({ map: null, rep: null, dest: null, listo: false, actual: null, raf: 0, ajustado: false })
 
   // Pregunta la posición cada 8 segundos. Con el token "demo" no consulta nada:
   // simula un repartidor que va llegando, para ver cómo se ve en localhost.
@@ -78,11 +77,12 @@ export default function Seguimiento({ token, compacto = false }) {
     return () => { vivo = false; clearInterval(t) }
   }, [token])
 
-  // Carga Leaflet una sola vez.
+  // Carga el mapa una sola vez.
   const [L, setL] = useState(null)
   const [mapaError, setMapaError] = useState(false)
+  const [mapaListo, setMapaListo] = useState(false)
   useEffect(() => {
-    cargarLeaflet().then(setL).catch(() => setMapaError(true))
+    cargarMapa().then(setL).catch(() => setMapaError(true))
   }, [])
 
   const hayMapa = datos?.estado === 'en_camino' && !!datos?.destino
@@ -90,49 +90,80 @@ export default function Seguimiento({ token, compacto = false }) {
   // Si el mapa deja de verse (entregado), lo limpia para poder crearlo de nuevo.
   useEffect(() => {
     const m = mapa.current
-    if (!hayMapa && m.map) { m.map.remove(); m.map = null; m.rep = null; m.dest = null; m.linea = null; m.ajustado = false }
+    if (!hayMapa && m.map) {
+      cancelAnimationFrame(m.raf)
+      m.map.remove()
+      Object.assign(m, { map: null, rep: null, dest: null, listo: false, actual: null, ajustado: false })
+      setMapaListo(false)
+    }
   }, [hayMapa])
 
-  // Crea el mapa cuando ya hay Leaflet y el contenedor existe.
+  // Crea el mapa: fondo claro, sin letreros ni negocios (solo calles suaves).
   useEffect(() => {
     if (!L || !hayMapa || !mapaRef.current || mapa.current.map) return
     const m = mapa.current
-    m.map = L.map(mapaRef.current, { zoomControl: false }).setView([datos.destino.lat, datos.destino.lng], 15)
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m.map)
-    m.dest = L.marker([datos.destino.lat, datos.destino.lng], {
-      icon: L.divIcon({ className: '', html: '<div style="font-size:34px;line-height:34px;transform:translate(-50%,-100%)">🏠</div>', iconSize: [0, 0] }),
-    }).addTo(m.map)
-    setTimeout(() => { if (m.map) { m.map.invalidateSize(); m.ajustado = false } }, 300)
+    const dest = [datos.destino.lng, datos.destino.lat]
+    m.map = new L.Map({
+      container: mapaRef.current,
+      style: ESTILO,
+      center: dest,
+      zoom: 15,
+      interactive: !compacto,
+      attributionControl: { compact: true },
+    })
+    m.map.on('load', () => {
+      for (const capa of m.map.getStyle().layers) {
+        if (capa.type === 'symbol') m.map.setLayoutProperty(capa.id, 'visibility', 'none')
+      }
+      m.map.addSource('ruta', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+      m.map.addLayer({ id: 'ruta', type: 'line', source: 'ruta', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#C2603A', 'line-width': 5, 'line-dasharray': [0.1, 2] } })
+      const casa = document.createElement('div')
+      casa.style.cssText = 'font-size:34px;line-height:34px'
+      casa.textContent = '🏠'
+      m.dest = new L.Marker({ element: casa, anchor: 'bottom' }).setLngLat(dest).addTo(m.map)
+      m.listo = true
+      setMapaListo(true)
+    })
   }, [L, hayMapa, datos])
 
-  // Mueve a Chapo con cada posición nueva.
+  // Mueve a Chapo (con deslizamiento continuo) y acerca la cámara.
   useEffect(() => {
     const m = mapa.current
-    if (!L || !m.map || !datos?.repartidor || !datos?.destino) return
-    const pos = [datos.repartidor.lat, datos.repartidor.lng]
-    const destino = [datos.destino.lat, datos.destino.lng]
+    if (!L || !m.map || !m.listo || !datos?.repartidor || !datos?.destino) return
+    const dest = [datos.destino.lng, datos.destino.lat]
+    const aPos = [datos.repartidor.lng, datos.repartidor.lat]
     if (!m.rep) {
-      m.rep = L.marker(pos, {
-        icon: L.divIcon({
-          className: 'chapo-mov',
-          html: '<img src="/assets/portada/caminar.webp" style="width:76px;height:76px;object-fit:contain;transform:translate(-50%,-72%);filter:drop-shadow(0 5px 5px rgba(0,0,0,.3))" />',
-          iconSize: [0, 0],
-        }),
-        zIndexOffset: 1000,
-      }).addTo(m.map)
-      m.linea = L.polyline([pos, destino], { color: '#C2603A', weight: 5, opacity: 0.85, dashArray: '1 11', lineCap: 'round' }).addTo(m.map)
-    } else {
-      m.rep.setLatLng(pos)
-      m.linea.setLatLngs([pos, destino])
+      const img = document.createElement('img')
+      img.src = '/assets/portada/caminar.webp'
+      img.style.cssText = 'width:76px;height:76px;object-fit:contain;filter:drop-shadow(0 5px 5px rgba(0,0,0,.3));pointer-events:none'
+      m.rep = new L.Marker({ element: img, anchor: 'bottom' }).setLngLat(aPos).addTo(m.map)
+      m.actual = aPos
     }
-    const limites = L.latLngBounds([pos, destino])
+    const desde = m.actual
+    const DUR = token === 'demo' ? 1000 : 7000
+    const t0 = performance.now()
+    cancelAnimationFrame(m.raf)
+    const paso = (ahora) => {
+      const k = Math.min(1, (ahora - t0) / DUR)
+      const cur = [desde[0] + (aPos[0] - desde[0]) * k, desde[1] + (aPos[1] - desde[1]) * k]
+      m.actual = cur
+      m.rep.setLngLat(cur)
+      const src = m.map && m.map.getSource('ruta')
+      if (src) src.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: [cur, dest] } })
+      if (k < 1) m.raf = requestAnimationFrame(paso)
+    }
+    m.raf = requestAnimationFrame(paso)
+
+    const sw = [Math.min(aPos[0], dest[0]), Math.min(aPos[1], dest[1])]
+    const ne = [Math.max(aPos[0], dest[0]), Math.max(aPos[1], dest[1])]
+    const opciones = { padding: compacto ? { top: 60, bottom: 30, left: 60, right: 60 } : 90, maxZoom: 16.5 }
     if (!m.ajustado) {
-      m.map.fitBounds(limites, { padding: compacto ? [28, 40] : [80, 80], maxZoom: 17, animate: false })
+      m.map.fitBounds([sw, ne], { ...opciones, duration: 0 })
       m.ajustado = true
-    } else if (!m.map.getBounds().pad(-0.12).contains(pos)) {
-      m.map.flyToBounds(limites, { padding: compacto ? [28, 40] : [80, 80], maxZoom: 17, duration: 1.2 })
+    } else if (!m.map.getBounds().contains(aPos)) {
+      m.map.fitBounds([sw, ne], { ...opciones, duration: 1200 })
     }
-  }, [L, datos])
+  }, [L, datos, mapaListo])
 
   if (compacto && (error || (datos && datos.estado !== 'en_camino'))) return null
   if (compacto && !datos) return null

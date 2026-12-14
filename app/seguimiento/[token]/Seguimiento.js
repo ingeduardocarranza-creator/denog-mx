@@ -122,6 +122,7 @@ export default function Seguimiento({ token, compacto = false }) {
       for (const capa of m.map.getStyle().layers) {
         const id = capa.id.toLowerCase()
         if (capa.type === 'symbol' && /^highway-name-(minor|major)$/.test(id)) {
+          m.map.setLayerZoomRange(capa.id, 11, 24)
           m.map.setPaintProperty(capa.id, 'text-color', '#8d857b')
           m.map.setPaintProperty(capa.id, 'text-halo-color', '#ffffff')
           m.map.setPaintProperty(capa.id, 'text-halo-width', 1.5)

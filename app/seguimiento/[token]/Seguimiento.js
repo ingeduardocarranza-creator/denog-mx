@@ -28,9 +28,39 @@ export default function Seguimiento({ token }) {
   const mapaRef = useRef(null)
   const mapa = useRef({ map: null, rep: null, dest: null, L: null })
 
-  // Pregunta la posición cada 8 segundos.
+  // Pregunta la posición cada 8 segundos. Con el token "demo" no consulta nada:
+  // simula un repartidor que va llegando, para ver cómo se ve en localhost.
   useEffect(() => {
     let vivo = true
+    if (token === 'demo') {
+      const destino = { lat: 29.0892, lng: -110.9613 }
+      const inicio = { lat: 29.1130, lng: -110.9290 }
+      const DURACION = 60 // segundos que tarda en "llegar"
+      let seg = 0
+      const km = (a, b) => {
+        const R = 6371, rad = (x) => (x * Math.PI) / 180
+        const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng)
+        const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2
+        return 2 * R * Math.asin(Math.sqrt(h))
+      }
+      const paso = () => {
+        if (!vivo) return
+        const p = Math.min(1, seg / DURACION)
+        const rep = { lat: inicio.lat + (destino.lat - inicio.lat) * p, lng: inicio.lng + (destino.lng - inicio.lng) * p }
+        const d = Math.round(km(rep, destino) * 10) / 10
+        const entregado = seg > DURACION + 8
+        setDatos({
+          ok: true, nombre: 'Abelardo', destino,
+          estado: entregado ? 'entregado' : 'en_camino',
+          repartidor: entregado ? null : { lat: rep.lat, lng: rep.lng, hace_seg: 2 },
+          distanciaKm: d, etaMin: Math.max(1, Math.round((d / 25) * 60)),
+        })
+        seg = seg > DURACION + 14 ? 0 : seg + 1
+      }
+      paso()
+      const t = setInterval(paso, 1000)
+      return () => { vivo = false; clearInterval(t) }
+    }
     const pedir = async () => {
       try {
         const r = await fetch(`/api/seguimiento/${token}`, { cache: 'no-store' }).then((x) => x.json())

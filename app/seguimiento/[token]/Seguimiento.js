@@ -5,8 +5,10 @@ import { useEffect, useRef, useState } from 'react'
 const LEAFLET_JS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'
 const LEAFLET_CSS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'
 
+let promesaLeaflet = null
 function cargarLeaflet() {
-  return new Promise((resolve) => {
+  if (promesaLeaflet) return promesaLeaflet
+  promesaLeaflet = new Promise((resolve, reject) => {
     if (window.L) return resolve(window.L)
     if (!document.getElementById('leaflet-css')) {
       const l = document.createElement('link')
@@ -16,8 +18,10 @@ function cargarLeaflet() {
     const s = document.createElement('script')
     s.src = LEAFLET_JS
     s.onload = () => resolve(window.L)
+    s.onerror = () => { promesaLeaflet = null; reject(new Error('leaflet')) }
     document.body.appendChild(s)
   })
+  return promesaLeaflet
 }
 
 const fondo = { minHeight: '100vh', background: '#FFF6E9', fontFamily: "Poppins, system-ui, -apple-system, 'Segoe UI', sans-serif", color: '#2a2118', display: 'flex', flexDirection: 'column' }
@@ -73,37 +77,49 @@ export default function Seguimiento({ token }) {
     return () => { vivo = false; clearInterval(t) }
   }, [token])
 
-  // Dibuja / mueve el mapa.
+  // Carga Leaflet una sola vez.
+  const [L, setL] = useState(null)
+  const [mapaError, setMapaError] = useState(false)
   useEffect(() => {
-    if (!datos?.destino || !mapaRef.current) return
-    let cancelado = false
-    cargarLeaflet().then((L) => {
-      if (cancelado) return
-      const m = mapa.current
-      m.L = L
-      if (!m.map) {
-        m.map = L.map(mapaRef.current, { zoomControl: false, attributionControl: true }).setView([datos.destino.lat, datos.destino.lng], 15)
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m.map)
-        m.dest = L.marker([datos.destino.lat, datos.destino.lng], {
-          icon: L.divIcon({ className: '', html: '<div style="font-size:34px;line-height:34px;transform:translate(-50%,-100%)">🏠</div>', iconSize: [0, 0] }),
-        }).addTo(m.map)
-      }
-      if (datos.repartidor) {
-        const pos = [datos.repartidor.lat, datos.repartidor.lng]
-        if (!m.rep) {
-          m.rep = L.marker(pos, {
-            icon: L.divIcon({
-              className: '',
-              html: '<img src="/assets/portada/caminar.webp" style="width:72px;height:72px;object-fit:contain;transform:translate(-50%,-70%);filter:drop-shadow(0 4px 6px rgba(0,0,0,.25))" />',
-              iconSize: [0, 0],
-            }),
-          }).addTo(m.map)
-        } else m.rep.setLatLng(pos)
-        m.map.fitBounds(L.latLngBounds([pos, [datos.destino.lat, datos.destino.lng]]), { padding: [60, 60], maxZoom: 17, animate: true })
-      }
-    })
-    return () => { cancelado = true }
-  }, [datos])
+    cargarLeaflet().then(setL).catch(() => setMapaError(true))
+  }, [])
+
+  const hayMapa = datos?.estado === 'en_camino' && !!datos?.destino
+
+  // Si el mapa deja de verse (entregado), lo limpia para poder crearlo de nuevo.
+  useEffect(() => {
+    const m = mapa.current
+    if (!hayMapa && m.map) { m.map.remove(); m.map = null; m.rep = null; m.dest = null }
+  }, [hayMapa])
+
+  // Crea el mapa cuando ya hay Leaflet y el contenedor existe.
+  useEffect(() => {
+    if (!L || !hayMapa || !mapaRef.current || mapa.current.map) return
+    const m = mapa.current
+    m.map = L.map(mapaRef.current, { zoomControl: false }).setView([datos.destino.lat, datos.destino.lng], 15)
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m.map)
+    m.dest = L.marker([datos.destino.lat, datos.destino.lng], {
+      icon: L.divIcon({ className: '', html: '<div style="font-size:34px;line-height:34px;transform:translate(-50%,-100%)">🏠</div>', iconSize: [0, 0] }),
+    }).addTo(m.map)
+    setTimeout(() => m.map && m.map.invalidateSize(), 300)
+  }, [L, hayMapa, datos])
+
+  // Mueve a Chapo con cada posición nueva.
+  useEffect(() => {
+    const m = mapa.current
+    if (!L || !m.map || !datos?.repartidor || !datos?.destino) return
+    const pos = [datos.repartidor.lat, datos.repartidor.lng]
+    if (!m.rep) {
+      m.rep = L.marker(pos, {
+        icon: L.divIcon({
+          className: '',
+          html: '<img src="/assets/portada/caminar.webp" style="width:72px;height:72px;object-fit:contain;transform:translate(-50%,-70%);filter:drop-shadow(0 4px 6px rgba(0,0,0,.25))" />',
+          iconSize: [0, 0],
+        }),
+      }).addTo(m.map)
+    } else m.rep.setLatLng(pos)
+    m.map.fitBounds(L.latLngBounds([pos, [datos.destino.lat, datos.destino.lng]]), { padding: [70, 70], maxZoom: 17, animate: false })
+  }, [L, datos])
 
   if (error) {
     return (
@@ -124,11 +140,15 @@ export default function Seguimiento({ token }) {
   if (estado === 'entregado') { titulo = 'Tu pedido ya fue entregado ✅'; sub = '¡Gracias por comprar con Denog!' }
   if (estado === 'cancelado') { titulo = 'Este domicilio fue cancelado'; sub = 'Escríbenos por WhatsApp y lo reagendamos.' }
   if (estado === 'pendiente' || estado === 'confirmado') { titulo = 'Tu domicilio está agendado 📦'; sub = 'Aquí podrás seguir a tu repartidor cuando salga.' }
-  const verMapa = estado === 'en_camino' && datos.destino
+  const verMapa = hayMapa
 
   return (
     <div style={fondo}>
-      {verMapa ? <div ref={mapaRef} style={{ flex: 1, minHeight: '55vh' }} /> : <div style={{ flex: 1 }} />}
+      {verMapa
+        ? <div ref={mapaRef} style={{ flex: 1, minHeight: '60vh', background: '#EADFCF' }}>
+            {mapaError && <div style={{ padding: 24, color: '#7a6a5a' }}>No se pudo cargar el mapa. Revisa tu internet.</div>}
+          </div>
+        : <div style={{ flex: 1 }} />}
       <div style={{ background: '#fff', borderRadius: '24px 24px 0 0', padding: '20px 22px 28px', boxShadow: '0 -8px 24px rgba(122,74,42,.12)', marginTop: verMapa ? -20 : 0, position: 'relative', zIndex: 500 }}>
         <div style={{ fontSize: 13, color: '#a08a76', fontWeight: 700, letterSpacing: .5 }}>DENOG{nombre ? ` · ${nombre.toUpperCase()}` : ''}</div>
         <div style={{ fontSize: 22, fontWeight: 800, marginTop: 4 }}>{titulo}</div>

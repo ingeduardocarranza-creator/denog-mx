@@ -102,7 +102,7 @@ export default function Seguimiento({ token, compacto = false }) {
     m.dest = L.marker([datos.destino.lat, datos.destino.lng], {
       icon: L.divIcon({ className: '', html: '<div style="font-size:34px;line-height:34px;transform:translate(-50%,-100%)">🏠</div>', iconSize: [0, 0] }),
     }).addTo(m.map)
-    setTimeout(() => m.map && m.map.invalidateSize(), 300)
+    setTimeout(() => { if (m.map) { m.map.invalidateSize(); m.ajustado = false } }, 300)
   }, [L, hayMapa, datos])
 
   // Mueve a Chapo con cada posición nueva.

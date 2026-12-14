@@ -1,0 +1,112 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+
+const LEAFLET_JS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'
+const LEAFLET_CSS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'
+
+function cargarLeaflet() {
+  return new Promise((resolve) => {
+    if (window.L) return resolve(window.L)
+    if (!document.getElementById('leaflet-css')) {
+      const l = document.createElement('link')
+      l.id = 'leaflet-css'; l.rel = 'stylesheet'; l.href = LEAFLET_CSS
+      document.head.appendChild(l)
+    }
+    const s = document.createElement('script')
+    s.src = LEAFLET_JS
+    s.onload = () => resolve(window.L)
+    document.body.appendChild(s)
+  })
+}
+
+const fondo = { minHeight: '100vh', background: '#FFF6E9', fontFamily: "Poppins, system-ui, -apple-system, 'Segoe UI', sans-serif", color: '#2a2118', display: 'flex', flexDirection: 'column' }
+
+export default function Seguimiento({ token }) {
+  const [datos, setDatos] = useState(null)
+  const [error, setError] = useState('')
+  const mapaRef = useRef(null)
+  const mapa = useRef({ map: null, rep: null, dest: null, L: null })
+
+  // Pregunta la posición cada 8 segundos.
+  useEffect(() => {
+    let vivo = true
+    const pedir = async () => {
+      try {
+        const r = await fetch(`/api/seguimiento/${token}`, { cache: 'no-store' }).then((x) => x.json())
+        if (!vivo) return
+        if (r.ok) { setDatos(r); setError('') } else setError(r.mensaje || 'No encontramos este domicilio')
+      } catch { /* sigue intentando */ }
+    }
+    pedir()
+    const t = setInterval(pedir, 8000)
+    return () => { vivo = false; clearInterval(t) }
+  }, [token])
+
+  // Dibuja / mueve el mapa.
+  useEffect(() => {
+    if (!datos?.destino || !mapaRef.current) return
+    let cancelado = false
+    cargarLeaflet().then((L) => {
+      if (cancelado) return
+      const m = mapa.current
+      m.L = L
+      if (!m.map) {
+        m.map = L.map(mapaRef.current, { zoomControl: false, attributionControl: true }).setView([datos.destino.lat, datos.destino.lng], 15)
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m.map)
+        m.dest = L.marker([datos.destino.lat, datos.destino.lng], {
+          icon: L.divIcon({ className: '', html: '<div style="font-size:34px;line-height:34px;transform:translate(-50%,-100%)">🏠</div>', iconSize: [0, 0] }),
+        }).addTo(m.map)
+      }
+      if (datos.repartidor) {
+        const pos = [datos.repartidor.lat, datos.repartidor.lng]
+        if (!m.rep) {
+          m.rep = L.marker(pos, {
+            icon: L.divIcon({
+              className: '',
+              html: '<img src="/assets/portada/caminar.webp" style="width:72px;height:72px;object-fit:contain;transform:translate(-50%,-70%);filter:drop-shadow(0 4px 6px rgba(0,0,0,.25))" />',
+              iconSize: [0, 0],
+            }),
+          }).addTo(m.map)
+        } else m.rep.setLatLng(pos)
+        m.map.fitBounds(L.latLngBounds([pos, [datos.destino.lat, datos.destino.lng]]), { padding: [60, 60], maxZoom: 17, animate: true })
+      }
+    })
+    return () => { cancelado = true }
+  }, [datos])
+
+  if (error) {
+    return (
+      <div style={{ ...fondo, alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 24 }}>
+        <div style={{ fontSize: 22, fontWeight: 800, marginBottom: 8 }}>No encontramos este domicilio</div>
+        <div style={{ fontSize: 14.5, lineHeight: 1.6, color: '#7a6a5a' }}>Revisa que hayas abierto el link completo del WhatsApp. Si sigue sin abrir, escríbenos por ese mismo chat.</div>
+      </div>
+    )
+  }
+  if (!datos) return <div style={{ ...fondo, alignItems: 'center', justifyContent: 'center' }}>Cargando…</div>
+
+  const { estado, nombre, repartidor, etaMin, distanciaKm } = datos
+  let titulo = 'Tu repartidor está en camino 🚚'
+  let sub = repartidor
+    ? (etaMin != null ? `Llega en aproximadamente ${etaMin} min` : 'Ya viene hacia ti')
+    : 'En unos momentos verás aquí dónde va.'
+  if (repartidor && distanciaKm != null && distanciaKm < 0.15) { titulo = '¡Tu repartidor ya llegó! 🏠'; sub = 'Está en tu puerta.' }
+  if (estado === 'entregado') { titulo = 'Tu pedido ya fue entregado ✅'; sub = '¡Gracias por comprar con Denog!' }
+  if (estado === 'cancelado') { titulo = 'Este domicilio fue cancelado'; sub = 'Escríbenos por WhatsApp y lo reagendamos.' }
+  if (estado === 'pendiente' || estado === 'confirmado') { titulo = 'Tu domicilio está agendado 📦'; sub = 'Aquí podrás seguir a tu repartidor cuando salga.' }
+  const verMapa = estado === 'en_camino' && datos.destino
+
+  return (
+    <div style={fondo}>
+      {verMapa ? <div ref={mapaRef} style={{ flex: 1, minHeight: '55vh' }} /> : <div style={{ flex: 1 }} />}
+      <div style={{ background: '#fff', borderRadius: '24px 24px 0 0', padding: '20px 22px 28px', boxShadow: '0 -8px 24px rgba(122,74,42,.12)', marginTop: verMapa ? -20 : 0, position: 'relative', zIndex: 500 }}>
+        <div style={{ fontSize: 13, color: '#a08a76', fontWeight: 700, letterSpacing: .5 }}>DENOG{nombre ? ` · ${nombre.toUpperCase()}` : ''}</div>
+        <div style={{ fontSize: 22, fontWeight: 800, marginTop: 4 }}>{titulo}</div>
+        <div style={{ fontSize: 15, color: '#7a6a5a', marginTop: 6 }}>{sub}</div>
+        {repartidor && distanciaKm != null && distanciaKm >= 0.15 && (
+          <div style={{ marginTop: 12, fontSize: 13, color: '#a08a76' }}>A {distanciaKm} km de tu domicilio</div>
+        )}
+      </div>
+    </div>
+  )
+}

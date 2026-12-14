@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import SelectorCliente from '../../components/domicilios/SelectorCliente'
 import EntregaCard from '../../components/domicilios/EntregaCard'
 import ListaPreparacion from '../../components/domicilios/ListaPreparacion'
@@ -13,6 +13,40 @@ export default function Domicilios() {
   const [cargando, setCargando] = useState(true)
   const [prep, setPrep] = useState({})   // { [domicilio_id]: { items, preparado } }
   const [cobrando, setCobrando] = useState(null)
+  // Ubicación en vivo del repartidor (la ve el cliente en su link de seguimiento)
+  const [compartiendo, setCompartiendo] = useState(null)
+  const watchRef = useRef(null)
+  const ultimoEnvioRef = useRef(0)
+
+  const detenerUbicacion = () => {
+    if (watchRef.current != null && typeof navigator !== 'undefined') navigator.geolocation.clearWatch(watchRef.current)
+    watchRef.current = null
+    setCompartiendo(null)
+  }
+
+  const iniciarUbicacion = (id) => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) { alert('Este celular no permite compartir ubicación.'); return }
+    detenerUbicacion()
+    setCompartiendo(id)
+    watchRef.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        const ahora = Date.now()
+        if (ahora - ultimoEnvioRef.current < 8000) return
+        ultimoEnvioRef.current = ahora
+        fetch('/api/domicilios/ubicacion', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, lat: pos.coords.latitude, lng: pos.coords.longitude }),
+        }).catch(() => {})
+      },
+      () => { alert('No pudimos leer tu ubicación. Activa el permiso de ubicación del navegador.'); detenerUbicacion() },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
+    )
+  }
+
+  useEffect(() => () => {
+    if (watchRef.current != null) navigator.geolocation.clearWatch(watchRef.current)
+  }, [])
   const [modalMetodo1, setModalMetodo1] = useState('Efectivo')
   const [modalMonto1, setModalMonto1] = useState('')
   const [modalRecibido, setModalRecibido] = useState('')
@@ -268,6 +302,8 @@ const horariosDelDia = (fecha) => {
   }
 
   const cambiarEstado = async (id, estado) => {
+    if (estado === 'en_camino') iniciarUbicacion(id)
+    else if (compartiendo === id) detenerUbicacion()
     await fetch('/api/domicilios/actualizar', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1028,6 +1064,20 @@ const horariosDelDia = (fecha) => {
                     ❌
                   </button>
                 </div>
+              )}
+
+              {d.estado === 'en_camino' && (
+                compartiendo === d.id ? (
+                  <button onClick={detenerUbicacion}
+                    style={{ width: '100%', minHeight: 46, marginBottom: 10, background: 'rgba(74,222,128,0.12)', border: '1px solid rgba(74,222,128,0.5)', borderRadius: 12, color: 'var(--verde)', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
+                    📍 Compartiendo tu ubicación con el cliente · toca para parar
+                  </button>
+                ) : (
+                  <button onClick={() => iniciarUbicacion(d.id)}
+                    style={{ width: '100%', minHeight: 46, marginBottom: 10, background: 'rgba(251,191,36,0.15)', border: '1px solid var(--ambar)', borderRadius: 12, color: 'var(--ambar-t)', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
+                    📍 Compartir mi ubicación con el cliente
+                  </button>
+                )
               )}
 
               {d.estado === 'en_camino' && cobrando !== d.id && (

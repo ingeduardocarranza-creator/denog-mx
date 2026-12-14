@@ -35,6 +35,9 @@ export async function POST(req) {
   }
 
   const actualizacion = { estado }
+  // Seguimiento en vivo: al salir se marca la hora; al terminar se borra la ubicación.
+  if (estado === 'en_camino') actualizacion.en_camino_at = new Date().toISOString()
+  else if (estado) Object.assign(actualizacion, { repartidor_lat: null, repartidor_lng: null, repartidor_ubicacion_at: null })
   if (costo_envio !== undefined) actualizacion.costo_envio = costo_envio
   if (total !== undefined) actualizacion.total = total
   if (monto_cobrado_ext !== undefined) actualizacion.monto_cobrado_ext = monto_cobrado_ext

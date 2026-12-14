@@ -39,7 +39,7 @@ export default function Seguimiento({ token, compacto = false }) {
     let vivo = true
     if (token === 'demo') {
       const destino = { lat: 29.0892, lng: -110.9613 }
-      const inicio = { lat: 29.1130, lng: -110.9290 }
+      const inicio = { lat: 29.0985, lng: -110.9500 }
       const DURACION = 60 // segundos que tarda en "llegar"
       let seg = 0
       const km = (a, b) => {

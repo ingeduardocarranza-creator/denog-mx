@@ -53,6 +53,9 @@ function Boton({ color = VERDE, sombra = VERDE_SOMBRA, children, ...p }) {
 }
 
 export default function JarvisPage() {
+  // Chapo "te contesta" (teclea) unos segundos al abrir y luego se queda escuchando.
+  const [chapoHabla, setChapoHabla] = useState(true)
+  useEffect(() => { const t = setTimeout(() => setChapoHabla(false), 6000); return () => clearTimeout(t) }, [])
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
@@ -192,7 +195,7 @@ export default function JarvisPage() {
       {/* Encabezado */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <ChapoOrbe tamano={72} />
+        <ChapoOrbe tamano={72} estado={chapoHabla ? 'tecleando' : 'escuchando'} />
         <div>
           <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 1.5, opacity: .55 }}>{esAdmin ? 'MIS MISIONES' : 'MI TURNO'}{datos.turno ? ` · ${datos.turno.desde}–${datos.turno.hasta}` : ''}</div>
           <h1 style={{ margin: 0, fontSize: 26, fontWeight: 900 }}>Hola, {nombre} 👋</h1>

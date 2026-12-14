@@ -139,7 +139,7 @@ export default function JarvisBurbuja() {
         background: color, color: '#fff', padding: '6px 18px 6px 6px', fontWeight: 900, fontSize: 15,
         boxShadow: `0 4px 0 rgba(0,0,0,.25), 0 8px 20px rgba(0,0,0,.2)`,
       }}>
-        <ChapoOrbe tamano={44} />
+        <ChapoOrbe tamano={44} estado={toast ? 'tecleando' : 'escuchando'} />
         {equipo.length ? `Equipo atrasado` : `Chapo · ${atrasadas.length} por hacer`}
       </button>
     </div>

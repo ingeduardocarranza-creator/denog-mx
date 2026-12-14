@@ -1,88 +1,66 @@
-// Dibujo de Chapo (SVG) para el círculo naranja. uid evita choques de ids
-// cuando hay más de un Chapo en la misma pantalla.
-export default function chapoSvg(uid = 'c') {
+// Chapo dentro del círculo naranja, hecho con el dibujo original de la mascota
+// (los mismos cuadros de su animación de la portada) más audífonos y un teclado.
+// Dos estados, que cambia la clase del contenedor (ver ChapoOrbe.jsx):
+//   escuchando: patitas quietas sobre el teclado, cabeza ladeada, ondas de sonido.
+//   tecleando: teclea y mueve la boca, como cuando te contesta.
+// uid evita choques de ids cuando hay más de un Chapo en la misma pantalla.
+export default function chapoSvg(uid = 'c', imgs = {}) {
   const id = (n) => `${n}-${uid}`
-  const L = '#2f5487' // contorno azul
-  const PIEL = '#ddb99f'
-  const CLARO = '#f4dfcf'
-  const OREJA = '#eaa79c'
+  const NEUTRAL = imgs.neutral || '/assets/chapo/chapo-neutral.webp'
+  const HABLA = imgs.habla || '/assets/chapo/chapo-habla.webp'
+  const L = '#3a5078' // contorno, igual que el dibujo
+  const PIEL = '#d6bca9'
 
-  // teclado en perspectiva
-  const ky0 = 154, ky1 = 196, kxl0 = 46, kxr0 = 154, kxl1 = 16, kxr1 = 184
+  // teclado de aluminio en perspectiva
+  const ky0 = 151, ky1 = 202, kxl0 = 38, kxr0 = 162, kxl1 = 2, kxr1 = 198
   const xl = (y) => kxl0 + (kxl1 - kxl0) * (y - ky0) / (ky1 - ky0)
   const xr = (y) => kxr0 + (kxr1 - kxr0) * (y - ky0) / (ky1 - ky0)
-  const filas = [{ y: 159, h: 7, n: 10 }, { y: 168, h: 8, n: 9 }, { y: 178, h: 8, n: 9 }]
+  const filas = [{ y: 155, h: 6, n: 13 }, { y: 163, h: 7, n: 13 }, { y: 172, h: 7, n: 12 }, { y: 181, h: 7, n: 11 }]
   const teclas = []
   const tecla = {}
+  const poli = (a, b, x1a, x2a, x1b, x2b) => `${x1a.toFixed(1)},${a} ${x2a.toFixed(1)},${a} ${x2b.toFixed(1)},${b} ${x1b.toFixed(1)},${b}`
   filas.forEach((f, r) => {
-    const a = f.y, b = f.y + f.h, m = 5, g = 2
+    const a = f.y, b = f.y + f.h, m = 6, g = 1.6
     const la = xl(a) + m, ra = xr(a) - m, lb = xl(b) + m, rb = xr(b) - m
     const wa = (ra - la - g * (f.n - 1)) / f.n, wb = (rb - lb - g * (f.n - 1)) / f.n
     for (let i = 0; i < f.n; i++) {
-      const p = `${(la + i * (wa + g)).toFixed(1)},${a} ${(la + i * (wa + g) + wa).toFixed(1)},${a} ${(lb + i * (wb + g) + wb).toFixed(1)},${b} ${(lb + i * (wb + g)).toFixed(1)},${b}`
+      const p = poli(a, b, la + i * (wa + g), la + i * (wa + g) + wa, lb + i * (wb + g), lb + i * (wb + g) + wb)
       tecla[`${r}-${i}`] = p
-      teclas.push(`<polygon points="${p}" fill="url(#${id('tk')})"/>`)
+      teclas.push(`<polygon points="${p}" fill="url(#${id('tk')})" stroke="#c3cad6" stroke-width=".6"/>`)
     }
   })
-  // barra espaciadora
-  const sy = 188, sh = 5
-  const esp = `${(xl(sy) + 40).toFixed(1)},${sy} ${(xr(sy) - 40).toFixed(1)},${sy} ${(xr(sy + sh) - 40).toFixed(1)},${sy + sh} ${(xl(sy + sh) + 40).toFixed(1)},${sy + sh}`
-  teclas.push(`<polygon points="${esp}" fill="url(#${id('tk')})"/>`)
+  const sy = 190, sh = 7
+  const esp = poli(sy, sy + sh, xl(sy) + 46, xr(sy) - 46, xl(sy + sh) + 46, xr(sy + sh) - 46)
+  teclas.push(`<polygon points="${esp}" fill="url(#${id('tk')})" stroke="#c3cad6" stroke-width=".6"/>`)
+  const luz = (k, cls) => `<polygon class="cb ${cls}" points="${tecla[k] || k}" fill="#bfe6ff"/>`
 
-  const brilla = (k, cls, color = '#ffd27a') =>
-    `<polygon class="cb ${cls}" points="${tecla[k] || k}" fill="${color}"/>`
-
+  // brazo delgado y patita, con el mismo trazo del dibujo
   const brazo = (lado) => {
-    const s = lado === 'i' ? 1 : -1
     const x = (v) => (lado === 'i' ? v : 200 - v)
     return `
     <g class="cb cb-pata-${lado}">
-      <path d="M${x(64)} 136 C ${x(61)} 150, ${x(70)} 161, ${x(80)} 168" fill="none" stroke="${L}" stroke-width="20" stroke-linecap="round"/>
-      <path d="M${x(64)} 136 C ${x(61)} 150, ${x(70)} 161, ${x(80)} 168" fill="none" stroke="${PIEL}" stroke-width="13" stroke-linecap="round"/>
-      <ellipse cx="${x(80)}" cy="169" rx="12.5" ry="8.5" fill="${PIEL}" stroke="${L}" stroke-width="3.5"/>
-      <path d="M${x(76)} 173 L${x(76.5)} 168.5 M${x(81)} 174 L${x(81)} 169 M${x(85.5)} 173 L${x(85)} 168.5" stroke="${L}" stroke-width="2" stroke-linecap="round"/>
-      <ellipse cx="${x(77)}" cy="165.5" rx="4" ry="2" fill="#fff" opacity=".45" transform="rotate(${-15 * s} ${x(77)} 165.5)"/>
+      <path d="M${x(66)} 148 C ${x(67)} 155, ${x(72)} 160, ${x(79)} 164" fill="none" stroke="${L}" stroke-width="10" stroke-linecap="round"/>
+      <path d="M${x(66)} 148 C ${x(67)} 155, ${x(72)} 160, ${x(79)} 164" fill="none" stroke="${PIEL}" stroke-width="6.6" stroke-linecap="round"/>
+      <ellipse cx="${x(81)}" cy="166" rx="8.5" ry="5.6" fill="${PIEL}" stroke="${L}" stroke-width="1.8"/>
+      <path d="M${x(78.5)} 169 L${x(79)} 165.5 M${x(82.5)} 169.5 L${x(82.5)} 166" stroke="${L}" stroke-width="1.2" stroke-linecap="round"/>
     </g>`
   }
 
-  const ojo = (cx, lado) => `
-    <g class="cb cb-ojo">
-      <clipPath id="${id('ojo' + lado)}"><ellipse cx="${cx}" cy="90" rx="14" ry="16"/></clipPath>
-      <ellipse cx="${cx}" cy="90" rx="14" ry="16" fill="#fff"/>
-      <g clip-path="url(#${id('ojo' + lado)})">
-        <g class="cb cb-iris">
-          <ellipse cx="${cx + 1.5}" cy="95" rx="9.5" ry="11.5" fill="${L}"/>
-          <ellipse cx="${cx + 1.5}" cy="97" rx="5" ry="6" fill="#1d3a66"/>
-          <circle cx="${cx - 2}" cy="90.5" r="3.6" fill="#fff"/>
-          <circle cx="${cx + 5}" cy="100" r="1.7" fill="#fff"/>
-        </g>
-        <path d="M${cx - 16} 72 L${cx + 16} 72 L${cx + 16} 80 Q${cx} 75 ${cx - 16} 80 Z" fill="${PIEL}"/>
-        <ellipse cx="${cx}" cy="90" rx="14" ry="16" fill="url(#${id('ojosom')})"/>
+  // párpado para parpadear (el dibujo no trae ojos cerrados con la cara quieta)
+  const parpado = (cx, rx, lado) => `
+    <clipPath id="${id('oj' + lado)}"><ellipse cx="${cx}" cy="85" rx="${rx + 4}" ry="26"/></clipPath>
+    <g clip-path="url(#${id('oj' + lado)})">
+      <g class="cb cb-parpado">
+        <rect x="${cx - rx - 6}" y="20" width="${rx * 2 + 12}" height="84" fill="${PIEL}"/>
+        <path d="M${cx - rx - 2} 98 Q${cx} 106 ${cx + rx + 2} 98" fill="none" stroke="${L}" stroke-width="2.4"/>
       </g>
-      <path d="M${cx - 14} 80.5 Q${cx} 75 ${cx + 14} 80.5" fill="none" stroke="${L}" stroke-width="2.6" stroke-linecap="round"/>
-      <ellipse cx="${cx}" cy="90" rx="14" ry="16" fill="none" stroke="${L}" stroke-width="3.5"/>
     </g>`
 
-  const oreja = (lado) => {
-    const x = (v) => (lado === 'i' ? v : 200 - v)
-    return `
-    <g class="cb cb-oreja-${lado}">
-      <path d="M${x(78)} 60 Q${x(52)} 36 ${x(40)} 24 Q${x(36)} 54 ${x(56)} 84 Z" fill="${PIEL}" stroke="${L}" stroke-width="4" stroke-linejoin="round"/>
-      <path d="M${x(72)} 62 Q${x(54)} 44 ${x(45)} 35 Q${x(44)} 58 ${x(58)} 78 Z" fill="${OREJA}"/>
-      <path d="M${x(66)} 60 Q${x(55)} 50 ${x(49)} 44" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2.5" stroke-linecap="round"/>
-    </g>`
-  }
-
-  const cascoLado = (lado) => {
-    const x = (v) => (lado === 'i' ? v : 200 - v)
-    const rx = lado === 'i' ? 38 : 200 - 38 - 22
-    return `
-      <rect x="${lado === 'i' ? 53 : 200 - 53 - 9}" y="80" width="9" height="32" rx="4.5" fill="#1b2a44"/>
-      <rect x="${rx}" y="76" width="22" height="40" rx="10" fill="url(#${id('cup')})" stroke="#1b2f52" stroke-width="3"/>
-      <rect x="${rx + 4.5}" y="83" width="13" height="26" rx="6.5" fill="none" stroke="#ff8a1e" stroke-width="2.6"/>
-      <circle class="cb cb-led" cx="${x(49)}" cy="96" r="2.4" fill="#ffd27a"/>
-      <path d="M${x(42)} 84 Q${x(43)} 79 ${x(48)} 78.5" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-linecap="round"/>`
-  }
+  const cascoLado = (cx) => `
+      <ellipse cx="${cx}" cy="93" rx="6.5" ry="13.5" fill="#202b3f"/>
+      <ellipse cx="${cx < 100 ? cx - 3 : cx + 3}" cy="93" rx="8" ry="14.5" fill="url(#${id('cup')})" stroke="#1a2333" stroke-width="1.4"/>
+      <ellipse cx="${cx < 100 ? cx - 5 : cx + 5}" cy="87" rx="2.2" ry="5" fill="#fff" opacity=".28"/>
+      <circle class="cb cb-led" cx="${cx < 100 ? cx - 4 : cx + 4}" cy="101" r="1.4" fill="#ff9a3c"/>`
 
   return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" aria-hidden="true">
   <defs>
@@ -93,46 +71,29 @@ export default function chapoSvg(uid = 'c') {
       <stop offset="1" stop-color="#c84c05"/>
     </radialGradient>
     <radialGradient id="${id('borde')}" cx="50%" cy="50%" r="50%">
-      <stop offset=".78" stop-color="#7a2400" stop-opacity="0"/>
-      <stop offset="1" stop-color="#7a2400" stop-opacity=".45"/>
+      <stop offset=".8" stop-color="#7a2400" stop-opacity="0"/>
+      <stop offset="1" stop-color="#7a2400" stop-opacity=".4"/>
     </radialGradient>
-    <radialGradient id="${id('fondo')}" cx="50%" cy="62%" r="45%">
-      <stop offset="0" stop-color="#fff3d6" stop-opacity=".55"/>
+    <radialGradient id="${id('fondo')}" cx="50%" cy="48%" r="45%">
+      <stop offset="0" stop-color="#fff3d6" stop-opacity=".6"/>
       <stop offset="1" stop-color="#fff3d6" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="${id('espec')}" cx="50%" cy="50%" r="50%">
       <stop offset="0" stop-color="#fff" stop-opacity=".75"/>
       <stop offset="1" stop-color="#fff" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="${id('pantalla')}" cx="50%" cy="100%" r="70%">
-      <stop offset="0" stop-color="#9fe3ff" stop-opacity=".35"/>
-      <stop offset="1" stop-color="#9fe3ff" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="${id('cabeza')}" cx="40%" cy="30%" r="75%">
-      <stop offset="0" stop-color="#ecd0bb"/>
-      <stop offset=".6" stop-color="${PIEL}"/>
-      <stop offset="1" stop-color="#c99f84"/>
-    </radialGradient>
-    <linearGradient id="${id('ojosom')}" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2f5487" stop-opacity=".22"/>
-      <stop offset=".35" stop-color="#2f5487" stop-opacity="0"/>
-    </linearGradient>
     <linearGradient id="${id('cup')}" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#4b73ad"/>
-      <stop offset="1" stop-color="#22406e"/>
+      <stop offset="0" stop-color="#4a5670"/>
+      <stop offset="1" stop-color="#1f2838"/>
     </linearGradient>
-    <linearGradient id="${id('teclado')}" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#34496c"/>
-      <stop offset="1" stop-color="#18253c"/>
+    <linearGradient id="${id('alu')}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f1f3f7"/>
+      <stop offset=".6" stop-color="#d4d9e1"/>
+      <stop offset="1" stop-color="#aeb5c1"/>
     </linearGradient>
     <linearGradient id="${id('tk')}" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#55709c"/>
-      <stop offset="1" stop-color="#3a5279"/>
-    </linearGradient>
-    <linearGradient id="${id('rgb')}" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#ff8a1e"/>
-      <stop offset=".5" stop-color="#ffd27a"/>
-      <stop offset="1" stop-color="#7fd8ff"/>
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e6e9ef"/>
     </linearGradient>
     <filter id="${id('bl3')}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
     <filter id="${id('bl8')}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
@@ -142,73 +103,56 @@ export default function chapoSvg(uid = 'c') {
   <g clip-path="url(#${id('circ')})">
     <circle cx="100" cy="100" r="100" fill="url(#${id('orbe')})"/>
     <g class="cb cb-gira">
-      <ellipse cx="100" cy="30" rx="80" ry="22" fill="#fff" opacity=".22" filter="url(#${id('bl8')})"/>
-      <ellipse cx="100" cy="176" rx="60" ry="16" fill="#ffe0a8" opacity=".25" filter="url(#${id('bl8')})"/>
+      <ellipse cx="100" cy="30" rx="80" ry="22" fill="#fff" opacity=".2" filter="url(#${id('bl8')})"/>
+      <ellipse cx="100" cy="176" rx="60" ry="16" fill="#ffe0a8" opacity=".22" filter="url(#${id('bl8')})"/>
     </g>
-    <circle cx="100" cy="112" r="90" fill="url(#${id('fondo')})"/>
+    <circle cx="100" cy="98" r="90" fill="url(#${id('fondo')})"/>
 
-    <!-- notas de música que salen de los audífonos -->
-    <g class="cb cb-nota1"><path d="M160 84 L160 70 L168 67 L168 80" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="157.5" cy="84.5" rx="3.4" ry="2.6" fill="#fff"/><ellipse cx="165.5" cy="80.5" rx="3.4" ry="2.6" fill="#fff"/></g>
-    <g class="cb cb-nota2"><path d="M26 82 L26 70" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M26 70 Q31 72 32 77" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="23.5" cy="82.5" rx="3.4" ry="2.6" fill="#fff"/></g>
+    <!-- ondas de sonido: solo cuando escucha -->
+    <g class="cb-escucha" fill="none" stroke="#fff" stroke-width="2">
+      <circle class="cb cb-onda1" cx="100" cy="92" r="58"/>
+      <circle class="cb cb-onda2" cx="100" cy="92" r="58"/>
+      <circle class="cb cb-onda3" cx="100" cy="92" r="58"/>
+    </g>
 
-    <!-- sombra suave detrás de Chapo -->
-    <ellipse cx="100" cy="150" rx="62" ry="40" fill="#8a3200" opacity=".22" filter="url(#${id('bl8')})"/>
+    <ellipse cx="100" cy="150" rx="56" ry="34" fill="#8a3200" opacity=".2" filter="url(#${id('bl8')})"/>
 
-    <!-- cuerpo -->
-    <path d="M48 210 C50 172, 60 146, 84 131 L116 131 C140 146, 150 172, 152 210 Z" fill="${PIEL}" stroke="${L}" stroke-width="4" stroke-linejoin="round"/>
-    <ellipse cx="100" cy="160" rx="21" ry="26" fill="${CLARO}"/>
-    <ellipse cx="100" cy="135" rx="30" ry="6" fill="${L}" opacity=".18"/>
+    <!-- Chapo (dibujo original) con audífonos -->
+    <g class="cb cb-cabeza">
+      <image class="cb-cara" href="${NEUTRAL}" x="0" y="0" width="200" height="200" preserveAspectRatio="none"/>
+      <image class="cb cb-habla" href="${HABLA}" x="0" y="0" width="200" height="200" preserveAspectRatio="none"/>
+      <g class="cb-ojos">
+        ${parpado(75, 19.5, 'i')}
+        ${parpado(128.5, 20.5, 'd')}
+      </g>
+      <path d="M45 82 C41 45, 158 45, 154 82" fill="none" stroke="#1a2333" stroke-width="6" stroke-linecap="round"/>
+      <path d="M45 82 C41 45, 158 45, 154 82" fill="none" stroke="#4a5670" stroke-width="3" stroke-linecap="round"/>
+      <path d="M60 58 C80 48, 120 48, 140 58" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.2" stroke-linecap="round"/>
+      ${cascoLado(46)}
+      ${cascoLado(153)}
+    </g>
 
     <!-- teclado -->
-    <ellipse cx="100" cy="200" rx="92" ry="14" fill="#6a2200" opacity=".35" filter="url(#${id('bl3')})"/>
-    <polygon points="${kxl0},${ky0} ${kxr0},${ky0} ${kxr1},${ky1} ${kxl1},${ky1}" fill="url(#${id('teclado')})" stroke="#142039" stroke-width="3" stroke-linejoin="round"/>
-    <line x1="${kxl0 + 2}" y1="${ky0 + 1.5}" x2="${kxr0 - 2}" y2="${ky0 + 1.5}" stroke="#7d97c2" stroke-width="1.5" opacity=".7"/>
+    <ellipse cx="100" cy="203" rx="96" ry="12" fill="#5a1d00" opacity=".35" filter="url(#${id('bl3')})"/>
+    <polygon points="${kxl0},${ky0} ${kxr0},${ky0} ${kxr1},${ky1} ${kxl1},${ky1}" fill="url(#${id('alu')})" stroke="#9aa2b0" stroke-width="1.2" stroke-linejoin="round"/>
+    <line x1="${kxl0 + 1}" y1="${ky0 + .8}" x2="${kxr0 - 1}" y2="${ky0 + .8}" stroke="#fff" stroke-width="1.2"/>
     ${teclas.join('')}
-    ${brilla('1-2', 'cb-k-i')}
-    ${brilla('1-6', 'cb-k-d', '#9fe3ff')}
-    ${brilla('0-3', 'cb-k-a')}
-    ${brilla('0-7', 'cb-k-b', '#9fe3ff')}
-    ${brilla('2-4', 'cb-k-c')}
-    ${brilla(esp, 'cb-k-e', '#ffe2a8')}
-    <line class="cb cb-rgb" x1="${kxl1 + 6}" y1="${ky1 - 1.5}" x2="${kxr1 - 6}" y2="${ky1 - 1.5}" stroke="url(#${id('rgb')})" stroke-width="2.4" stroke-linecap="round"/>
+    <g class="cb-teclea">
+      ${luz('1-3', 'cb-k-i')}
+      ${luz('1-9', 'cb-k-d')}
+      ${luz('0-5', 'cb-k-a')}
+      ${luz('2-7', 'cb-k-b')}
+      ${luz('2-2', 'cb-k-c')}
+      ${luz(esp, 'cb-k-e')}
+    </g>
 
-    <!-- luz del teclado debajo de cada patita -->
-    <ellipse class="cb cb-k-i" cx="80" cy="176" rx="17" ry="6" fill="#ffd27a" filter="url(#${id('bl3')})"/>
-    <ellipse class="cb cb-k-d" cx="120" cy="176" rx="17" ry="6" fill="#9fe3ff" filter="url(#${id('bl3')})"/>
-    <!-- brazos y patitas tecleando -->
+    <!-- brazos y patitas -->
     ${brazo('i')}
     ${brazo('d')}
-
-    <!-- cabeza -->
-    <g class="cb cb-cabeza">
-      ${oreja('i')}
-      ${oreja('d')}
-      <ellipse cx="100" cy="91" rx="47" ry="43" fill="url(#${id('cabeza')})" stroke="${L}" stroke-width="4"/>
-      <path d="M78 58 Q100 50 122 58" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/>
-      <ellipse cx="100" cy="117" rx="23" ry="15" fill="${CLARO}"/>
-      <ellipse cx="64" cy="110" rx="8" ry="5" fill="#f79aa3" opacity=".55"/>
-      <ellipse cx="136" cy="110" rx="8" ry="5" fill="#f79aa3" opacity=".55"/>
-      ${ojo(80, 'i')}
-      ${ojo(120, 'd')}
-      <path d="M92 107 Q100 102.5 108 107 Q105 114.5 100 115.5 Q95 114.5 92 107 Z" fill="${L}"/>
-      <ellipse cx="97" cy="106.5" rx="2.6" ry="1.4" fill="#fff" opacity=".7"/>
-      <path class="cb cb-lengua" d="M103 120.5 Q104.5 130 110.5 127 Q112.5 122 108 119.5 Z" fill="#f2869a" stroke="${L}" stroke-width="2.2" stroke-linejoin="round"/>
-      <path d="M100 115.5 L100 119.5 M90.5 118 Q95 124 100 119.5 Q105 124 109.5 118" fill="none" stroke="${L}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-      <ellipse class="cb cb-luz" cx="100" cy="128" rx="50" ry="26" fill="url(#${id('pantalla')})"/>
-      <!-- audífonos -->
-      <path d="M50 94 C46 32, 154 32, 150 94" fill="none" stroke="#1b2f52" stroke-width="11" stroke-linecap="round"/>
-      <path d="M50 94 C46 32, 154 32, 150 94" fill="none" stroke="#3d62a0" stroke-width="6" stroke-linecap="round"/>
-      <path d="M62 56 C78 42, 122 42, 138 56" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/>
-      ${cascoLado('i')}
-      ${cascoLado('d')}
-      <!-- micrófono -->
-      <path d="M46 114 Q52 132 76 128" fill="none" stroke="#1b2f52" stroke-width="3.2" stroke-linecap="round"/>
-      <ellipse cx="79" cy="127.5" rx="4.6" ry="3.8" fill="#ff8a1e" stroke="#1b2f52" stroke-width="2"/>
-    </g>
   </g>
 
   <!-- volumen del círculo -->
   <circle cx="100" cy="100" r="100" fill="url(#${id('borde')})"/>
-  <ellipse cx="68" cy="40" rx="38" ry="18" fill="url(#${id('espec')})" opacity=".55" transform="rotate(-28 68 40)"/>
+  <ellipse cx="66" cy="36" rx="36" ry="16" fill="url(#${id('espec')})" opacity=".45" transform="rotate(-28 66 36)"/>
 </svg>`
 }

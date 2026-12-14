@@ -29,7 +29,7 @@ export default function ClienteInicio() {
   const [cargando, setCargando] = useState(true)
   const [pedidos, setPedidos] = useState([])
   const [domicilios, setDomicilios] = useState([])
-  const [demoMapa] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('demo_mapa') === '1')
+  const [demoMapa] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('demo_mapa'))
   const [sinLlegar, setSinLlegar] = useState([])
   const [pagos, setPagos] = useState([])
   const [pedidosMercadito, setPedidosMercadito] = useState([])

@@ -66,6 +66,8 @@ export default function FloatingSocialBar() {
 
   if (pathname?.startsWith('/admin') || pathname?.startsWith('/pos') || pathname?.startsWith('/bodega') || pathname?.startsWith('/pantalla')) return null;
   if (pathname === '/mercadito/carrito' || pathname === '/mercadito/checkout') return null;
+  // Seguimiento del repartidor: el mapa ocupa toda la pantalla y los botones lo tapaban.
+  if (pathname?.startsWith('/seguimiento')) return null;
 
   // El catálogo del Mercadito (/mercadito) tiene su propia barra fija de
   // carrito pegada abajo cuando hay artículos — subimos la barra social ahí

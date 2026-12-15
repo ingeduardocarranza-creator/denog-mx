@@ -208,7 +208,7 @@ export default function Seguimiento({ token, compacto = false }) {
   }
   if (!datos) return <div style={{ ...fondo, alignItems: 'center', justifyContent: 'center' }}>Cargando…</div>
 
-  const { estado, nombre, repartidor, etaMin, distanciaKm } = datos
+  const { estado, nombre, repartidor, etaMin, distanciaKm, articulos } = datos
   let titulo = 'Tu repartidor está en camino 🚚'
   let sub = repartidor
     ? (etaMin != null ? `Llega en aproximadamente ${etaMin} min` : 'Ya viene hacia ti')
@@ -256,6 +256,18 @@ export default function Seguimiento({ token, compacto = false }) {
         <div style={{ fontSize: 15, color: '#7a6a5a', marginTop: 6 }}>{sub}</div>
         {repartidor && distanciaKm != null && distanciaKm >= 0.15 && (
           <div style={{ marginTop: 12, fontSize: 13, color: '#a08a76' }}>A {distanciaKm} km de tu domicilio</div>
+        )}
+        {articulos > 0 && (
+          <div style={{ marginTop: 8, fontSize: 13, color: '#a08a76' }}>📦 Tu pedido de Denog USA Compras · {articulos} {articulos === 1 ? 'artículo' : 'artículos'}</div>
+        )}
+        {estado === 'en_camino' && (
+          <a
+            href={`https://wa.me/526625486432?text=${encodeURIComponent(`Hola, soy ${nombre || 'cliente'}. Sobre mi pedido que va en camino: `)}`}
+            target="_blank" rel="noopener noreferrer"
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 14, minHeight: 48, borderRadius: 14, background: '#25D366', color: '#fff', fontWeight: 800, fontSize: 15, textDecoration: 'none' }}
+          >
+            💬 Escribir al repartidor por WhatsApp
+          </a>
         )}
       </div>
     </div>

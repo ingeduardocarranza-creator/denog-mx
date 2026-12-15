@@ -38,7 +38,7 @@ export async function GET(_req, { params }) {
 
   const { data: d } = await supabase
     .from('domicilios')
-    .select('estado, lat, lng, repartidor_lat, repartidor_lng, repartidor_ubicacion_at, cliente_id')
+    .select('estado, lat, lng, repartidor_lat, repartidor_lng, repartidor_ubicacion_at, cliente_id, es_externo, entrega_ids, items_tienda')
     .eq('seguimiento_token', token)
     .maybeSingle()
   if (!d) return NextResponse.json({ ok: false, mensaje: 'No encontramos este domicilio' }, { status: 404 })
@@ -67,5 +67,14 @@ export async function GET(_req, { params }) {
 
   const ruta = repartidor && destino ? await obtenerRuta(repartidor, destino) : null
 
-  return NextResponse.json({ ok: true, estado: d.estado, nombre, destino, repartidor, etaMin, distanciaKm, ruta })
+  // Cuántos artículos lleva este domicilio (mismo criterio que el aviso de WhatsApp).
+  let articulos = 0
+  if (d.es_externo) {
+    articulos = (d.items_tienda || []).reduce((s, i) => s + Number(i.cantidad || 1), 0)
+  } else if (d.entrega_ids?.length && d.cliente_id) {
+    const { data: ped } = await supabase.from('pedidos').select('cantidad').eq('cliente_id', d.cliente_id).in('entrega_id', d.entrega_ids)
+    articulos = (ped || []).reduce((s, p) => s + Number(p.cantidad || 1), 0)
+  }
+
+  return NextResponse.json({ ok: true, estado: d.estado, nombre, destino, repartidor, etaMin, distanciaKm, ruta, articulos })
 }

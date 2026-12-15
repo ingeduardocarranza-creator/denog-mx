@@ -152,11 +152,13 @@ export default function Seguimiento({ token, compacto = false }) {
     const aPos = [datos.repartidor.lng, datos.repartidor.lat]
     if (!m.rep) {
       const img = document.createElement('img')
-      img.src = '/assets/portada/caminar.webp'
-      img.style.cssText = 'width:76px;height:76px;object-fit:contain;filter:drop-shadow(0 5px 5px rgba(0,0,0,.3));pointer-events:none'
+      img.src = '/assets/portada/chapo-moto.webp'
+      img.style.cssText = 'width:96px;height:96px;object-fit:contain;filter:drop-shadow(0 5px 5px rgba(0,0,0,.3));pointer-events:none'
       m.rep = new L.Marker({ element: img, anchor: 'bottom' }).setLngLat(aPos).addTo(m.map)
       m.actual = aPos
     }
+    // Chapo en moto mira a la izquierda: si va hacia el este se voltea.
+    m.rep.getElement().style.transform = dest[0] > aPos[0] ? 'scaleX(-1)' : 'none'
     const desde = m.actual
     const DUR = token === 'demo' ? 1000 : 7000
     const t0 = performance.now()

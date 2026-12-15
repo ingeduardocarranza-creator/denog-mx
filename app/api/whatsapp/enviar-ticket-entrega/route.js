@@ -12,7 +12,7 @@ const supabase = createClient(
   { auth: { persistSession: false } }
 )
 
-// POST /api/whatsapp/enviar-ticket-entrega   { cliente_id }
+// POST /api/whatsapp/enviar-ticket-entrega   { cliente_id, domicilio_id? }
 // Para cuando alguien recoge un pedido que ya estaba pagado (sin cobro
 // nuevo): manda un ticket armado con lo último que se marcó "Entregado"
 // para ese cliente, en vez de partir de una transacción real.
@@ -27,6 +27,8 @@ export async function POST(req) {
   try {
     const resultado = await enviarTicketDeEntregaPorWhatsapp(supabase, {
       clienteId,
+      // Si viene de un domicilio, el ticket sale de ese domicilio.
+      domicilioId: body?.domicilio_id || null,
       enviadoPor: sesion?.id || null,
       // "Te atendió" en el ticket: por default, quien está mandando el
       // ticket ahora mismo (nombre viene ya en la sesión); se puede mandar

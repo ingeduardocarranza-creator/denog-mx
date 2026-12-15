@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { requerirStaff, requerirDuenoOStaff } from '@/lib/auth/session'
+import { cobrosAnteriores } from '@/lib/domicilios/cobroAnterior'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -81,6 +82,17 @@ export async function GET(req) {
       }
     })
   )
+
+  // Para el personal: cuánto se cobró de envío la vez pasada a esa misma
+  // dirección, para cobrar igual sin buscarlo (ver lib/domicilios/cobroAnterior).
+  if (!cliente_id) {
+    try {
+      const anteriores = await cobrosAnteriores(supabase, data)
+      for (const d of domiciliosConProductos) d.cobro_anterior = anteriores[d.id] || null
+    } catch (e) {
+      console.error('[domicilios/listar] cobro anterior', e)
+    }
+  }
 
   return NextResponse.json({ ok: true, domicilios: domiciliosConProductos })
 }

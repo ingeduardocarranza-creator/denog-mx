@@ -17,7 +17,7 @@ function Bloque({ icono, titulo, items, color }) {
 function Mensaje({ titulo, m }) {
   return (
     <div style={{ border: `2px solid ${MORADO}`, borderRadius: 18, padding: '14px 16px', background: 'rgba(124,92,255,0.07)', marginBottom: 14 }}>
-      <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 1.5, color: MORADO }}>🤖 {titulo}</div>
+      <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 1.5, color: MORADO }}>🐶 {titulo}</div>
       {m.saludo && <div style={{ fontSize: 20, fontWeight: 900, marginTop: 6, lineHeight: 1.3 }}>{m.saludo}</div>}
       <Bloque icono="🌟" titulo="LO MEJOR" items={m.excelente} color="#3f7a00" />
       <Bloque icono="🎯" titulo="PARA SUBIR DE NIVEL" items={m.mejorar} color="#d97706" />
@@ -42,23 +42,23 @@ export function TarjetaCoach({ esAdmin }) {
     return () => { vivo = false; clearInterval(t) }
   }, [])
   if (!d) return null
-  if (esAdmin) return d.admin_manana ? <Mensaje titulo="JARVIS · TU PLAN DEL DÍA" m={d.admin_manana} /> : null
+  if (esAdmin) return d.admin_manana ? <Mensaje titulo="CHAPO · TU PLAN DEL DÍA" m={d.admin_manana} /> : null
   return (
     <>
-      {d.cierre && <Mensaje titulo="JARVIS · CÓMO TERMINASTE TU TURNO" m={d.cierre} />}
-      {d.arranque && !d.cierre && <Mensaje titulo="JARVIS · TU RETO DE HOY" m={d.arranque} />}
+      {d.cierre && <Mensaje titulo="CHAPO · CÓMO TERMINASTE TU TURNO" m={d.cierre} />}
+      {d.arranque && !d.cierre && <Mensaje titulo="CHAPO · TU RETO DE HOY" m={d.arranque} />}
     </>
   )
 }
 
-// Para el admin: la retroalimentación que Jarvis dio a cada colaborador al cerrar turno.
+// Para el admin: la retroalimentación que Chapo dio a cada colaborador al cerrar turno.
 export function CierresEquipo({ tarjeta }) {
   const [c, setC] = useState(null)
   useEffect(() => { fetch('/api/jarvis/coach?equipo=1').then(r => r.json()).then(j => j?.ok && setC(j.cierres)).catch(() => {}) }, [])
   if (!c?.length) return null
   return (
     <div style={{ ...tarjeta, marginTop: 14 }}>
-      <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 1.5, color: MORADO, marginBottom: 8 }}>🤖 RETROALIMENTACIÓN DE JARVIS AL CERRAR TURNO</div>
+      <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 1.5, color: MORADO, marginBottom: 8 }}>🐶 RETROALIMENTACIÓN DE CHAPO AL CERRAR TURNO</div>
       {c.map(x => (
         <div key={x.usuario_id + x.fecha} style={{ borderTop: '1px solid rgba(42,33,24,0.1)', paddingTop: 8, marginTop: 8 }}>
           <div style={{ fontSize: 14, fontWeight: 900 }}>{x.nombre} · {x.fecha}</div>

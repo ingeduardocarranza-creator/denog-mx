@@ -202,6 +202,10 @@ export default function PorAprobar({ embebido = false }) {
     if (!pendiente_aprobacion) {
       if (!config.tipo_cambio) { setDatosAbiertos(true); alert('Ingresa el tipo de cambio del día antes de aprobar.'); return }
       if (!config.entrega_id) { setDatosAbiertos(true); alert('Selecciona la entrega antes de aprobar.'); return }
+      // Registrar en una entrega que ya pasó es válido (ventas atrasadas), pero
+      // se confirma para no mandarlo ahí por error.
+      const ent = entregas.find(x => String(x.id) === String(config.entrega_id))
+      if (ent && ent.estado !== 'futura' && !confirm(`La entrega del ${fmtEntrega(ent)} ya está entregada. ¿Registrar este pedido en esa entrega?`)) return
     }
     setGuardandoId(p.id)
     const { cant, venta, usd, costo_mxn, utilidad } = calcular(p)
@@ -445,8 +449,11 @@ export default function PorAprobar({ embebido = false }) {
                 <label style={lbl}>Entrega</label>
                 <Campo as="select" value={config.entrega_id} onChange={e => setConfig(c => ({ ...c, entrega_id: e.target.value }))}>
                   <option value="">— Selecciona la fecha de entrega —</option>
-                  {entregas.filter(e => e.estado === 'futura').map(e => (
-                    <option key={e.id} value={e.id} style={{ background: 'var(--sup)' }}>{fmtEntrega(e)}</option>
+                  {/* Todas las entregas, de la más reciente a la más antigua. Las que
+                      ya pasaron se pueden elegir para registrar ventas atrasadas;
+                      al aprobar se pide confirmación (ver guardar). */}
+                  {[...entregas].sort((a, b) => String(b.fecha_entrega).localeCompare(String(a.fecha_entrega))).map(e => (
+                    <option key={e.id} value={e.id} style={{ background: 'var(--sup)' }}>{fmtEntrega(e)}{e.estado !== 'futura' ? ' · ya entregada' : ''}</option>
                   ))}
                 </Campo>
               </div>

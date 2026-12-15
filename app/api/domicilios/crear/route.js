@@ -1,8 +1,9 @@
 import { calcularDistanciaTienda } from '@/lib/domicilios/distancia'
 import { createClient } from '@supabase/supabase-js'
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { requerirStaff, requerirDuenoOStaff } from '@/lib/auth/session'
 import { registrarComisionDomicilio } from '@/lib/jarvis/comisiones'
+import { avisarDomicilioNuevo } from '@/lib/push/enviar'
 import { geocodificar, dentroDeHermosillo } from '@/lib/domicilios/geocodificar'
 
 const supabase = createClient(
@@ -97,6 +98,8 @@ export async function POST(req) {
       .single()
 
     if (error) return NextResponse.json({ ok: false, mensaje: error.message })
+    // Aviso al teléfono del equipo (app). Corre después de responder.
+    after(() => avisarDomicilioNuevo(supabase, data))
     if (es_externo && venta_propia === true) {
       const quien = requerirStaff(req)
       if (quien?.rol === 'vendedor' || quien?.rol === 'admin') {

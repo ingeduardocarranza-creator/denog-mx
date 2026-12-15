@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import BuscadorDireccion from './BuscadorDireccion'
 import FechaHorario from './FechaHorario'
+import ConfirmarPunto from './ConfirmarPunto'
 
 // Datos de entrega del domicilio, ordenados en grupos (compartido por admin y
 // POS): buscador de dirección, calle y colonia, referencias, contacto, día y
@@ -72,17 +73,27 @@ export default function CamposRutaDomicilio({ form, onChange, ocultarContacto = 
   return (
     <div style={{ marginBottom: 10 }}>
       <div style={{ ...grupo, marginTop: 4 }}>📍 Dirección</div>
+      {/* El buscador solo propone el punto: hay que confirmarlo en el mapa (lat_ok). */}
       <BuscadorDireccion onSelect={(l) => onChange({
-        direccion: l.direccion || direccion, colonia: l.colonia || colonia, lat: l.lat, lng: l.lng,
-        lat_ok: `${l.direccion || direccion}|${l.colonia || colonia}`,
+        direccion: l.direccion || direccion, colonia: l.colonia || colonia, lat: l.lat, lng: l.lng, lat_ok: '',
+        ...(l.codigo_postal ? { codigo_postal: l.codigo_postal } : {}),
       })} />
       <div style={par}>
         {campo('Calle y número *', 'direccion', 'Blvd. Morelos #432')}
         {campo('Colonia *', 'colonia', 'Villa del Real')}
+        <div>
+          <label style={lbl}>Código postal</label>
+          <input type="text" inputMode="numeric" maxLength={5} value={form.codigo_postal || ''} placeholder="83000"
+            onChange={(e) => onChange({ codigo_postal: e.target.value.replace(/\D/g, '').slice(0, 5) })} style={inp} />
+        </div>
         {campo('Entre calles', 'entre_calles', 'Pino y Cedro')}
         {campo('Referencias', 'referencias', 'Casa azul, portón negro')}
       </div>
       {campo('Instrucciones de acceso', 'instrucciones_acceso', 'Tocar timbre, dejar con el guardia…')}
+      <ConfirmarPunto lat={form.lat} lng={form.lng} confirmado={!!pin}
+        direccion={direccion} colonia={colonia} cp={form.codigo_postal} entre_calles={form.entre_calles}
+        onConfirmar={(p) => onChange({ lat: p.lat, lng: p.lng, lat_ok: `${direccion}|${colonia}` })}
+        onMover={() => onChange({ lat_ok: '' })} />
 
       {!ocultarContacto && (<>
       <div style={grupo}>📞 Contacto</div>

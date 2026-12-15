@@ -38,7 +38,7 @@ function BloqueComision({ esAdmin, quien, setQuien, ventaPropia, setVentaPropia,
   return (
     <div style={{ background: 'var(--w05)', border: '1px solid var(--w10)', borderRadius: 16, padding: 14 }}>
       <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 2 }}>🤝 ¿De quién es el cliente?</div>
-      <div style={{ fontSize: 11, opacity: .6, marginBottom: 10 }}>Si fue venta con comisión, se aprueba después en Jarvis → Comisiones.</div>
+      <div style={{ fontSize: 11, opacity: .6, marginBottom: 10 }}>Si fue venta con comisión, se aprueba después en Chapo → Comisiones.</div>
       <div style={{ display: 'flex', gap: 8 }}>
         {opcion('normal', '🏬', 'De la tienda', 'Sin comisión')}
         {!esAdmin && opcion('mio', '🙋', 'Es mío', 'Comisión para mí')}
@@ -124,7 +124,7 @@ export default function TiendaTienda({
   const [clientePickerOpen, setClientePickerOpen] = useState(false);
   const [clienteQuery, setClienteQuery] = useState('');
 
-  const domFormVacio = { nombre: '', telefono: '', direccion: '', colonia: '', referencias: '', entre_calles: '', instrucciones_acceso: '', exige_hora: false, hora_exacta: '', lat: '', lng: '', lat_ok: '', fecha_preferida: '', horario: '', costo_envio: '', forma_pago: 'contra_entrega', pago_anticipado: '', metodo_pago_ant: 'Transferencia', notas: '' }
+  const domFormVacio = { nombre: '', telefono: '', direccion: '', colonia: '', referencias: '', entre_calles: '', instrucciones_acceso: '', exige_hora: false, hora_exacta: '', lat: '', lng: '', lat_ok: '', codigo_postal: '', fecha_preferida: '', horario: '', costo_envio: '', forma_pago: 'contra_entrega', pago_anticipado: '', metodo_pago_ant: 'Transferencia', notas: '' }
   const [modalDom, setModalDom] = useState(false)
   const [domForm, setDomForm] = useState(domFormVacio)
   const [agendando, setAgendando] = useState(false)
@@ -157,6 +157,9 @@ export default function TiendaTienda({
   const agendarDomicilio = async () => {
     if (!domForm.nombre || !domForm.telefono || !domForm.direccion || !domForm.colonia || !domForm.fecha_preferida || !domForm.horario || !domForm.costo_envio) {
       alert('Completa todos los campos obligatorios'); return
+    }
+    if (domForm.lat_ok !== `${domForm.direccion}|${domForm.colonia}` || domForm.lat === '' || domForm.lng === '') {
+      alert('Confirma el punto exacto en el mapa (mueve el mapa hasta la casa y toca Confirmar este punto)'); return
     }
     setAgendando(true)
     const { lineas } = calcularTotalesCarrito(cart, { tipo: null, valor: 0 })

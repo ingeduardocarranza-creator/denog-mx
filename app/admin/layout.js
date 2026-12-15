@@ -22,7 +22,7 @@ import { useTema } from '../../lib/tema'
 
 // Accesos fijos de HOY: lo que se usa todos los días, siempre a la mano.
 const fijos = [
-  { label: 'Jarvis · Mis misiones', icon: '🎯', href: '/admin/jarvis', ancho: true },
+  { label: 'Chapo · Mis misiones', icon: '🐶', href: '/admin/jarvis', ancho: true },
   { label: 'Punto de venta', icon: '🏪', href: '/admin/punto-venta' },
   { label: 'Domicilios',     icon: '🚚', href: '/admin/domicilios', badgeKey: 'domicilios' },
   { label: 'Empacado',       icon: '📦', href: '/admin/empacado' },

@@ -25,6 +25,23 @@ const formatearFechaCorta = (fecha) => {
   return `${d.getDate()} ${meses[d.getMonth()]} ${d.getFullYear()}`
 }
 
+// Marca como entregado lo de una entrega y AVISA si el servidor se negó.
+// Antes la respuesta se ignoraba: si se negaba (p. ej. por saldo), el
+// domicilio quedaba "entregado" pero sus pedidos no, y el ticket de entrega
+// salía con menos artículos de los que el cliente recibió.
+async function marcarEntregaEntregada(cliente_id, entrega_id) {
+  try {
+    const res = await fetch('/api/pedidos/actualizar-estado', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cliente_id, entrega_id, estado: 'Entregado' })
+    })
+    const dat = await res.json().catch(() => null)
+    return dat?.ok ? null : (dat?.mensaje || 'No se pudo marcar como entregado.')
+  } catch {
+    return 'No se pudo marcar como entregado (sin conexión).'
+  }
+}
+
 export default function PuntoDeVenta() {
 
   const [turnoEstado, setTurnoEstado] = useState('cargando')
@@ -45,7 +62,7 @@ export default function PuntoDeVenta() {
   const [pagoDomicilio, setPagoDomicilio] = useState({ metodo1: 'Efectivo', monto1: '', recibido1: '', metodo2: 'Transferencia', mostrar2: false, recibido2: '' })
   const [domiciliosBadge, setDomiciliosBadge] = useState(0)
   const [mostrarFormDom, setMostrarFormDom] = useState(false)
-  const [formNuevo, setFormNuevo] = useState({ cliente_id: '', direccion: '', colonia: '', referencias: '', celular_contacto: '', celular_contacto_adicional: '', fecha_preferida: '', horario: '', notas: '', entre_calles: '', recibe_nombre: '', instrucciones_acceso: '', hora_exacta: '', direccion_id: '', lat: '', lng: '', lat_ok: '' })
+  const [formNuevo, setFormNuevo] = useState({ cliente_id: '', direccion: '', colonia: '', referencias: '', celular_contacto: '', celular_contacto_adicional: '', fecha_preferida: '', horario: '', notas: '', entre_calles: '', recibe_nombre: '', instrucciones_acceso: '', hora_exacta: '', direccion_id: '', lat: '', lng: '', lat_ok: '', codigo_postal: '' })
   // Direcciones guardadas del cliente elegido -- mismo criterio que
   // app/admin/domicilios/page.js, para que las dos pantallas de agendar un
   // domicilio se vean y se comporten igual ("no debe ser diferente").
@@ -211,18 +228,21 @@ const horariosDelDia = (f) => {
       celular_contacto: d.celular_contacto || f.celular_contacto,
       entre_calles: d.entre_calles || '', recibe_nombre: d.recibe_nombre || '', instrucciones_acceso: d.instrucciones_acceso || '',
       direccion_id: d.id,
-      lat: d.lat ?? '', lng: d.lng ?? '', lat_ok: d.lat != null ? `${d.direccion || ''}|${d.colonia || ''}` : '',
+      lat: d.lat ?? '', lng: d.lng ?? '', lat_ok: d.lat != null ? `${d.direccion || ''}|${d.colonia || ''}` : '', codigo_postal: d.codigo_postal || '',
     }))
   }
 
   const elegirDireccionNuevaDom = () => {
     setDireccionSeleccionadaIdDom('nueva')
-    setFormNuevo(f => ({ ...f, direccion: '', colonia: '', referencias: '', entre_calles: '', recibe_nombre: '', instrucciones_acceso: '', direccion_id: '', lat: '', lng: '', lat_ok: '' }))
+    setFormNuevo(f => ({ ...f, direccion: '', colonia: '', referencias: '', entre_calles: '', recibe_nombre: '', instrucciones_acceso: '', direccion_id: '', lat: '', lng: '', lat_ok: '', codigo_postal: '' }))
   }
 
   const crearDomicilio = async () => {
     if (!formNuevo.cliente_id || entregasSeleccionadasDom.length === 0 || !formNuevo.direccion || !formNuevo.colonia || !formNuevo.fecha_preferida || !formNuevo.horario) {
       alert('Llena todos los campos obligatorios'); return
+    }
+    if (formNuevo.lat_ok !== `${formNuevo.direccion}|${formNuevo.colonia}` || formNuevo.lat === '' || formNuevo.lng === '') {
+      alert('Confirma el punto exacto en el mapa (mueve el mapa hasta la casa y toca Confirmar este punto)'); return
     }
     setGuardandoDom(true)
     const subtotal = entregasSeleccionadasDom.reduce((s, e) => s + e.total, 0)
@@ -256,13 +276,14 @@ const horariosDelDia = (f) => {
           entre_calles: formNuevo.entre_calles, recibe_nombre: formNuevo.recibe_nombre, instrucciones_acceso: formNuevo.instrucciones_acceso,
           lat: formNuevo.lat_ok === `${formNuevo.direccion}|${formNuevo.colonia}` && formNuevo.lat !== '' ? Number(formNuevo.lat) : null,
           lng: formNuevo.lat_ok === `${formNuevo.direccion}|${formNuevo.colonia}` && formNuevo.lng !== '' ? Number(formNuevo.lng) : null,
+          codigo_postal: formNuevo.codigo_postal || null,
         })
       })
     }
     setGuardandoDom(false)
     setMostrarFormDom(false)
     setEntregasSeleccionadasDom([])
-    setFormNuevo({ cliente_id: '', direccion: '', colonia: '', referencias: '', celular_contacto: '', celular_contacto_adicional: '', fecha_preferida: '', horario: '', notas: '', entre_calles: '', recibe_nombre: '', instrucciones_acceso: '', hora_exacta: '', direccion_id: '', lat: '', lng: '', lat_ok: '' })
+    setFormNuevo({ cliente_id: '', direccion: '', colonia: '', referencias: '', celular_contacto: '', celular_contacto_adicional: '', fecha_preferida: '', horario: '', notas: '', entre_calles: '', recibe_nombre: '', instrucciones_acceso: '', hora_exacta: '', direccion_id: '', lat: '', lng: '', lat_ok: '', codigo_postal: '' })
     setPedidosClienteDom([])
     setAnticiposClienteDom([])
     setDireccionesClienteDom([])
@@ -334,11 +355,17 @@ const horariosDelDia = (f) => {
     const totalAPagar = getTotalAPagarDom(d)
 
     if (totalAPagar === 0) {
+      const fallas = []
       for (const entrega_id of (d.entrega_ids || [])) {
-        await fetch('/api/pedidos/actualizar-estado', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ cliente_id: d.cliente_id, entrega_id, estado: 'Entregado' })
-        })
+        const falla = await marcarEntregaEntregada(d.cliente_id, entrega_id)
+        if (falla) fallas.push(falla)
+      }
+      // Si algo no se pudo marcar, NO se cierra el domicilio ni se manda un
+      // ticket incompleto: se avisa para revisarlo.
+      if (fallas.length > 0) {
+        alert('⚠️ No se cerró el domicilio: ' + fallas.join(' '))
+        cargarDomicilios()
+        return
       }
       await fetch('/api/domicilios/actualizar', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -348,7 +375,7 @@ const horariosDelDia = (f) => {
       // necesita su evidencia de entrega. Se manda el ticket de entrega solo.
       if (d.cliente_id) {
         setEnvioTicketEstado(null)
-        setTicketListo({ clienteId: d.cliente_id, modo: 'modo1', telefono: '', mensajeWhatsapp: '', transaccionId: null, ticketDeEntrega: true })
+        setTicketListo({ clienteId: d.cliente_id, domicilioId: d.id, modo: 'modo1', telefono: '', mensajeWhatsapp: '', transaccionId: null, ticketDeEntrega: true })
       }
       setCobrandoDomicilio(null)
       setPagoDomicilio({ metodo1: 'Efectivo', monto1: '', recibido1: '', metodo2: 'Transferencia', mostrar2: false, recibido2: '' })
@@ -403,6 +430,7 @@ const horariosDelDia = (f) => {
       restante -= aplicarEnvio
     }
 
+    const fallasEntrega = []
     for (let i = 0; i < (d.entrega_ids || []).length; i++) {
       const entrega_id = d.entrega_ids[i]
       const prodsEnt = (d.productos_detalle || []).filter(p => p.entrega_id === entrega_id)
@@ -419,10 +447,11 @@ const horariosDelDia = (f) => {
       // `continue` que había aquí dejaba sin marcar los bloques que el
       // anticipo ya cubría.
       if (aplicar > 0) await cobrar(aplicar, { cliente_id: d.cliente_id, entrega_id })
-      await fetch('/api/pedidos/actualizar-estado', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cliente_id: d.cliente_id, entrega_id, estado: 'Entregado' })
-      })
+      const falla = await marcarEntregaEntregada(d.cliente_id, entrega_id)
+      if (falla) fallasEntrega.push(falla)
+    }
+    if (fallasEntrega.length > 0) {
+      alert('⚠️ El cobro quedó, pero no se pudo marcar todo como entregado: ' + fallasEntrega.join(' '))
     }
 
     // El folio se pide hasta aquí: cuando el cobro ya quedó. Si algo tronó a
@@ -772,7 +801,7 @@ const horariosDelDia = (f) => {
         : await fetch('/api/whatsapp/enviar-ticket-entrega', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ cliente_id: ticket.clienteId }),
+            body: JSON.stringify({ cliente_id: ticket.clienteId, domicilio_id: ticket.domicilioId || null }),
           });
       const data = await res.json();
       setEnvioTicketEstado(data.ok ? 'ok' : 'error');
@@ -1643,11 +1672,18 @@ const horariosDelDia = (f) => {
                         {d.estado === 'pendiente' && (
                           <div>
                             <div style={{ color: 'var(--w40)', fontSize: 10, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>Elige el costo de envío</div>
+                            {d.cobro_anterior && (
+                              <div style={{ color: 'var(--tinta)', fontSize: 12, marginBottom: 8, padding: '6px 10px', borderRadius: 8, background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.25)' }}>
+                                🔁 La vez pasada a esta dirección se cobró <strong>{fmtDom(d.cobro_anterior.costo_envio)}</strong>{d.cobro_anterior.fecha ? ` (${fmtFechaDom(d.cobro_anterior.fecha)})` : ''}
+                              </div>
+                            )}
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
                               {[{ monto: 50, label: 'Zona corta · 0-5 km', color: 'var(--verde)', bg: 'rgba(16,185,129,0.1)', border: 'rgba(16,185,129,0.2)' },
-                                { monto: 70, label: 'Zona larga · 5.1+ km', color: '#818cf8', bg: 'rgba(99,102,241,0.1)', border: 'rgba(99,102,241,0.2)' }].map(op => (
+                                { monto: 70, label: 'Zona larga · 5.1+ km', color: '#818cf8', bg: 'rgba(99,102,241,0.1)', border: 'rgba(99,102,241,0.2)' },
+                                ...(d.cobro_anterior && d.cobro_anterior.costo_envio > 0 && ![50, 70].includes(d.cobro_anterior.costo_envio)
+                                  ? [{ monto: d.cobro_anterior.costo_envio, label: 'Igual que la vez pasada', color: 'var(--verde)', bg: 'rgba(16,185,129,0.1)', border: 'rgba(16,185,129,0.2)' }] : [])].map(op => (
                                 <button key={op.monto} onClick={() => confirmarCostoDomicilio(d, op.monto)}
-                                  style={{ background: op.bg, border: `1px solid ${op.border}`, borderRadius: 10, padding: 12, cursor: 'pointer' }}>
+                                  style={{ background: op.bg, border: d.cobro_anterior?.costo_envio === op.monto ? `2px solid ${op.color}` : `1px solid ${op.border}`, borderRadius: 10, padding: 12, cursor: 'pointer' }}>
                                   <div style={{ color: op.color, fontSize: 20, fontWeight: 800 }}>${op.monto}</div>
                                   <div style={{ color: 'var(--w40)', fontSize: 10 }}>{op.label}</div>
                                 </button>

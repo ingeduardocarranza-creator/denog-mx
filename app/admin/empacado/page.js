@@ -454,6 +454,16 @@ export default function Empacado() {
   const cancelarPedido = async (p) => {
     const data = await actualizarPedido(p, { estado: 'Cancelado' })
     if (data.ok) quitarDeLista(p.id)
+    return data
+  }
+  // Pendientes: el pedido ya no va a llegar o se canceló en el camino.
+  // Se pide confirmación en la misma fila antes de marcarlo Cancelado.
+  const [confirmarCancelar, setConfirmarCancelar] = useState(null) // { id, guardando, error }
+  const confirmarCancelacion = async (row) => {
+    setConfirmarCancelar({ id: row.id, guardando: true, error: '' })
+    const data = await cancelarPedido(row)
+    if (data?.ok) setConfirmarCancelar(null)
+    else setConfirmarCancelar({ id: row.id, guardando: false, error: data?.mensaje || 'No se pudo cancelar. Intenta de nuevo.' })
   }
   const pasarASiguienteEntrega = async (p) => {
     if (!siguienteEntrega) return
@@ -1070,10 +1080,33 @@ export default function Empacado() {
                       </div>
                     </div>
                   </div>
-                  <button onClick={() => togglePendiente(row)}
-                    style={{ background: 'var(--w07)', color: 'var(--w70)', border: '1px solid var(--w20)', borderRadius: 10, padding: '11px 16px', fontSize: 14, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                    ↩ Regresar a lista
-                  </button>
+                  {confirmarCancelar?.id === row.id ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8, flex: 'none' }}>
+                      <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--rojo)' }}>¿Cancelar este pedido? Ya no se entregará.</div>
+                      <div style={{ display: 'flex', gap: 10 }}>
+                        <button onClick={() => setConfirmarCancelar(null)} disabled={confirmarCancelar.guardando}
+                          style={{ background: 'transparent', color: 'var(--w60)', border: '1px solid var(--w20)', borderRadius: 10, padding: '11px 16px', fontSize: 14, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                          No
+                        </button>
+                        <button onClick={() => confirmarCancelacion(row)} disabled={confirmarCancelar.guardando}
+                          style={{ background: 'rgba(239,68,68,0.14)', color: 'var(--rojo)', border: '1px solid rgba(239,68,68,0.5)', borderRadius: 10, padding: '11px 16px', fontSize: 14, fontWeight: 700, cursor: confirmarCancelar.guardando ? 'wait' : 'pointer', opacity: confirmarCancelar.guardando ? 0.6 : 1, whiteSpace: 'nowrap' }}>
+                          {confirmarCancelar.guardando ? 'Cancelando…' : 'Sí, cancelar'}
+                        </button>
+                      </div>
+                      {confirmarCancelar.error && <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--rojo)' }}>{confirmarCancelar.error}</div>}
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', gap: 10, flex: 'none', flexWrap: 'wrap' }}>
+                      <button onClick={() => togglePendiente(row)}
+                        style={{ background: 'var(--w07)', color: 'var(--w70)', border: '1px solid var(--w20)', borderRadius: 10, padding: '11px 16px', fontSize: 14, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                        ↩ Regresar a lista
+                      </button>
+                      <button onClick={() => setConfirmarCancelar({ id: row.id, guardando: false, error: '' })}
+                        style={{ background: 'rgba(239,68,68,0.14)', color: 'var(--rojo)', border: '1px solid rgba(239,68,68,0.5)', borderRadius: 10, padding: '11px 16px', fontSize: 14, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                        🚫 Cancelado
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

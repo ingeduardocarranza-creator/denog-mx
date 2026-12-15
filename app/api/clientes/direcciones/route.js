@@ -65,11 +65,13 @@ export async function POST(req) {
 }
 
 export async function PATCH(req) {
-  const { id, cliente_id, alias, direccion, colonia, referencias, celular_contacto, entre_calles, instrucciones_acceso, codigo_postal } = await req.json()
+  const { id, cliente_id, alias, direccion, colonia, referencias, celular_contacto, entre_calles, instrucciones_acceso, codigo_postal, lat, lng } = await req.json()
   if (!requerirDuenoOStaff(req, String(cliente_id))) return NextResponse.json({ ok: false, mensaje: 'No autorizado' }, { status: 401 })
   if (!direccion?.trim() || !colonia?.trim()) return NextResponse.json({ ok: false, mensaje: 'Dirección y colonia son obligatorias' })
 
   const fila = { alias: alias?.trim() || null, direccion: direccion.trim(), colonia: colonia.trim(), referencias: referencias?.trim() || null, celular_contacto: celular_contacto?.trim() || null, entre_calles: entre_calles?.trim() || null, instrucciones_acceso: instrucciones_acceso?.trim() || null }
+  // El punto confirmado en el mapa también se guarda al editar.
+  if (typeof lat === 'number' && typeof lng === 'number' && isFinite(lat) && isFinite(lng)) { fila.lat = lat; fila.lng = lng }
   const cp = String(codigo_postal || '').replace(/\D/g, '').slice(0, 5)
   const act = (f) => supabase.from('direcciones_clientes').update(f).eq('id', id).eq('cliente_id', cliente_id).select().single()
   let { data, error } = await act({ ...fila, codigo_postal: cp || null })

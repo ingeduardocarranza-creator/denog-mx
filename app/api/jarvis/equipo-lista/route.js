@@ -33,7 +33,7 @@ export async function POST(req) {
       const titulo = limpio(body.titulo, 120)
       if (!uid || !titulo) return mal('Escribe qué hay que hacer')
       const { data: h } = await supabase.from('jarvis_horarios').select('usuario_id').eq('usuario_id', uid).limit(1)
-      if (!h?.length) return mal('Esa persona no es colaborador de Jarvis')
+      if (!h?.length) return mal('Esa persona no es colaborador de Chapo')
       const { error } = await supabase.from('jarvis_tareas').insert({
         titulo, detalle: limpio(body.detalle, 300) || null, prioridad: 2, xp: 25,
         es_venta: !!body.es_venta, requiere_foto: !!body.requiere_foto, para_usuario: uid, creada_por: sesion.id,
@@ -90,7 +90,7 @@ export async function POST(req) {
       }
       const dest = String(body.destino || '')
       const { data: h } = await supabase.from('jarvis_horarios').select('usuario_id').eq('usuario_id', dest).limit(1)
-      if (!h?.length) return mal('Esa persona no es colaborador de Jarvis')
+      if (!h?.length) return mal('Esa persona no es colaborador de Chapo')
       const { error } = await supabase.from('jarvis_tareas').update({ para_usuario: dest }).eq('id', tid)
       if (error) throw new Error(error.message)
       return NextResponse.json({ ok: true })

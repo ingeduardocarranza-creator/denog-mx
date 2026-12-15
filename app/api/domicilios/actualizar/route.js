@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requerirStaff } from '@/lib/auth/session'
 import { supabaseConSesion } from '@/lib/auth/supabaseConSesion'
+import { enviarAvisoEnCamino } from '@/lib/whatsapp/enviarAvisosDomicilio'
 
 export async function POST(req) {
   const sesion = requerirStaff(req)
@@ -70,5 +71,13 @@ export async function POST(req) {
     })
   }
 
-  return NextResponse.json({ ok: true })
+  // Aviso 1 de WhatsApp ("Estamos cerca"): una sola vez al salir. Si falla, no
+  // tumba el cambio de estado; el resultado queda en whatsapp_envios.
+  let avisoEnCamino = null
+  if (estado === 'en_camino') {
+    try { avisoEnCamino = await enviarAvisoEnCamino(supabase, { domicilioId: id }) }
+    catch (err) { avisoEnCamino = { ok: false, mensaje: err.message } }
+  }
+
+  return NextResponse.json({ ok: true, avisoEnCamino })
 }

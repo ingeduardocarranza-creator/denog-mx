@@ -153,6 +153,45 @@ export default function Domicilios() {
   const [ordenRuta, setOrdenRuta] = useState({})
   const [verTerminados, setVerTerminados] = useState(false)
 
+  // Mientras haya domicilios en camino se refresca solo cada 15 s, y suena si
+  // un cliente toca "Ya salgo" en el aviso de WhatsApp.
+  const salidosAvisadosRef = useRef(new Set())
+  useEffect(() => {
+    const enCamino = domicilios.filter(d => d.estado === 'en_camino')
+    const sale = enCamino.filter(d => d.cliente_sale_at)
+    const nuevos = sale.filter(d => !salidosAvisadosRef.current.has(d.id))
+    if (nuevos.length) {
+      nuevos.forEach(d => salidosAvisadosRef.current.add(d.id))
+      try { navigator.vibrate?.([300, 150, 300]) } catch {}
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)()
+        ;[880, 1175].forEach((f, i) => {
+          const o = ctx.createOscillator(), g = ctx.createGain()
+          o.frequency.value = f; o.connect(g); g.connect(ctx.destination)
+          g.gain.setValueAtTime(0.25, ctx.currentTime + i * 0.25)
+          g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.25 + 0.22)
+          o.start(ctx.currentTime + i * 0.25); o.stop(ctx.currentTime + i * 0.25 + 0.25)
+        })
+      } catch {}
+    }
+    if (!enCamino.length) return
+    const t = setInterval(async () => {
+      try {
+        const r = await fetch(`/api/domicilios/listar?fecha=${fecha}`).then(r => r.json())
+        if (r.ok) setDomicilios(r.domicilios)
+      } catch {}
+    }, 15000)
+    return () => clearInterval(t)
+  }, [domicilios, fecha])
+
+  const avisarLlegada = async (id) => {
+    const r = await fetch('/api/domicilios/avisar-llegada', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }),
+    }).then(r => r.json()).catch(() => ({ ok: false, mensaje: 'Sin conexión' }))
+    if (!r.ok) alert(r.mensaje || 'No se pudo mandar el aviso')
+    cargar()
+  }
+
   const cargar = async () => {
     setCargando(true)
     const res = await fetch(`/api/domicilios/listar?fecha=${fecha}`)
@@ -1076,6 +1115,21 @@ const horariosDelDia = (fecha) => {
                   <button onClick={() => iniciarUbicacion(d.id)}
                     style={{ width: '100%', minHeight: 46, marginBottom: 10, background: 'rgba(251,191,36,0.15)', border: '1px solid var(--ambar)', borderRadius: 12, color: 'var(--ambar-t)', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
                     📍 Compartir mi ubicación con el cliente
+                  </button>
+                )
+              )}
+
+              {d.estado === 'en_camino' && (
+                d.cliente_sale_at ? (
+                  <div style={{ marginBottom: 10, padding: '12px 14px', borderRadius: 12, background: 'rgba(74,222,128,0.15)', border: '1px solid rgba(74,222,128,0.5)', color: 'var(--verde)', fontSize: 15, fontWeight: 700 }}>
+                    🚪 {d.clientes?.nombre || d.nombre_externo || 'El cliente'} ya sale
+                  </div>
+                ) : d.aviso_afuera_at ? (
+                  <div style={{ marginBottom: 10, fontSize: 13, color: 'var(--verde)', fontWeight: 600 }}>✅ Aviso «¡Llegamos!» enviado · esperando que salga</div>
+                ) : (
+                  <button onClick={() => avisarLlegada(d.id)}
+                    style={{ width: '100%', minHeight: 46, marginBottom: 10, background: 'rgba(96,165,250,0.15)', border: '1px solid rgba(96,165,250,0.6)', borderRadius: 12, color: '#60a5fa', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
+                    🚪 Ya llegué · avisar al cliente
                   </button>
                 )
               )}

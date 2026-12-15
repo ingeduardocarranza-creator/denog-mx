@@ -8,6 +8,7 @@ import { esVendedorVentas } from '@/lib/whatsapp/ventasWhatsapp'
 import { encolarMensajeVenta, enriquecerFila } from '@/lib/whatsapp/ventasBandeja'
 import { NUMERO_GASTOS, esMensajeGasto, extraerGasto } from '@/lib/whatsapp/gastos'
 import { esSolicitudProducto, registrarSolicitud, registrarRespuestaEco } from '@/lib/whatsapp/solicitudes'
+import { registrarClienteSale } from '@/lib/whatsapp/enviarAvisosDomicilio'
 
 // Enriquecer un mensaje (bajar el adjunto de Meta, subirlo a Storage,
 // mirarlo con la IA) se lleva varios segundos. Con el tope default de 10 s la
@@ -162,6 +163,14 @@ export async function POST(req) {
                 idMensaje: msg.id,
                 remitente: diezRemitente,
               })
+            }
+
+            // Botón "Ya salgo" del aviso ¡Llegamos!: solo se anota en el domicilio
+            // (el panel de Domicilios lo muestra con sonido).
+            if (msg.type === 'button' && /ya salgo/i.test(msg.button?.text || msg.button?.payload || '')) {
+              try { await registrarClienteSale(supabase, diezRemitente) }
+              catch (err) { console.error('[webhook whatsapp] ya salgo:', err.message) }
+              continue
             }
 
             await procesarMensajeEntrante(msg, valor)

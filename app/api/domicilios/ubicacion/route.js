@@ -1,6 +1,9 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { requerirStaff } from '@/lib/auth/session'
+import { enviarAvisoLlegue, distanciaMetros } from '@/lib/whatsapp/enviarAvisosDomicilio'
+
+const RADIO_LLEGUE_M = 300
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -24,6 +27,14 @@ export async function POST(req) {
       .eq('id', id)
       .eq('estado', 'en_camino')
     if (error) return NextResponse.json({ ok: false, mensaje: error.message })
+    // Aviso 2: a ~300 m del destino se manda "¡Llegamos!" (una sola vez).
+    try {
+      const { data: d } = await supabase.from('domicilios').select('lat, lng, aviso_afuera_at').eq('id', id).eq('estado', 'en_camino').single()
+      if (d && d.lat != null && d.lng != null && !d.aviso_afuera_at
+          && distanciaMetros({ lat, lng }, { lat: d.lat, lng: d.lng }) <= RADIO_LLEGUE_M) {
+        await enviarAvisoLlegue(supabase, { domicilioId: id })
+      }
+    } catch (err) { console.error('[ubicacion] aviso llegué:', err.message) }
     return NextResponse.json({ ok: true })
   } catch {
     return NextResponse.json({ ok: false, mensaje: 'Error del servidor' })

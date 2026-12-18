@@ -265,3 +265,9 @@ html.tema-claro body { background: transparent; }
 .tema-claro .sobre-color-suave { color: rgba(255,255,255,0.88) !important; }
 
 
+
+/* Empacado en el celular: la burbuja de Chapo tapaba las piezas y la barra
+   fija de "Cliente empacado". */
+@media (max-width: 640px) {
+  .burbuja-chapo-empacado { display: none !important; }
+}

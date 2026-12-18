@@ -43,6 +43,17 @@ export default function Empacado() {
   const [editando, setEditando] = useState(null)   // { id, texto, guardando, error }
   const [editPiezas, setEditPiezas] = useState(null) // { id, n, guardando, error }
   const [etiquetasAbierto, setEtiquetasAbierto] = useState(false)
+  // En el celular la pantalla se arma distinto: todo a lo ancho, sin columnas
+  // apretadas, y el botón de "Cliente empacado" fijo abajo para no tener que
+  // bajar hasta el final de la bolsa cada vez.
+  const [movil, setMovil] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 640px)')
+    const f = () => setMovil(mq.matches)
+    f()
+    mq.addEventListener('change', f)
+    return () => mq.removeEventListener('change', f)
+  }, [])
   const escribiendo = useRef(0)       // cambios míos en vuelo: el sondeo no los pisa
   const vivoRef = useRef({})
 
@@ -499,9 +510,9 @@ export default function Empacado() {
         border: 'none',
         borderBottom: tab === key ? `2px solid ${color}` : '2px solid transparent',
         borderRadius: '10px 10px 0 0',
-        padding: '12px 18px', fontSize: 15,
-        fontWeight: tab === key ? 700 : 600,
-        cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8,
+        padding: movil ? '10px 12px' : '12px 18px', fontSize: movil ? 14 : 15,
+        fontWeight: tab === key ? 700 : 600, whiteSpace: 'nowrap', flex: 'none',
+        cursor: 'pointer', display: 'flex', alignItems: 'center', gap: movil ? 6 : 8,
       }}>
       {label}
       {count > 0 && (
@@ -511,9 +522,24 @@ export default function Empacado() {
   )
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--fondo)', color: 'var(--tinta)', fontFamily: "system-ui,-apple-system,'Segoe UI',sans-serif", padding: '28px 32px 64px' }}>
+    <div style={{ minHeight: '100vh', background: 'var(--fondo)', color: 'var(--tinta)', fontFamily: "system-ui,-apple-system,'Segoe UI',sans-serif", padding: movil ? `12px 12px ${tab === 'empacado' && cliente ? 120 : 32}px` : '28px 32px 64px' }}>
 
-      {/* Barra superior */}
+      {/* Barra superior: en el celular, título y etiquetas en un renglón y la entrega abajo */}
+      {movil ? (
+        <div style={{ display: 'grid', gap: 8, marginBottom: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em' }}>Empacado</h1>
+            <button type="button" onClick={() => setEtiquetasAbierto(true)} disabled={clientesTodos.length === 0}
+              style={{ minHeight: 40, background: 'var(--sup)', color: 'var(--tinta)', border: `1px solid ${clay[500]}`, borderRadius: 10, padding: '0 12px', fontSize: 14, fontWeight: 700, cursor: 'pointer', opacity: clientesTodos.length ? 1 : 0.5, whiteSpace: 'nowrap' }}>
+              🏷️ Etiquetas
+            </button>
+          </div>
+          <select value={entregaId} onChange={e => setEntregaId(e.target.value)} aria-label="Entrega a empacar"
+            style={{ appearance: 'none', width: '100%', minWidth: 0, background: 'var(--sup)', color: 'var(--tinta)', border: '1px solid var(--w14)', borderRadius: 10, padding: '10px 12px', fontSize: 16, fontWeight: 600, cursor: 'pointer', boxSizing: 'border-box' }}>
+            {entregas.map(e => <option key={e.id} value={e.id} style={{ background: 'var(--sup)' }}>{fmtFechaEntrega(e)}</option>)}
+          </select>
+        </div>
+      ) : (
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 24, marginBottom: 22, flexWrap: 'wrap' }}>
         <div>
           <div style={{ fontSize: 13, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--w50)', fontWeight: 600, marginBottom: 6 }}>Panel Admin · Denog USA Compras</div>
@@ -531,6 +557,7 @@ export default function Empacado() {
           </button>
         </div>
       </div>
+      )}
 
       {etiquetasAbierto && (
         <EtiquetasBolsa
@@ -541,9 +568,9 @@ export default function Empacado() {
       )}
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 8, marginBottom: 20, borderBottom: '1px solid var(--w08)', flexWrap: 'wrap' }}>
-        {tabBtn('empacado',  '📦 Empacado', 0, clay[500])}
-        {tabBtn('fragil',    '⚠️ Artículos frágiles', fragilTodos.length, 'var(--ambar)')}
+      <div style={{ display: 'flex', gap: movil ? 2 : 8, marginBottom: movil ? 12 : 20, borderBottom: '1px solid var(--w08)', flexWrap: movil ? 'nowrap' : 'wrap', overflowX: movil ? 'auto' : undefined, margin: movil ? '0 -12px 12px' : undefined, padding: movil ? '0 12px' : undefined, scrollbarWidth: 'none' }}>
+        {tabBtn('empacado',  movil ? '📦 Empacar' : '📦 Empacado', 0, clay[500])}
+        {tabBtn('fragil',    movil ? '⚠️ Frágiles' : '⚠️ Artículos frágiles', fragilTodos.length, 'var(--ambar)')}
         {tabBtn('pendiente', '⏸ Pendientes', pendienteTodos.length, '#f97316')}
         {tabBtn('nollego',   '❌ Sin llegar', noLlegoTodos.length, 'var(--rojo)')}
       </div>
@@ -558,23 +585,23 @@ export default function Empacado() {
           ) : (
             <>
               {/* Equipo en vivo y mi tramo */}
-              <div style={{ background: 'var(--sup)', border: '1px solid var(--w10)', borderRadius: 14, padding: '12px 16px', marginBottom: 14 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 14, fontWeight: 800 }}>👥 En vivo</span>
+              <div style={{ background: 'var(--sup)', border: '1px solid var(--w10)', borderRadius: 14, padding: movil ? '10px 12px' : '12px 16px', marginBottom: movil ? 10 : 14 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: movil ? 8 : 10, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: movil ? 13 : 14, fontWeight: 800 }}>👥{movil ? '' : ' En vivo'}</span>
                   {equipo.length === 0 && <span style={{ fontSize: 13, color: 'var(--w50)' }}>Conectando…</span>}
                   {equipo.map(e => {
                     const soyYo = e.nombre === yo
                     return (
-                      <span key={e.nombre} style={{ fontSize: 13, fontWeight: 700, padding: '5px 12px', borderRadius: 999, background: soyYo ? 'rgba(193,85,58,0.14)' : 'var(--w05)', border: `1px solid ${soyYo ? clay[500] : 'var(--w10)'}`, color: 'var(--tinta)' }}>
+                      <span key={e.nombre} style={{ fontSize: movil ? 12 : 13, fontWeight: 700, padding: movil ? '4px 9px' : '5px 12px', borderRadius: 999, background: soyYo ? 'rgba(193,85,58,0.14)' : 'var(--w05)', border: `1px solid ${soyYo ? clay[500] : 'var(--w10)'}`, color: 'var(--tinta)' }}>
                         {soyYo ? 'Tú' : e.nombre}
-                        {e.desde && e.hasta ? ` · #${e.desde}–${e.hasta}${e.de_fin ? ' ↑' : ' ↓'}` : ' · toda la lista'}
+                        {e.desde && e.hasta ? ` · #${e.desde}–${e.hasta}${e.de_fin ? ' ↑' : ' ↓'}` : movil ? '' : ' · toda la lista'}
                         {e.cliente_actual_nombre ? ` · en ${e.cliente_actual_nombre.split(' ')[0]}` : ''}
                       </span>
                     )
                   })}
                   <button type="button" onClick={() => setPanelTramo(v => !v)}
-                    style={{ marginLeft: 'auto', minHeight: 40, padding: '0 14px', borderRadius: 10, border: `1.5px solid ${clay[500]}`, background: 'rgba(193,85,58,0.1)', color: 'var(--marca-t)', fontSize: 14, fontWeight: 800, cursor: 'pointer' }}>
-                    {miTramo ? `Mi tramo #${miTramo.desde}–${miTramo.hasta}` : 'Elegir mi tramo'} {panelTramo ? '▴' : '▾'}
+                    style={{ marginLeft: 'auto', minHeight: movil ? 34 : 40, padding: movil ? '0 10px' : '0 14px', borderRadius: 10, border: `1.5px solid ${clay[500]}`, background: 'rgba(193,85,58,0.1)', color: 'var(--marca-t)', fontSize: movil ? 13 : 14, fontWeight: 800, cursor: 'pointer' }}>
+                    {miTramo ? `${movil ? 'Tramo' : 'Mi tramo'} #${miTramo.desde}–${miTramo.hasta}` : movil ? 'Mi tramo' : 'Elegir mi tramo'} {panelTramo ? '▴' : '▾'}
                   </button>
                 </div>
                 {panelTramo && (
@@ -617,7 +644,24 @@ export default function Empacado() {
               </div>
 
               {/* Progreso */}
-              <div style={{ background: 'var(--w05)', border: '1px solid var(--w08)', borderRadius: 12, padding: '16px 20px', marginBottom: 16 }}>
+              <div style={{ background: 'var(--w05)', border: '1px solid var(--w08)', borderRadius: 12, padding: movil ? '12px 12px' : '16px 20px', marginBottom: movil ? 10 : 16 }}>
+                {movil ? (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4, textAlign: 'center' }}>
+                    {[
+                      ['Empacados', countEmpacados, 'var(--verde)'],
+                      ['Pendientes', countPendientes, 'var(--ambar)'],
+                      ['Sin llegar', countSinLlegar, 'var(--w35)'],
+                      ['Entregados', countEntregados, 'var(--azul)'],
+                    ].map(([l, n, c]) => (
+                      <div key={l}>
+                        <div style={{ fontSize: 20, fontWeight: 900, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>{n}</div>
+                        <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--w55)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 2 }}>
+                          <span style={{ width: 7, height: 7, borderRadius: '50%', background: c, flex: 'none' }} />{l}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap' }}>
                   <div style={{ fontSize: 15, fontWeight: 600 }}>
                     Cliente <span style={{ color: clay[300], fontWeight: 800 }}>{indice + 1}</span> de {total}
@@ -629,7 +673,8 @@ export default function Empacado() {
                     <span><span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: 'var(--azul)', marginRight: 7 }} />Entregados: <b>{countEntregados}</b></span>
                   </div>
                 </div>
-                <div style={{ marginTop: 12, height: 8, borderRadius: 999, background: 'var(--w08)', overflow: 'hidden', display: 'flex' }}>
+                )}
+                <div style={{ marginTop: movil ? 10 : 12, height: 8, borderRadius: 999, background: 'var(--w08)', overflow: 'hidden', display: 'flex' }}>
                   <div style={{ height: '100%', background: 'var(--verde)', width: pct(countEmpacados) }} />
                   <div style={{ height: '100%', background: 'var(--ambar)', width: pct(countPendientes) }} />
                   <div style={{ height: '100%', background: 'var(--azul)', width: pct(countEntregados) }} />
@@ -637,13 +682,13 @@ export default function Empacado() {
               </div>
 
               {/* Buscador: ir directo a un cliente sin pasar páginas */}
-              <div style={{ maxWidth: 820, margin: '0 auto 14px', position: 'relative' }}>
+              <div style={{ maxWidth: 820, margin: movil ? '0 auto 8px' : '0 auto 14px', position: 'relative' }}>
                 <input
                   type="text"
                   value={busqueda}
                   onChange={e => setBusqueda(e.target.value)}
-                  placeholder="Buscar cliente (nombre o teléfono) o artículo (marca, producto)…"
-                  style={{ width: '100%', background: 'var(--sup)', border: '1px solid var(--w12)', borderRadius: 12, padding: '12px 16px', color: 'var(--tinta)', fontSize: 14, outline: 'none', boxSizing: 'border-box' }}
+                  placeholder={movil ? '🔎 Buscar cliente o artículo…' : 'Buscar cliente (nombre o teléfono) o artículo (marca, producto)…'}
+                  style={{ width: '100%', background: 'var(--sup)', border: '1px solid var(--w12)', borderRadius: 12, padding: movil ? '11px 14px' : '12px 16px', color: 'var(--tinta)', fontSize: movil ? 16 : 14, outline: 'none', boxSizing: 'border-box' }}
                 />
                 {busqueda.trim().length >= 2 && (
                   <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 6, background: 'var(--sup)', border: '1px solid var(--w12)', borderRadius: 12, boxShadow: 'var(--sombra)', zIndex: 20, overflow: 'hidden' }}>
@@ -688,11 +733,11 @@ export default function Empacado() {
                 )}
               </div>
 
-              <div style={{ maxWidth: 820, margin: '0 auto 14px', fontSize: 13, color: 'var(--w55)' }}>
+              <div style={{ maxWidth: 820, margin: movil ? '0 auto 10px' : '0 auto 14px', fontSize: 13, color: 'var(--w55)' }}>
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                   <input type="checkbox" checked={ocultarEntregados}
                     onChange={e => { setOcultarEntregados(e.target.checked); setIndice(0) }} />
-                  Ocultar clientes ya entregados (los que tienen pendientes o sin llegar siguen apareciendo)
+                  {movil ? 'Ocultar clientes ya entregados' : 'Ocultar clientes ya entregados (los que tienen pendientes o sin llegar siguen apareciendo)'}
                 </label>
               </div>
 
@@ -702,19 +747,24 @@ export default function Empacado() {
                   Tu tramo #{desdeT}–{hastaT}: <span style={{ color: 'var(--verde)' }}>{tramoListos} de {delTramo.length} listos</span>
                 </div>
               )}
-              <div style={{ maxWidth: 820, margin: '0 auto 16px', display: 'grid', gap: 10 }}>
+              <div style={{ maxWidth: 820, margin: movil ? '0 auto 12px' : '0 auto 16px', display: movil ? 'flex' : 'grid', gap: movil ? 8 : 10 }}>
+                {movil && (
+                  <input type="number" inputMode="numeric" value={indice + 1} aria-label="Ir al cliente número"
+                    onChange={e => { const v = parseInt(e.target.value, 10); if (!isNaN(v)) irA(v - 1) }}
+                    style={{ width: 64, flex: 'none', textAlign: 'center', background: 'rgba(193,85,58,0.12)', color: 'var(--tinta)', border: `1px solid ${clay[500]}`, borderRadius: 12, fontSize: 17, fontWeight: 800, boxSizing: 'border-box' }} />
+                )}
                 <button onClick={() => { const i = siguienteLibre(indice); if (i >= 0) irA(i); else irAlInicioDeMiTramo() }}
-                  style={{ minHeight: 60, borderRadius: 14, border: 'none', background: clay[500], color: '#fff', fontSize: 18, fontWeight: 800, cursor: 'pointer' }}>
+                  style={{ flex: movil ? 1 : undefined, minHeight: movil ? 52 : 60, borderRadius: 14, border: 'none', background: clay[500], color: '#fff', fontSize: movil ? 17 : 18, fontWeight: 800, cursor: 'pointer' }}>
                   ⏭ Siguiente por empacar{deFin ? ' (hacia atrás)' : ''}
                 </button>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
-                  <button onClick={irAlInicioDeMiTramo} style={{ ...navBtnStyle, minHeight: 48 }}>⏮ {miTramo ? 'Inicio de mi tramo' : 'Primero'}</button>
-                  <button onClick={() => irA(indice - 1)} style={{ ...navBtnStyle, minHeight: 48 }}>◀ Ant</button>
-                  <input type="number" value={indice + 1}
+                {movil ? null : <div style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+                  <button onClick={irAlInicioDeMiTramo} style={{ ...navBtnStyle, minHeight: 48, ...(movil ? { flex: 1, padding: '0 8px', whiteSpace: 'nowrap' } : {}) }}>⏮ {miTramo ? (movil ? 'Mi tramo' : 'Inicio de mi tramo') : 'Primero'}</button>
+                  <button onClick={() => irA(indice - 1)} style={{ ...navBtnStyle, minHeight: 48, ...(movil ? { flex: 1, padding: '0 8px' } : {}) }}>◀ Ant</button>
+                  <input type="number" inputMode="numeric" value={indice + 1} aria-label="Número de cliente"
                     onChange={e => { const v = parseInt(e.target.value, 10); if (!isNaN(v)) irA(v - 1) }}
-                    style={{ width: 76, minHeight: 48, textAlign: 'center', background: 'rgba(193,85,58,0.12)', color: 'var(--tinta)', border: `1px solid ${clay[500]}`, borderRadius: 10, fontSize: 16, fontWeight: 700 }} />
-                  <button onClick={() => irA(indice + 1)} style={{ ...navBtnStyle, minHeight: 48 }}>Sig ▶</button>
-                </div>
+                    style={{ width: movil ? 64 : 76, flex: 'none', minHeight: 48, textAlign: 'center', background: 'rgba(193,85,58,0.12)', color: 'var(--tinta)', border: `1px solid ${clay[500]}`, borderRadius: 10, fontSize: 16, fontWeight: 700, boxSizing: 'border-box' }} />
+                  <button onClick={() => irA(indice + 1)} style={{ ...navBtnStyle, minHeight: 48, ...(movil ? { flex: 1, padding: '0 8px' } : {}) }}>Sig ▶</button>
+                </div>}
               </div>
 
               {/* Card de cliente */}
@@ -722,18 +772,19 @@ export default function Empacado() {
                 <div style={{ maxWidth: 820, margin: '0 auto', background: 'var(--w05)', border: '1px solid var(--w10)', borderRadius: 12, overflow: 'hidden' }}>
 
                   {/* Header */}
-                  <div style={{ padding: '24px 28px', borderBottom: '1px solid var(--w08)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20 }}>
+                  <div style={{ padding: movil ? '14px 14px 12px' : '24px 28px', borderBottom: '1px solid var(--w08)', display: 'flex', alignItems: movil ? 'flex-start' : 'center', justifyContent: 'space-between', gap: movil ? 10 : 20 }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 32, fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.15 }}>{cliente.nombre}</div>
-                      <div style={{ fontSize: 17, color: 'var(--w55)', marginTop: 6, fontVariantNumeric: 'tabular-nums' }}>📞 {cliente.telefono || '—'}</div>
+                      {movil && <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--w50)', marginBottom: 2 }}>Cliente {indice + 1} de {total}</div>}
+                      <div style={{ fontSize: movil ? 24 : 32, fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.15, overflowWrap: 'anywhere' }}>{cliente.nombre}</div>
+                      <div style={{ fontSize: movil ? 15 : 17, color: 'var(--w55)', marginTop: movil ? 4 : 6, fontVariantNumeric: 'tabular-nums' }}>📞 {cliente.telefono || '—'}</div>
                     </div>
-                    <div style={{ flex: 'none', background: pillPorStatus[cliente.status].bg, color: pillPorStatus[cliente.status].color, borderRadius: 999, padding: '8px 16px', fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap' }}>
+                    <div style={{ flex: 'none', background: pillPorStatus[cliente.status].bg, color: pillPorStatus[cliente.status].color, borderRadius: 999, padding: movil ? '5px 10px' : '8px 16px', fontSize: movil ? 12 : 14, fontWeight: 700, whiteSpace: 'nowrap' }}>
                       {pillPorStatus[cliente.status].label}
                     </div>
                   </div>
 
                   {(aviso || alguienAqui(cliente) || (duenoDe(cliente) && !enMiTramo(cliente))) && (
-                    <div style={{ padding: '12px 20px 0', display: 'grid', gap: 8 }}>
+                    <div style={{ padding: movil ? '10px 10px 0' : '12px 20px 0', display: 'grid', gap: 8 }}>
                       {alguienAqui(cliente) && <div style={{ background: 'rgba(239,68,68,0.1)', border: '2px solid var(--rojo)', borderRadius: 12, padding: '10px 14px', fontSize: 15, fontWeight: 800, color: 'var(--rojo-t)' }}>🔒 {alguienAqui(cliente).nombre} está empacando a este cliente ahora</div>}
                       {duenoDe(cliente) && !enMiTramo(cliente) && <div style={{ background: 'rgba(250,204,21,0.14)', border: '1px solid rgba(250,204,21,0.5)', borderRadius: 12, padding: '10px 14px', fontSize: 14, fontWeight: 700, color: 'var(--ambar)' }}>Este cliente es del tramo de {duenoDe(cliente).nombre}</div>}
                       {aviso && <div style={{ background: 'rgba(37,99,235,0.1)', border: '1px solid rgba(37,99,235,0.4)', borderRadius: 12, padding: '10px 14px', fontSize: 14, fontWeight: 700, color: 'var(--azul)' }}>🔄 {aviso}</div>}
@@ -741,8 +792,23 @@ export default function Empacado() {
                   )}
 
                   {/* Items */}
-                  <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div style={{ padding: movil ? '12px 10px' : '18px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {/* Banner de piezas */}
+                    {movil ? (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', background: 'linear-gradient(90deg,rgba(193,85,58,0.16),rgba(193,85,58,0.04))', border: '1px solid rgba(193,85,58,0.35)', borderRadius: 12 }}>
+                        <div style={{ fontSize: 34, fontWeight: 900, color: clay[300], lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{cliente.piezasBolsa}</div>
+                        <div style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
+                          <div style={{ fontSize: 15, fontWeight: 800 }}>📦 piezas en la bolsa</div>
+                          <div style={{ fontSize: 12, color: 'var(--w55)', fontWeight: 600 }}>Sin contar frágiles</div>
+                        </div>
+                        {cliente.piezasFragil > 0 && (
+                          <div style={{ flex: 'none', textAlign: 'center', background: 'rgba(250,204,21,0.16)', border: '1px solid rgba(250,204,21,0.5)', borderRadius: 10, padding: '4px 10px' }}>
+                            <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--ambar)', lineHeight: 1 }}>{cliente.piezasFragil}</div>
+                            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--w70)' }}>⚠️ aparte</div>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, padding: '14px 16px', marginBottom: 4, background: 'linear-gradient(90deg,rgba(193,85,58,0.16),rgba(193,85,58,0.04))', border: `1px solid rgba(193,85,58,0.35)`, borderRadius: 12 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                         <div style={{ flex: 'none', width: 52, height: 52, borderRadius: 12, background: clay[500], display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26 }}>📦</div>
@@ -764,6 +830,7 @@ export default function Empacado() {
                         )}
                       </div>
                     </div>
+                    )}
 
                     {/* Cuántas piezas faltan por tocar */}
                     {cliente.items.length > 0 && cliente.status !== 'entregado' && (
@@ -790,11 +857,11 @@ export default function Empacado() {
                             <span style={{ background: 'var(--w08)', borderRadius: 999, padding: '1px 9px', fontSize: 12 }}>{cuantosZona}</span>
                           </div>
                         )}
-                        <div style={{ padding: '14px', borderRadius: 14,
+                        <div style={{ padding: movil ? '12px' : '14px', borderRadius: 14,
                           background: completo ? 'rgba(15,138,99,0.06)' : 'var(--w04)',
                           border: entregado ? '1px solid var(--w10)' : (faltaContar && !completo) ? '2px solid var(--rojo)' : (n > 1 && !completo) ? `2px solid ${clay[500]}` : '1px solid var(--w10)' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                            <FotoPedido url={fotos[item.id]} descripcion={item.descripcion} tam={72}
+                          <div style={{ display: 'flex', alignItems: movil ? 'flex-start' : 'center', gap: movil ? 12 : 14 }}>
+                            <FotoPedido url={fotos[item.id]} descripcion={item.descripcion} tam={movil ? 76 : 72}
                               onAmpliar={fotos[item.id] ? () => setFotoModal({ url: fotos[item.id], descripcion: item.descripcion }) : null} />
                             <div style={{ flex: 1, minWidth: 0 }}>
                               {editando?.id === item.id ? (
@@ -810,6 +877,27 @@ export default function Empacado() {
                                     </button>
                                     <button type="button" onClick={() => setEditando(null)}
                                       style={{ minHeight: 46, padding: '0 16px', borderRadius: 10, border: '1px solid var(--w20)', background: 'transparent', color: 'var(--w60)', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>Cancelar</button>
+                                  </div>
+                                </div>
+                              ) : movil ? (
+                                <div>
+                                  <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.3, color: 'var(--tinta)', overflowWrap: 'anywhere' }}>{nombreSinTalla}</div>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                                    {tallaItem && (
+                                      <span style={{ background: clay[500], color: '#fff', borderRadius: 8, padding: '3px 10px', fontSize: 17, fontWeight: 900, lineHeight: 1.3 }}>
+                                        Talla {tallaItem}
+                                      </span>
+                                    )}
+                                    <button type="button" disabled={entregado} onClick={() => setEditPiezas({ id: item.id, n, guardando: false, error: '' })}
+                                      aria-label="Cambiar la cantidad de piezas"
+                                      style={{ minHeight: 32, padding: '0 10px', borderRadius: 8, fontSize: 17, fontWeight: 900, cursor: entregado ? 'default' : 'pointer',
+                                        background: n > 1 ? clay[500] : 'var(--azul-suave)', color: n > 1 ? '#fff' : 'var(--azul-t)', border: `2px solid ${n > 1 ? clay[500] : 'var(--azul-borde)'}` }}>
+                                      ×{n}{n > 1 ? ' piezas' : ''}
+                                    </button>
+                                    {!entregado && (
+                                      <button type="button" aria-label="Corregir el nombre del producto" onClick={() => setEditando({ id: item.id, texto: item.descripcion || '', guardando: false, error: '' })}
+                                        style={{ minHeight: 32, padding: '0 10px', borderRadius: 8, border: '1px solid var(--w14)', background: 'var(--w05)', color: 'var(--w60)', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>✏️ Editar</button>
+                                    )}
                                   </div>
                                 </div>
                               ) : (
@@ -829,12 +917,12 @@ export default function Empacado() {
                                 </div>
                               )}
                             </div>
-                            <button type="button" disabled={entregado} onClick={() => setEditPiezas({ id: item.id, n, guardando: false, error: '' })}
+                            {!movil && <button type="button" disabled={entregado} onClick={() => setEditPiezas({ id: item.id, n, guardando: false, error: '' })}
                               aria-label="Cambiar la cantidad de piezas"
                               style={{ flex: 'none', minWidth: 60, textAlign: 'center', fontSize: 28, fontWeight: 900, padding: '6px 12px', borderRadius: 12, cursor: entregado ? 'default' : 'pointer',
                                 background: n > 1 ? clay[500] : 'var(--azul-suave)', color: n > 1 ? '#fff' : 'var(--azul-t)', border: `2px solid ${n > 1 ? clay[500] : 'var(--azul-borde)'}` }}>
                               ×{n}{!entregado && <div style={{ fontSize: 11, fontWeight: 700, marginTop: 1 }}>✏️ cambiar</div>}
-                            </button>
+                            </button>}
                           </div>
 
                           {editPiezas?.id === item.id && (() => {
@@ -885,7 +973,7 @@ export default function Empacado() {
                                   const hecha = k <= hechas
                                   return (
                                     <button key={k} type="button" onClick={() => tocarPieza(item, k)} aria-label={`Pieza ${k} de ${n}`}
-                                      style={{ flex: n <= 6 ? 1 : 'none', minWidth: n === 1 ? '100%' : 64, minHeight: 60, borderRadius: 12, cursor: 'pointer', fontSize: hecha ? 26 : 15, fontWeight: 800,
+                                      style={{ flex: n <= 6 ? 1 : 'none', minWidth: n === 1 ? '100%' : movil ? 56 : 64, minHeight: movil ? 56 : 60, borderRadius: 12, cursor: 'pointer', fontSize: hecha ? 26 : 15, fontWeight: 800,
                                         background: hecha ? 'var(--verde)' : 'transparent', color: hecha ? '#fff' : 'var(--w60)',
                                         border: hecha ? '2px solid var(--verde)' : '2px dashed var(--w30)' }}>
                                       {hecha ? '✓' : n === 1 ? 'Toca al meter la pieza' : `pieza ${k}`}
@@ -896,13 +984,13 @@ export default function Empacado() {
                               {n > 1 && !completo && (
                                 <div style={{ marginTop: 8, fontSize: 14, fontWeight: 800, color: 'var(--marca-t)' }}>Van {hechas} de {n} · cuenta las {n} piezas</div>
                               )}
-                              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+                              <div style={{ display: 'flex', gap: movil ? 6 : 8, flexWrap: movil ? 'nowrap' : 'wrap', marginTop: movil ? 10 : 12 }}>
                                 <button onClick={() => toggleFragil(item)}
-                                  style={{ minHeight: 42, flex: 1, background: 'rgba(250,204,21,0.08)', color: 'var(--ambar)', border: '1px solid rgba(250,204,21,0.35)', borderRadius: 10, padding: '0 10px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>⚠️ Frágil</button>
+                                  style={{ minHeight: 42, flex: 1, background: 'rgba(250,204,21,0.08)', color: 'var(--ambar)', border: '1px solid rgba(250,204,21,0.35)', borderRadius: 10, padding: movil ? '0 4px' : '0 10px', fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>⚠️ Frágil</button>
                                 <button onClick={() => togglePendiente(item)}
-                                  style={{ minHeight: 42, flex: 1, background: 'rgba(249,115,22,0.08)', color: '#f97316', border: '1px solid rgba(249,115,22,0.35)', borderRadius: 10, padding: '0 10px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>⏸ Pendiente</button>
+                                  style={{ minHeight: 42, flex: 1, background: 'rgba(249,115,22,0.08)', color: '#f97316', border: '1px solid rgba(249,115,22,0.35)', borderRadius: 10, padding: movil ? '0 4px' : '0 10px', fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>⏸ Pendiente</button>
                                 <button onClick={() => toggleNoLlego(item)}
-                                  style={{ minHeight: 42, flex: 1, background: 'rgba(239,68,68,0.08)', color: 'var(--rojo)', border: '1px solid rgba(239,68,68,0.35)', borderRadius: 10, padding: '0 10px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>❌ No llegó</button>
+                                  style={{ minHeight: 42, flex: 1, background: 'rgba(239,68,68,0.08)', color: 'var(--rojo)', border: '1px solid rgba(239,68,68,0.35)', borderRadius: 10, padding: movil ? '0 4px' : '0 10px', fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>❌ No llegó</button>
                               </div>
                             </>
                           )}
@@ -920,7 +1008,7 @@ export default function Empacado() {
 
                   {/* Movidos a Frágiles */}
                   {cliente.fragilItems.length > 0 && (
-                    <div style={{ padding: '0 20px 6px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div style={{ padding: movil ? '0 10px 6px' : '0 20px 6px', display: 'flex', flexDirection: 'column', gap: 8 }}>
                       <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--ambar)', padding: '0 6px 2px' }}>⚠️ Artículos frágiles</div>
                       {cliente.fragilItems.map(it => (
                         <div key={it.id} style={{ background: 'rgba(250,204,21,0.08)', border: '1px solid rgba(250,204,21,0.3)', borderRadius: 10, padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
@@ -942,7 +1030,7 @@ export default function Empacado() {
 
                   {/* Movidos a Pendientes */}
                   {cliente.pendienteItems.length > 0 && (
-                    <div style={{ padding: '0 20px 6px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div style={{ padding: movil ? '0 10px 6px' : '0 20px 6px', display: 'flex', flexDirection: 'column', gap: 8 }}>
                       <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: '#f97316', padding: '0 6px 2px' }}>⏸ Artículos pendientes</div>
                       {cliente.pendienteItems.map(it => (
                         <div key={it.id} style={{ background: 'rgba(249,115,22,0.08)', border: '1px solid rgba(249,115,22,0.3)', borderRadius: 10, padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
@@ -958,7 +1046,7 @@ export default function Empacado() {
 
                   {/* Movidos a sin llegar */}
                   {cliente.noLlegoItems.length > 0 && (
-                    <div style={{ padding: '0 20px 6px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div style={{ padding: movil ? '0 10px 6px' : '0 20px 6px', display: 'flex', flexDirection: 'column', gap: 8 }}>
                       <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--rojo)', padding: '0 6px 2px' }}>❌ Sin llegar</div>
                       {cliente.noLlegoItems.map(it => (
                         <div key={it.id} style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 10, padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
@@ -975,7 +1063,7 @@ export default function Empacado() {
                   )}
 
                   {/* Selector de tipo de empaque (al final: primero se recolecta, luego se elige la bolsa) */}
-                  <div style={{ padding: '4px 20px 14px' }}>
+                  <div style={{ padding: movil ? '4px 10px 14px' : '4px 20px 14px' }}>
                     <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--w50)', marginBottom: 8 }}>Ahora elige el tipo de empaque de esta bolsa</div>
                     <div style={{ display: 'flex', gap: 8 }}>
                       {Object.entries(TIPO_EMPAQUE).map(([key, meta]) => {
@@ -983,14 +1071,14 @@ export default function Empacado() {
                         return (
                           <button key={key} onClick={() => setTipoEmpaqueCliente(key)}
                             style={{
-                              flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                              padding: '12px 10px', borderRadius: 12, cursor: 'pointer',
+                              flex: 1, minWidth: 0, display: 'flex', flexDirection: movil ? 'column' : 'row', alignItems: 'center', justifyContent: 'center', gap: movil ? 2 : 8,
+                              padding: movil ? '10px 4px' : '12px 10px', minHeight: movil ? 72 : undefined, borderRadius: 12, cursor: 'pointer',
                               background: activo ? `${meta.color}26` : 'var(--w04)',
                               border: `1.5px solid ${activo ? meta.color : 'var(--w14)'}`,
                               color: activo ? meta.color : 'var(--w70)',
                             }}>
-                            <span style={{ fontSize: 18 }}>{meta.icon}</span>
-                            <span style={{ textAlign: 'left' }}>
+                            <span style={{ fontSize: movil ? 22 : 18 }}>{meta.icon}</span>
+                            <span style={{ textAlign: movil ? 'center' : 'left' }}>
                               <div style={{ fontSize: 14, fontWeight: 800, lineHeight: 1.2 }}>{meta.label}</div>
                               <div style={{ fontSize: 11, fontWeight: 500, opacity: 0.75, lineHeight: 1.2 }}>{meta.sub}</div>
                             </span>
@@ -1000,8 +1088,8 @@ export default function Empacado() {
                     </div>
                   </div>
 
-                  {/* Acción */}
-                  <div style={{ padding: '8px 20px 24px' }}>
+                  {/* Acción. En el celular va fija abajo (ver barra al final). */}
+                  {!movil && <div style={{ padding: '8px 20px 24px' }}>
                     {errorLote && (
                       <div style={{ background: 'rgba(var(--rojo-rgb),0.08)', border: '1px solid rgba(var(--rojo-rgb),0.3)', borderRadius: 10, padding: '10px 14px', color: 'var(--rojo-t)', fontSize: 13, fontWeight: 600, marginBottom: 10 }}>
                         ⚠️ {errorLote}
@@ -1023,6 +1111,34 @@ export default function Empacado() {
                       {cliente.status === 'empacado' ? '✅ Cliente empacado — clic para desmarcar' : faltanPiezas > 0 ? `Faltan ${faltanPiezas} pieza${faltanPiezas === 1 ? '' : 's'} por tocar` : '✅ Cliente empacado'}
                     </button>
                     )}
+                  </div>}
+                </div>
+              )}
+
+              {/* Barra fija del celular: anterior · empacar · siguiente, siempre a la mano */}
+              {movil && cliente && (
+                <div style={{ position: 'fixed', left: 0, right: 0, bottom: 'var(--barra-inf, 0px)', zIndex: 55, background: 'var(--sup)', borderTop: '1px solid var(--w10)', boxShadow: '0 -6px 20px rgba(0,0,0,0.08)', padding: '8px 10px' }}>
+                  {errorLote && (
+                    <div style={{ color: 'var(--rojo-t)', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>⚠️ {errorLote}</div>
+                  )}
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
+                    <button type="button" onClick={() => irA(indice - 1)} disabled={indice === 0} aria-label="Cliente anterior"
+                      style={{ ...navBtnStyle, flex: 'none', width: 52, padding: 0, fontSize: 18, opacity: indice === 0 ? 0.4 : 1 }}>◀</button>
+                    {cliente.status === 'entregado' ? (
+                      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(96,165,250,0.12)', border: '1px solid rgba(96,165,250,0.35)', color: 'var(--azul)', borderRadius: 12, minHeight: 54, fontSize: 16, fontWeight: 800 }}>🚚 Entregado</div>
+                    ) : (
+                      <button onClick={marcarClienteEmpacado} disabled={procesando}
+                        style={{
+                          flex: 1, minHeight: 54, border: 'none', borderRadius: 12, padding: '0 10px', fontSize: 16, fontWeight: 800, cursor: procesando ? 'wait' : 'pointer',
+                          background: cliente.status === 'empacado' ? 'rgba(52,211,153,0.15)' : faltanPiezas > 0 ? 'var(--w14)' : 'var(--verde)',
+                          color: cliente.status === 'empacado' ? 'var(--verde)' : faltanPiezas > 0 ? 'var(--w60)' : '#ffffff',
+                          opacity: procesando ? 0.6 : 1,
+                        }}>
+                        {procesando ? 'Guardando…' : cliente.status === 'empacado' ? '✅ Empacado · tocar para desmarcar' : faltanPiezas > 0 ? `Faltan ${faltanPiezas} pieza${faltanPiezas === 1 ? '' : 's'}` : '✅ Cliente empacado'}
+                      </button>
+                    )}
+                    <button type="button" onClick={() => irA(indice + 1)} disabled={indice >= total - 1} aria-label="Cliente siguiente"
+                      style={{ ...navBtnStyle, flex: 'none', width: 52, padding: 0, fontSize: 18, opacity: indice >= total - 1 ? 0.4 : 1 }}>▶</button>
                   </div>
                 </div>
               )}
@@ -1034,16 +1150,16 @@ export default function Empacado() {
       {/* ============ TAB ARTÍCULOS FRÁGILES ============ */}
       {!cargando && tab === 'fragil' && (
         <div style={{ maxWidth: 920, margin: '0 auto' }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 16 }}>
-            <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>Artículos frágiles</h2>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginBottom: movil ? 12 : 16 }}>
+            <h2 style={{ margin: 0, fontSize: movil ? 19 : 22, fontWeight: 800 }}>Artículos frágiles</h2>
             <div style={{ fontSize: 14, color: 'var(--w50)' }}>{fragilTodos.length} artículo(s) en esta entrega</div>
           </div>
 
           {fragilTodos.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {fragilTodos.map(row => (
-                <div key={row.id} style={{ background: 'rgba(250,204,21,0.06)', border: '1px solid rgba(250,204,21,0.28)', borderRadius: 12, padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0, flex: 1 }}>
+                <div key={row.id} style={{ background: 'rgba(250,204,21,0.06)', border: '1px solid rgba(250,204,21,0.28)', borderRadius: 12, padding: movil ? '12px' : '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: movil ? 10 : 20, flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: movil ? 12 : 14, minWidth: movil ? '100%' : 0, flex: 1 }}>
                     <FotoPedido url={fotos[row.id]} descripcion={row.descripcion} tam={72}
                       style={{ border: '2px solid rgba(250,204,21,0.5)' }}
                       onAmpliar={fotos[row.id] ? () => setFotoModal({ url: fotos[row.id], descripcion: row.descripcion }) : null} />
@@ -1074,16 +1190,16 @@ export default function Empacado() {
       {/* ============ TAB PENDIENTES ============ */}
       {!cargando && tab === 'pendiente' && (
         <div style={{ maxWidth: 920, margin: '0 auto' }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 16 }}>
-            <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>Artículos pendientes</h2>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginBottom: movil ? 12 : 16 }}>
+            <h2 style={{ margin: 0, fontSize: movil ? 19 : 22, fontWeight: 800 }}>Artículos pendientes</h2>
             <div style={{ fontSize: 14, color: 'var(--w50)' }}>{pendienteTodos.length} artículo(s) en esta entrega</div>
           </div>
 
           {pendienteTodos.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {pendienteTodos.map(row => (
-                <div key={row.id} style={{ background: 'rgba(249,115,22,0.06)', border: '1px solid rgba(249,115,22,0.28)', borderRadius: 12, padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0, flex: 1 }}>
+                <div key={row.id} style={{ background: 'rgba(249,115,22,0.06)', border: '1px solid rgba(249,115,22,0.28)', borderRadius: 12, padding: movil ? '12px' : '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: movil ? 10 : 20, flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: movil ? 12 : 14, minWidth: movil ? '100%' : 0, flex: 1 }}>
                     <FotoPedido url={fotos[row.id]} descripcion={row.descripcion} tam={60}
                       style={{ border: '1px solid rgba(249,115,22,0.4)' }}
                       onAmpliar={fotos[row.id] ? () => setFotoModal({ url: fotos[row.id], descripcion: row.descripcion }) : null} />
@@ -1136,15 +1252,15 @@ export default function Empacado() {
       {/* ============ TAB ARTÍCULOS SIN LLEGAR ============ */}
       {!cargando && tab === 'nollego' && (
         <div style={{ maxWidth: 920, margin: '0 auto' }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 16 }}>
-            <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>Artículos sin llegar</h2>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginBottom: movil ? 12 : 16 }}>
+            <h2 style={{ margin: 0, fontSize: movil ? 19 : 22, fontWeight: 800 }}>Artículos sin llegar</h2>
             <div style={{ fontSize: 14, color: 'var(--w50)' }}>{noLlegoTodos.length} artículo(s) en esta entrega</div>
           </div>
 
           {noLlegoTodos.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {noLlegoTodos.map(row => (
-                <div key={row.id} style={{ background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.28)', borderRadius: 12, padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap' }}>
+                <div key={row.id} style={{ background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.28)', borderRadius: 12, padding: movil ? '12px' : '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: movil ? 10 : 20, flexWrap: 'wrap' }}>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: 16, fontWeight: 700 }}>{row.descripcion}</div>
                     <div style={{ fontSize: 14, color: 'var(--w55)', marginTop: 3 }}>

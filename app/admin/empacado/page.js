@@ -4,6 +4,7 @@ import FotoPedido from '../../components/FotoPedido'
 import { clay } from '../../../lib/theme/colors'
 import { zonaDe, ordenarPorZona, normalizar } from '../../../lib/zonas'
 import { separarTalla } from '../../../lib/tallas'
+import EtiquetasBolsa from '../../components/EtiquetasBolsa'
 
 const TIPO_EMPAQUE = {
   chico:   { label: 'Chico',   sub: 'Bolsa blanca o cartón', icon: '🥡', color: 'var(--azul)' },
@@ -41,6 +42,7 @@ export default function Empacado() {
   const [faltaContar, setFaltaContar] = useState(false)
   const [editando, setEditando] = useState(null)   // { id, texto, guardando, error }
   const [editPiezas, setEditPiezas] = useState(null) // { id, n, guardando, error }
+  const [etiquetasAbierto, setEtiquetasAbierto] = useState(false)
   const escribiendo = useRef(0)       // cambios míos en vuelo: el sondeo no los pisa
   const vivoRef = useRef({})
 
@@ -523,8 +525,20 @@ export default function Empacado() {
             style={{ appearance: 'none', background: 'var(--w05)', color: 'var(--tinta)', border: '1px solid var(--w14)', borderRadius: 12, padding: '12px 16px', fontSize: 15, fontWeight: 600, minWidth: 280, cursor: 'pointer' }}>
             {entregas.map(e => <option key={e.id} value={e.id} style={{ background: 'var(--sup)' }}>{fmtFechaEntrega(e)}</option>)}
           </select>
+          <button type="button" onClick={() => setEtiquetasAbierto(true)} disabled={clientesTodos.length === 0}
+            style={{ marginTop: 4, background: 'var(--sup)', color: 'var(--tinta)', border: `1px solid ${clay[500]}`, borderRadius: 12, padding: '10px 16px', fontSize: 15, fontWeight: 700, cursor: clientesTodos.length ? 'pointer' : 'default', opacity: clientesTodos.length ? 1 : 0.5 }}>
+            🏷️ Imprimir etiquetas de bolsas
+          </button>
         </div>
       </div>
+
+      {etiquetasAbierto && (
+        <EtiquetasBolsa
+          clientes={clientesTodos}
+          nombreEntrega={(() => { const e = entregas.find(x => String(x.id) === String(entregaId)); return e ? fmtFechaEntrega(e) : '' })()}
+          onCerrar={() => setEtiquetasAbierto(false)}
+        />
+      )}
 
       {/* Tabs */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 20, borderBottom: '1px solid var(--w08)', flexWrap: 'wrap' }}>

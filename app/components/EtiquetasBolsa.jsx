@@ -1,7 +1,7 @@
 'use client'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { clay } from '../../lib/theme/colors'
-import { dibujarEtiqueta, generarPdfEtiquetas, compartirPdf, limpiarNombre } from '../../lib/etiquetas/etiquetaBolsa'
+import { dibujarEtiqueta, generarPdfEtiquetas, generarPngsEtiquetas, compartirPdf, compartirArchivos, limpiarNombre } from '../../lib/etiquetas/etiquetaBolsa'
 
 // Ventana para imprimir las etiquetas de las bolsas de una entrega en la
 // térmica (JADENS + app Shipping Printer en el iPhone).
@@ -45,6 +45,8 @@ export default function EtiquetasBolsa({ clientes, nombreEntrega, onCerrar }) {
   const [vista, setVista] = useState(() => clientes.find(tieneArticulos)?.nombre || 'Cliente')
   const [estado, setEstado] = useState({ fase: 'escoger' }) // escoger | generando | listo | error
   const pdfRef = useRef(null)
+  const pngsRef = useRef(null)
+  const [verAyuda, setVerAyuda] = useState(false)
 
   const filtrar = (key) => {
     setCopias(Object.fromEntries(clientes.map(c => {
@@ -59,7 +61,7 @@ export default function EtiquetasBolsa({ clientes, nombreEntrega, onCerrar }) {
     setCopias(prev => ({ ...prev, [id]: Math.max(0, Math.min(9, (prev[id] || 0) + delta)) }))
     invalidar()
   }
-  const invalidar = () => { pdfRef.current = null; setEstado({ fase: 'escoger' }) }
+  const invalidar = () => { pdfRef.current = null; pngsRef.current = null; setEstado({ fase: 'escoger' }) }
 
   const visibles = useMemo(() => {
     const q = busca.trim().toLowerCase()
@@ -74,8 +76,9 @@ export default function EtiquetasBolsa({ clientes, nombreEntrega, onCerrar }) {
     if (nombres.length === 0) return
     setEstado({ fase: 'generando', hechas: 0 })
     try {
-      const blob = await generarPdfEtiquetas(nombres, { onProgreso: (hechas) => setEstado({ fase: 'generando', hechas }) })
+      const blob = await generarPdfEtiquetas(nombres, { onProgreso: (hechas) => setEstado({ fase: 'generando', hechas: Math.floor(hechas / 2) }) })
       pdfRef.current = blob
+      pngsRef.current = await generarPngsEtiquetas(nombres, { onProgreso: (hechas) => setEstado({ fase: 'generando', hechas: Math.floor((nombres.length + hechas) / 2) }) })
       setEstado({ fase: 'listo' })
     } catch (e) {
       setEstado({ fase: 'error', error: e?.message || 'No se pudo generar el PDF' })
@@ -87,6 +90,11 @@ export default function EtiquetasBolsa({ clientes, nombreEntrega, onCerrar }) {
     if (!pdfRef.current) return
     const r = await compartirPdf(pdfRef.current, archivo)
     if (r === 'descargado') setEstado({ fase: 'listo', nota: 'Se descargó el PDF. Ábrelo y compártelo a Shipping Printer.' })
+  }
+  const enviarImagenes = async () => {
+    if (!pngsRef.current) return
+    const r = await compartirArchivos(pngsRef.current)
+    if (r === 'descargado') setEstado({ fase: 'listo', nota: 'Se descargaron las imágenes.' })
   }
 
   const btn = (activo) => ({
@@ -146,13 +154,19 @@ export default function EtiquetasBolsa({ clientes, nombreEntrega, onCerrar }) {
         </div>
 
         {/* Acciones */}
-        <div style={{ padding: '12px 16px calc(14px + env(safe-area-inset-bottom))', borderTop: '1px solid var(--w08)' }}>
+        <div style={{ padding: '12px 16px calc(14px + env(safe-area-inset-bottom))', borderTop: '1px solid var(--w08)', maxHeight: '45vh', overflowY: 'auto' }}>
           {estado.fase === 'error' && <div style={{ color: 'var(--rojo)', fontSize: 14, fontWeight: 700, marginBottom: 8 }}>⚠️ {estado.error}</div>}
           {estado.nota && <div style={{ color: 'var(--w60)', fontSize: 13, marginBottom: 8 }}>{estado.nota}</div>}
           {estado.fase === 'listo' ? (
             <button onClick={enviar}
               style={{ width: '100%', padding: '15px 16px', borderRadius: 14, border: 'none', background: 'var(--verde)', color: '#fff', fontSize: 17, fontWeight: 800, cursor: 'pointer' }}>
-              🖨️ Enviar {nombres.length} etiqueta{nombres.length === 1 ? '' : 's'} a la impresora
+              🖨️ Imprimir {nombres.length} etiqueta{nombres.length === 1 ? '' : 's'} (PDF)
+            </button>
+          ) : null}
+          {estado.fase === 'listo' ? (
+            <button onClick={enviarImagenes}
+              style={{ width: '100%', marginTop: 8, padding: '12px 16px', borderRadius: 14, border: '1px solid var(--w14)', background: 'var(--w05)', color: 'var(--tinta)', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
+              🖼️ Mejor como fotos
             </button>
           ) : (
             <button onClick={generar} disabled={nombres.length === 0 || estado.fase === 'generando'}
@@ -163,8 +177,19 @@ export default function EtiquetasBolsa({ clientes, nombreEntrega, onCerrar }) {
             </button>
           )}
           <div style={{ fontSize: 12, color: 'var(--w50)', marginTop: 8, textAlign: 'center' }}>
-            En el iPhone: Compartir → Shipping Printer. Los clientes con frágiles llevan 2 etiquetas (bolsa + frágil).
+            Los clientes con frágiles llevan 2 etiquetas (bolsa + frágil).{' '}
+            <button onClick={() => setVerAyuda(v => !v)} style={{ border: 'none', background: 'none', color: clay[500], fontWeight: 700, fontSize: 12, padding: 0, cursor: 'pointer', textDecoration: 'underline' }}>
+              {verAyuda ? 'Ocultar ayuda' : 'Cómo configurar Shipping Printer'}
+            </button>
           </div>
+          {verAyuda && (
+            <div style={{ fontSize: 13, color: 'var(--w70)', marginTop: 8, background: 'var(--w05)', borderRadius: 12, padding: '10px 12px', lineHeight: 1.45 }}>
+              Una sola vez, en Shipping Printer → <b>Print</b> (ajustes de impresión):<br />
+              • <b>Paper width: 57</b> y <b>Paper height: 32</b> (vienen en 100 × 150).<br />
+              • <b>Density</b>: súbela a 9–10 para que el negro salga parejo en la etiqueta rosa.<br />
+              Con eso el recuadro de recorte ya toma la etiqueta completa y solo pasas con la flecha → sin mover nada.
+            </div>
+          )}
         </div>
       </div>
     </div>

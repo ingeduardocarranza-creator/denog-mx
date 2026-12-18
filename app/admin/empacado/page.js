@@ -233,7 +233,7 @@ export default function Empacado() {
     tick()
     const id = setInterval(() => {
       const enEquipo = !!vivoRef.current.pareja?.equipo || !!vivoRef.current.debeElegir
-      const cada = enEquipo && !rtOk.current ? 3000 : 10000
+      const cada = enEquipo ? 3000 : 10000
       if (Date.now() - ultimo >= cada - 200) tick()
     }, 1000)
     return () => { vigente = false; clearInterval(id); tickRef.current = () => {} }
@@ -1141,48 +1141,60 @@ export default function Empacado() {
 
                           {entregado ? (
                             <div style={{ marginTop: 10 }}>{etiquetaEntregado}</div>
-                          ) : recolector ? (
-                            <>
-                              <button type="button" onClick={() => toggleRecogido(item)} disabled={item.estado === 'empacado'}
-                                style={{ width: '100%', marginTop: 12, minHeight: 60, borderRadius: 12, cursor: 'pointer', fontSize: recogido ? 20 : 16, fontWeight: 900,
-                                  background: recogido ? 'var(--verde)' : 'transparent', color: recogido ? '#fff' : 'var(--w60)',
-                                  border: recogido ? '2px solid var(--verde)' : '2px dashed var(--w30)' }}>
-                                {item.estado === 'empacado' ? '✓ Ya está en la bolsa' : recogido ? `✓ Recogido${n > 1 ? ` (${n} piezas)` : ''}` : n > 1 ? `Toca cuando recojas las ${n} piezas` : 'Toca cuando lo recojas'}
-                              </button>
-                              {hechas > 0 && item.estado !== 'empacado' && (
-                                <div style={{ marginTop: 6, fontSize: 13, fontWeight: 800, color: 'var(--verde)' }}>📦 En la bolsa: {hechas} de {n}</div>
-                              )}
-                              <div style={{ display: 'flex', gap: movil ? 6 : 8, flexWrap: movil ? 'nowrap' : 'wrap', marginTop: 10 }}>
-                                <button onClick={() => togglePendiente(item)}
-                                  style={{ minHeight: 42, flex: 1, background: 'rgba(249,115,22,0.08)', color: '#f97316', border: '1px solid rgba(249,115,22,0.35)', borderRadius: 10, padding: '0 6px', fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>⏸ Pendiente</button>
-                                <button onClick={() => toggleNoLlego(item)}
-                                  style={{ minHeight: 42, flex: 1, background: 'rgba(239,68,68,0.08)', color: 'var(--rojo)', border: '1px solid rgba(239,68,68,0.35)', borderRadius: 10, padding: '0 6px', fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>❌ No llegó</button>
-                              </div>
-                            </>
                           ) : (
                             <>
-                              {recogidos[item.id] && item.estado !== 'empacado' && (
-                                <div style={{ marginTop: 10, fontSize: 13, fontWeight: 800, color: 'var(--verde)' }}>🏃 Ya lo trajo el recolector</div>
-                              )}
-                              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-                                {Array.from({ length: n }, (_, idx) => idx + 1).map(k => {
-                                  const hecha = k <= hechas
-                                  return (
-                                    <button key={k} type="button" onClick={() => tocarPieza(item, k)} aria-label={`Pieza ${k} de ${n}`}
-                                      style={{ flex: n <= 6 ? 1 : 'none', minWidth: n === 1 ? '100%' : movil ? 56 : 64, minHeight: movil ? 56 : 60, borderRadius: 12, cursor: 'pointer', fontSize: hecha ? 26 : 15, fontWeight: 800,
-                                        background: hecha ? 'var(--verde)' : 'transparent', color: hecha ? '#fff' : 'var(--w60)',
-                                        border: hecha ? '2px solid var(--verde)' : '2px dashed var(--w30)' }}>
-                                      {hecha ? '✓' : n === 1 ? 'Toca al meter la pieza' : `pieza ${k}`}
+                              {/* Dos casillas: la del que recoge y la del que empaca. Cada quien
+                                  toca la suya; la del otro sólo se ve, para saber cómo va. */}
+                              {(() => {
+                                const enEquipo = !!pareja.equipo
+                                const yaEmpacado = item.estado === 'empacado'
+                                const enBolsa = completo || yaEmpacado
+                                const caja = (activo, hecho) => ({
+                                  width: '100%', minHeight: 76, borderRadius: 14, padding: '8px 10px', textAlign: 'center',
+                                  display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2,
+                                  cursor: activo ? 'pointer' : 'default',
+                                  background: hecho ? (activo ? 'var(--verde)' : 'rgba(15,138,99,0.12)') : activo ? 'var(--sup)' : 'var(--w05)',
+                                  color: hecho ? (activo ? '#fff' : 'var(--verde)') : activo ? 'var(--tinta)' : 'var(--w50)',
+                                  border: hecho ? '2px solid var(--verde)' : activo ? `2px dashed ${clay[500]}` : '2px dotted var(--w20)',
+                                })
+                                const titulo = (t, activo) => (
+                                  <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', opacity: 0.85 }}>{t}{activo ? '' : ' · 👀'}</span>
+                                )
+                                const puedeRecoger = recolector && !yaEmpacado
+                                const puedeEmpacar = !recolector
+                                return (
+                                  <div style={{ display: 'grid', gridTemplateColumns: enEquipo ? '1fr 1fr' : '1fr', gap: 8, marginTop: 12 }}>
+                                    {enEquipo && (
+                                      <button type="button" disabled={!puedeRecoger} onClick={() => toggleRecogido(item)} aria-label="Recogido" style={caja(puedeRecoger, recogido)}>
+                                        {titulo('🏃 Recoge', recolector)}
+                                        <span style={{ fontSize: recogido ? 20 : 15, fontWeight: 900 }}>
+                                          {recogido ? '✓ Recogido' : recolector ? (n > 1 ? `Toca al recoger las ${n}` : 'Toca al recogerlo') : 'Falta recoger'}
+                                        </span>
+                                      </button>
+                                    )}
+                                    <button type="button" disabled={!puedeEmpacar || (enBolsa && n > 1)}
+                                      onClick={() => { if (n === 1) tocarPieza(item, 1); else if (hechas < n) tocarPieza(item, hechas + 1) }}
+                                      aria-label={`Meter pieza en la bolsa (${hechas} de ${n})`} style={caja(puedeEmpacar, enBolsa)}>
+                                      {titulo('📦 Empaca', !recolector)}
+                                      <span style={{ fontSize: enBolsa ? 20 : 15, fontWeight: 900 }}>
+                                        {enBolsa ? `✓ En la bolsa${n > 1 ? ` (${n})` : ''}`
+                                          : !recolector ? (n > 1 ? `Toca por cada pieza · ${hechas} de ${n}` : 'Toca al meterlo')
+                                          : hechas > 0 ? `${hechas} de ${n} en la bolsa` : 'Falta empacar'}
+                                      </span>
+                                      {n > 1 && <span style={{ fontSize: 16, letterSpacing: 3 }}>{'●'.repeat(Math.min(hechas, n))}{'○'.repeat(Math.max(0, n - hechas))}</span>}
                                     </button>
-                                  )
-                                })}
-                              </div>
-                              {n > 1 && !completo && (
-                                <div style={{ marginTop: 8, fontSize: 14, fontWeight: 800, color: 'var(--marca-t)' }}>Van {hechas} de {n} · cuenta las {n} piezas</div>
+                                  </div>
+                                )
+                              })()}
+                              {!recolector && n > 1 && hechas > 0 && item.estado !== 'empacado' && (
+                                <button type="button" onClick={() => tocarPieza(item, hechas)}
+                                  style={{ marginTop: 6, minHeight: 36, padding: '0 10px', border: 'none', background: 'transparent', color: 'var(--w55)', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+                                  ↺ Quitar una pieza
+                                </button>
                               )}
                               <div style={{ display: 'flex', gap: movil ? 6 : 8, flexWrap: movil ? 'nowrap' : 'wrap', marginTop: movil ? 10 : 12 }}>
-                                <button onClick={() => toggleFragil(item)}
-                                  style={{ minHeight: 42, flex: 1, background: 'rgba(250,204,21,0.08)', color: 'var(--ambar)', border: '1px solid rgba(250,204,21,0.35)', borderRadius: 10, padding: movil ? '0 4px' : '0 10px', fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>⚠️ Frágil</button>
+                                {!recolector && <button onClick={() => toggleFragil(item)}
+                                  style={{ minHeight: 42, flex: 1, background: 'rgba(250,204,21,0.08)', color: 'var(--ambar)', border: '1px solid rgba(250,204,21,0.35)', borderRadius: 10, padding: movil ? '0 4px' : '0 10px', fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>⚠️ Frágil</button>}
                                 <button onClick={() => togglePendiente(item)}
                                   style={{ minHeight: 42, flex: 1, background: 'rgba(249,115,22,0.08)', color: '#f97316', border: '1px solid rgba(249,115,22,0.35)', borderRadius: 10, padding: movil ? '0 4px' : '0 10px', fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>⏸ Pendiente</button>
                                 <button onClick={() => toggleNoLlego(item)}

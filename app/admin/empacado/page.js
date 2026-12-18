@@ -1,5 +1,6 @@
 'use client'
 import { useState, useEffect, useMemo, useRef, Fragment } from 'react'
+import { supabase } from '../../../lib/supabase'
 import FotoPedido from '../../components/FotoPedido'
 import { clay } from '../../../lib/theme/colors'
 import { zonaDe, ordenarPorZona, normalizar } from '../../../lib/zonas'
@@ -36,9 +37,20 @@ export default function Empacado() {
   const [miTramo, setMiTramo] = useState(null)      // { desde, hasta, de_fin } | null = toda la lista
   const [panelTramo, setPanelTramo] = useState(false)
   const [aviso, setAviso] = useState('')
-  // Piezas que ya contó cada quien en cada artículo: { [pedido.id]: n }.
-  // Se guarda en el navegador para que un refresco no borre el conteo.
+  // Piezas ya contadas en cada artículo: { [pedido.id]: n }, y artículos que el
+  // recolector ya trajo: { [pedido.id]: true }. Viven en el servidor
+  // (empacado_conteo) para que el empacador y su recolector vean lo mismo.
   const [conteo, setConteo] = useState({})
+  const [recogidos, setRecogidos] = useState({})
+  // Equipo de dos: uno empaca (computadora) y otro recoge (celular). Se recuerda
+  // en este navegador. equipo: null = trabajo solo.
+  const [pareja, setPareja] = useState({ equipo: null, rol: 'empacador' })
+  const [parejas, setParejas] = useState([])
+  const [panelEquipo, setPanelEquipo] = useState(false)
+  const [seguir, setSeguir] = useState(true)
+  const canalRef = useRef(null)
+  const rtOk = useRef(false)
+  const tickRef = useRef(() => {})
   const [faltaContar, setFaltaContar] = useState(false)
   const [editando, setEditando] = useState(null)   // { id, texto, guardando, error }
   const [editPiezas, setEditPiezas] = useState(null) // { id, n, guardando, error }
@@ -90,32 +102,78 @@ export default function Empacado() {
     }
   }
 
-  // Mi tramo y mi conteo de piezas se recuerdan en este navegador, por entrega.
+  // Mi tramo se recuerda en este navegador, por entrega. El conteo ya no: llega
+  // del servidor con el sondeo.
   useEffect(() => {
     if (!entregaId) return
+    setConteo({}); setRecogidos({})
     try {
       const t = localStorage.getItem(`empacado_tramo_${entregaId}`)
       setMiTramo(t ? JSON.parse(t) : null)
-      const c = localStorage.getItem(`empacado_conteo_${entregaId}`)
-      setConteo(c ? JSON.parse(c) : {})
-    } catch { setMiTramo(null); setConteo({}) }
+    } catch { setMiTramo(null) }
   }, [entregaId])
+  useEffect(() => {
+    try {
+      const p = JSON.parse(localStorage.getItem('empacado_pareja') || 'null')
+      if (p && (p.equipo === null || (Number.isInteger(p.equipo) && p.equipo >= 1 && p.equipo <= 9))) setPareja({ equipo: p.equipo, rol: p.rol === 'recolector' ? 'recolector' : 'empacador' })
+    } catch {}
+  }, [])
+  const guardarPareja = (p) => {
+    setPareja(p)
+    setSeguir(true)
+    try { localStorage.setItem('empacado_pareja', JSON.stringify(p)) } catch {}
+    setTimeout(() => tickRef.current(), 0)
+  }
   const guardarTramo = (t) => {
     setMiTramo(t)
     try { t ? localStorage.setItem(`empacado_tramo_${entregaId}`, JSON.stringify(t)) : localStorage.removeItem(`empacado_tramo_${entregaId}`) } catch {}
   }
-  const guardarConteo = (c) => {
-    setConteo(c)
-    try { localStorage.setItem(`empacado_conteo_${entregaId}`, JSON.stringify(c)) } catch {}
+
+  // Aviso al instante a los demás teléfonos y computadoras de esta entrega
+  // (Supabase Realtime). Sólo dice "algo cambió": cada quien vuelve a pedir los
+  // datos a nuestro servidor, que sí revisa la sesión.
+  const avisarCambio = () => {
+    try { canalRef.current?.send({ type: 'broadcast', event: 'cambio', payload: {} }) } catch {}
+  }
+  useEffect(() => {
+    if (!entregaId) return
+    let espera = null
+    const canal = supabase.channel(`empacado-${entregaId}`, { config: { broadcast: { self: false } } })
+    canal.on('broadcast', { event: 'cambio' }, () => {
+      clearTimeout(espera)
+      espera = setTimeout(() => tickRef.current(), 250)
+    })
+    canal.subscribe(st => { rtOk.current = st === 'SUBSCRIBED' })
+    canalRef.current = canal
+    return () => { clearTimeout(espera); rtOk.current = false; canalRef.current = null; supabase.removeChannel(canal) }
+  }, [entregaId])
+
+  // Guarda el conteo compartido de uno o varios artículos.
+  const guardarConteoSrv = async (ids, cambios) => {
+    escribiendo.current += 1
+    try {
+      const res = await fetch('/api/empacado/conteo', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entrega_id: entregaId, pedido_ids: ids, ...cambios }),
+      })
+      const data = await res.json()
+      if (data.ok) avisarCambio()
+      else setErrorLote(data.mensaje || 'No se pudo guardar el conteo.')
+    } catch { setErrorLote('No se pudo guardar el conteo. Revisa tu conexión.') }
+    finally { setTimeout(() => { escribiendo.current = Math.max(0, escribiendo.current - 1) }, 800) }
   }
 
-  // Tiempo real: cada 3 s se pregunta qué cambió (lo que empacan los demás) y
-  // se avisa en qué cliente voy. Si cambió la cantidad de pedidos, se recarga.
+  // Tiempo real: se pregunta qué cambió (lo que empacan los demás) y se avisa en
+  // qué cliente voy. Con el aviso de Realtime la pregunta se hace al instante;
+  // el sondeo queda de respaldo: cada 10 s, o cada 3 s si trabajo en equipo y
+  // el aviso instantáneo no conectó. Si cambió la cantidad de pedidos, se recarga.
   useEffect(() => {
     if (!entregaId) return
     let vigente = true
+    let ultimo = 0
     const tick = async () => {
       if (document.hidden || !vigente) return
+      ultimo = Date.now()
       const v = vivoRef.current
       try {
         const res = await fetch('/api/empacado/vivo', {
@@ -125,12 +183,20 @@ export default function Empacado() {
             cliente_actual_id: v.cliente?.cliente_id || null,
             cliente_actual_nombre: v.cliente?.nombre || null,
             tramo: v.miTramo || undefined,
+            equipo: v.pareja?.equipo || undefined,
+            rol: v.pareja?.equipo ? v.pareja.rol : undefined,
           }),
         })
         const data = await res.json()
         if (!vigente || !data.ok) return
         setYo(data.yo)
         setEquipo(data.equipo || [])
+        setParejas(data.parejas || [])
+        if (escribiendo.current === 0 && Array.isArray(data.conteos)) {
+          const c = {}, r = {}
+          for (const x of data.conteos) { if (x.contadas) c[x.pedido_id] = x.contadas; if (x.recogido) r[x.pedido_id] = true }
+          setConteo(c); setRecogidos(r)
+        }
         const actuales = v.pedidos || []
         if (actuales.length === 0) return
         const slim = new Map((data.pedidos || []).map(x => [x.id, x]))
@@ -149,12 +215,17 @@ export default function Empacado() {
           return x
         })
         if (hubo) setPedidos(nuevos)
-        if (tocaActual) { setAviso('Alguien acaba de cambiar a este cliente. Ya se actualizó.'); setTimeout(() => setAviso(''), 6000) }
+        if (tocaActual && !v.pareja?.equipo) { setAviso('Alguien acaba de cambiar a este cliente. Ya se actualizó.'); setTimeout(() => setAviso(''), 6000) }
       } catch {}
     }
+    tickRef.current = tick
     tick()
-    const id = setInterval(tick, 10000)
-    return () => { vigente = false; clearInterval(id) }
+    const id = setInterval(() => {
+      const enEquipo = !!vivoRef.current.pareja?.equipo
+      const cada = enEquipo && !rtOk.current ? 3000 : 10000
+      if (Date.now() - ultimo >= cada - 200) tick()
+    }, 1000)
+    return () => { vigente = false; clearInterval(id); tickRef.current = () => {} }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entregaId])
 
@@ -224,7 +295,8 @@ export default function Empacado() {
   const enMiTramo = (c) => { const n = posDe[c.cliente_id]; return n >= desdeT && n <= hastaT }
   const otros = equipo.filter(e => e.nombre !== yo)
   const duenoDe = (c) => otros.find(e => e.desde && e.hasta && posDe[c.cliente_id] >= e.desde && posDe[c.cliente_id] <= e.hasta)
-  const alguienAqui = (c) => otros.find(e => e.cliente_actual_id === c.cliente_id)
+  // Un recolector sólo acompaña a su empacador: no "aparta" al cliente.
+  const alguienAqui = (c) => otros.find(e => e.cliente_actual_id === c.cliente_id && e.rol !== 'recolector' && !(pareja.equipo && e.equipo === pareja.equipo))
   const delTramo = clientes.filter(enMiTramo)
   const tramoListos = delTramo.filter(c => c.status === 'empacado' || c.status === 'entregado').length
   // Siguiente cliente de mi tramo que falta empacar y nadie más trae en las manos
@@ -257,11 +329,37 @@ export default function Empacado() {
   }
   const tocarPieza = (it, k) => {
     const actual = piezasContadas(it)
-    guardarConteo({ ...conteo, [it.id]: actual >= k ? k - 1 : k })
+    const nuevo = actual >= k ? k - 1 : k
+    setConteo(c => ({ ...c, [it.id]: nuevo }))
     setFaltaContar(false)
+    guardarConteoSrv([it.id], { contadas: nuevo })
   }
+  const toggleRecogido = (it) => {
+    const nuevo = !recogidos[it.id]
+    setRecogidos(r => ({ ...r, [it.id]: nuevo }))
+    guardarConteoSrv([it.id], { recogido: nuevo })
+  }
+  const recolector = !!pareja.equipo && pareja.rol === 'recolector'
+  const miPareja = pareja.equipo ? parejas.find(x => x.equipo === pareja.equipo) : null
+  const faltanRecoger = cliente ? cliente.items.filter(it => !recogidos[it.id] && it.estado !== 'empacado' && it.estado !== 'Entregado').length : 0
   const faltanPiezas = cliente ? cliente.items.reduce((s, it) => s + ((it.cantidad || 1) - piezasContadas(it)), 0) : 0
-  useEffect(() => { vivoRef.current = { cliente, pedidos, miTramo } })
+  useEffect(() => { vivoRef.current = { cliente, pedidos, miTramo, pareja } })
+
+  // El empacador de un equipo avisa en cuanto cambia de cliente, para que su
+  // recolector lo siga sin esperar al sondeo.
+  useEffect(() => {
+    if (!pareja.equipo || pareja.rol !== 'empacador' || !cliente?.cliente_id) return
+    const t = setTimeout(async () => { await tickRef.current(); avisarCambio() }, 150)
+    return () => clearTimeout(t)
+  }, [cliente?.cliente_id, pareja.equipo, pareja.rol])
+
+  // El recolector sigue a su empacador: salta al cliente donde va.
+  useEffect(() => {
+    if (!recolector || !seguir || !miPareja?.cliente_actual_id) return
+    const i = clientes.findIndex(c => c.cliente_id === miPareja.cliente_actual_id)
+    if (i >= 0 && i !== indice) setIndice(i)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recolector, seguir, miPareja?.cliente_actual_id, clientes])
 
 
   // Coincidencias del buscador, con su posición real en la lista para poder
@@ -351,6 +449,7 @@ export default function Empacado() {
       const data = await res.json()
       if (data.ok) {
         setPedidos(prev => prev.map(p => p.id === pedido.id ? { ...p, ...cambios } : p))
+        avisarCambio()
       }
       return data
     } finally {
@@ -390,7 +489,9 @@ export default function Empacado() {
       const data = await res.json()
       if (data.ok) {
         setPedidos(prev => prev.map(p => p.id === item.id ? { ...p, ...data.pedido } : p))
-        const limpio = { ...conteo }; delete limpio[item.id]; guardarConteo(limpio)
+        setConteo(c => { const l = { ...c }; delete l[item.id]; return l })
+        guardarConteoSrv([item.id], { contadas: 0 })
+        avisarCambio()
         setEditPiezas(null)
       } else {
         setEditPiezas(e => ({ ...e, guardando: false, error: data.mensaje || 'No se pudo guardar. Intenta de nuevo.' }))
@@ -449,9 +550,8 @@ export default function Empacado() {
       else irA(indice + 1)
     }
     if (bien && nuevoEstado === 'comprado') {
-      const limpio = { ...conteo }
-      cliente.items.forEach(it => { delete limpio[it.id] })
-      guardarConteo(limpio)
+      setConteo(c => { const l = { ...c }; cliente.items.forEach(it => { delete l[it.id] }); return l })
+      guardarConteoSrv(cliente.items.map(it => it.id), { contadas: 0 })
     }
   }
 
@@ -599,11 +699,46 @@ export default function Empacado() {
                       </span>
                     )
                   })}
-                  <button type="button" onClick={() => setPanelTramo(v => !v)}
-                    style={{ marginLeft: 'auto', minHeight: movil ? 34 : 40, padding: movil ? '0 10px' : '0 14px', borderRadius: 10, border: `1.5px solid ${clay[500]}`, background: 'rgba(193,85,58,0.1)', color: 'var(--marca-t)', fontSize: movil ? 13 : 14, fontWeight: 800, cursor: 'pointer' }}>
+                  <button type="button" onClick={() => { setPanelEquipo(v => !v); setPanelTramo(false) }}
+                    style={{ marginLeft: 'auto', minHeight: movil ? 34 : 40, padding: movil ? '0 10px' : '0 14px', borderRadius: 10, fontSize: movil ? 13 : 14, fontWeight: 800, cursor: 'pointer', border: `1.5px solid ${pareja.equipo ? 'var(--azul)' : 'var(--w20)'}`, background: pareja.equipo ? 'var(--azul-suave)' : 'var(--w04)', color: pareja.equipo ? 'var(--azul-t)' : 'var(--w70)' }}>
+                    {pareja.equipo ? `Equipo ${pareja.equipo} · ${pareja.rol === 'recolector' ? '🏃 Recojo' : '📦 Empaco'}` : '🤝 Equipo'} {panelEquipo ? '▴' : '▾'}
+                  </button>
+                  <button type="button" onClick={() => { setPanelTramo(v => !v); setPanelEquipo(false) }}
+                    style={{ minHeight: movil ? 34 : 40, padding: movil ? '0 10px' : '0 14px', borderRadius: 10, border: `1.5px solid ${clay[500]}`, background: 'rgba(193,85,58,0.1)', color: 'var(--marca-t)', fontSize: movil ? 13 : 14, fontWeight: 800, cursor: 'pointer' }}>
                     {miTramo ? `${movil ? 'Tramo' : 'Mi tramo'} #${miTramo.desde}–${miTramo.hasta}` : movil ? 'Mi tramo' : 'Elegir mi tramo'} {panelTramo ? '▴' : '▾'}
                   </button>
                 </div>
+                {panelEquipo && (
+                  <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--w08)', display: 'grid', gap: 10 }}>
+                    <div style={{ fontSize: 13, color: 'var(--w60)' }}>Trabajan en parejas: quien empaca (computadora) y quien recoge (celular) eligen el <b>mismo número de equipo</b>. El celular del que recoge sigue solo al cliente que está empacando su compañero, y lo que marca uno lo ve el otro al instante.</div>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--w60)', minWidth: 60 }}>Equipo</span>
+                      {[null, 1, 2, 3].map(n => {
+                        const activo = pareja.equipo === n
+                        return (
+                          <button key={String(n)} type="button" onClick={() => guardarPareja({ ...pareja, equipo: n })}
+                            style={{ minHeight: 46, minWidth: 54, padding: '0 14px', borderRadius: 12, border: `2px solid ${activo ? 'var(--azul)' : 'var(--w14)'}`, background: activo ? 'var(--azul-suave)' : 'var(--w04)', color: 'var(--tinta)', fontSize: 15, fontWeight: 800, cursor: 'pointer' }}>
+                            {n === null ? 'Solo' : n}
+                          </button>
+                        )
+                      })}
+                    </div>
+                    {pareja.equipo && (
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--w60)', minWidth: 60 }}>Yo</span>
+                        {[['empacador', '📦 Empaco'], ['recolector', '🏃 Recojo']].map(([r, l]) => {
+                          const activo = pareja.rol === r
+                          return (
+                            <button key={r} type="button" onClick={() => guardarPareja({ ...pareja, rol: r })}
+                              style={{ flex: movil ? 1 : 'none', minHeight: 46, padding: '0 16px', borderRadius: 12, border: `2px solid ${activo ? 'var(--azul)' : 'var(--w14)'}`, background: activo ? 'var(--azul-suave)' : 'var(--w04)', color: 'var(--tinta)', fontSize: 15, fontWeight: 800, cursor: 'pointer' }}>
+                              {l}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
                 {panelTramo && (
                   <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--w08)' }}>
                     <div style={{ fontSize: 13, color: 'var(--w60)', marginBottom: 8 }}>Divide la lista entre quienes empacan ({clientesTodos.length} clientes). Cada quien toca su parte:</div>
@@ -747,7 +882,7 @@ export default function Empacado() {
                   Tu tramo #{desdeT}–{hastaT}: <span style={{ color: 'var(--verde)' }}>{tramoListos} de {delTramo.length} listos</span>
                 </div>
               )}
-              <div style={{ maxWidth: 820, margin: movil ? '0 auto 12px' : '0 auto 16px', display: movil ? 'flex' : 'grid', gap: movil ? 8 : 10 }}>
+              {!(recolector && seguir && miPareja) && <div style={{ maxWidth: 820, margin: movil ? '0 auto 12px' : '0 auto 16px', display: movil ? 'flex' : 'grid', gap: movil ? 8 : 10 }}>
                 {movil && (
                   <input type="number" inputMode="numeric" value={indice + 1} aria-label="Ir al cliente número"
                     onChange={e => { const v = parseInt(e.target.value, 10); if (!isNaN(v)) irA(v - 1) }}
@@ -765,7 +900,7 @@ export default function Empacado() {
                     style={{ width: movil ? 64 : 76, flex: 'none', minHeight: 48, textAlign: 'center', background: 'rgba(193,85,58,0.12)', color: 'var(--tinta)', border: `1px solid ${clay[500]}`, borderRadius: 10, fontSize: 16, fontWeight: 700, boxSizing: 'border-box' }} />
                   <button onClick={() => irA(indice + 1)} style={{ ...navBtnStyle, minHeight: 48, ...(movil ? { flex: 1, padding: '0 8px' } : {}) }}>Sig ▶</button>
                 </div>}
-              </div>
+              </div>}
 
               {/* Card de cliente */}
               {cliente && (
@@ -783,6 +918,21 @@ export default function Empacado() {
                     </div>
                   </div>
 
+                  {recolector && (
+                    <div style={{ margin: movil ? '10px 10px 0' : '12px 20px 0', padding: '10px 12px', borderRadius: 12, background: seguir && miPareja ? 'var(--azul-suave)' : 'var(--w05)', border: `2px solid ${seguir && miPareja ? 'var(--azul)' : 'var(--w14)'}`, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      <div style={{ flex: 1, minWidth: 180, fontSize: 14, fontWeight: 800, color: 'var(--tinta)' }}>
+                        {!miPareja ? `🏃 Equipo ${pareja.equipo}: esperando a que tu compañero abra un cliente en la computadora…`
+                          : seguir ? (miPareja.cliente_actual_id === cliente.cliente_id ? `🏃 Siguiendo al empacador del equipo ${pareja.equipo}` : `🏃 Tu empacador va en ${miPareja.cliente_actual_nombre || 'otro cliente'}`)
+                          : `⏸ No estás siguiendo. Tu empacador va en ${miPareja.cliente_actual_nombre || 'otro cliente'}`}
+                      </div>
+                      {miPareja && (
+                        <button type="button" onClick={() => setSeguir(v => !v)}
+                          style={{ minHeight: 40, padding: '0 12px', borderRadius: 10, border: '1px solid var(--w20)', background: 'var(--sup)', color: 'var(--tinta)', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>
+                          {seguir ? 'Dejar de seguir' : 'Volver a seguir'}
+                        </button>
+                      )}
+                    </div>
+                  )}
                   {(aviso || alguienAqui(cliente) || (duenoDe(cliente) && !enMiTramo(cliente))) && (
                     <div style={{ padding: movil ? '10px 10px 0' : '12px 20px 0', display: 'grid', gap: 8 }}>
                       {alguienAqui(cliente) && <div style={{ background: 'rgba(239,68,68,0.1)', border: '2px solid var(--rojo)', borderRadius: 12, padding: '10px 14px', fontSize: 15, fontWeight: 800, color: 'var(--rojo-t)' }}>🔒 {alguienAqui(cliente).nombre} está empacando a este cliente ahora</div>}
@@ -834,9 +984,15 @@ export default function Empacado() {
 
                     {/* Cuántas piezas faltan por tocar */}
                     {cliente.items.length > 0 && cliente.status !== 'entregado' && (
+                      recolector ? (
+                        <div style={{ fontSize: 15, fontWeight: 800, color: faltanRecoger > 0 ? 'var(--ambar)' : 'var(--verde)' }}>
+                          {faltanRecoger > 0 ? `Por recoger: ${faltanRecoger} de ${cliente.items.length} artículos` : '✓ Ya recogiste todo de este cliente'}
+                        </div>
+                      ) : (
                       <div style={{ fontSize: 15, fontWeight: 800, color: faltanPiezas > 0 ? 'var(--ambar)' : 'var(--verde)' }}>
                         {faltanPiezas > 0 ? `Toca cada pieza al meterla en la bolsa · faltan ${faltanPiezas}` : '✓ Todas las piezas contadas'}
                       </div>
+                      )
                     )}
 
                     {/* Lista de artículos normales: una casilla grande por pieza */}
@@ -849,6 +1005,7 @@ export default function Empacado() {
                       const hechas = piezasContadas(item)
                       const completo = hechas >= n
                       const entregado = item.estado === 'Entregado'
+                      const recogido = !!recogidos[item.id] || item.estado === 'empacado' || entregado
                       return (
                         <Fragment key={item.id}>
                         {primeroDeZona && (
@@ -858,8 +1015,10 @@ export default function Empacado() {
                           </div>
                         )}
                         <div style={{ padding: movil ? '12px' : '14px', borderRadius: 14,
-                          background: completo ? 'rgba(15,138,99,0.06)' : 'var(--w04)',
-                          border: entregado ? '1px solid var(--w10)' : (faltaContar && !completo) ? '2px solid var(--rojo)' : (n > 1 && !completo) ? `2px solid ${clay[500]}` : '1px solid var(--w10)' }}>
+                          background: (recolector ? recogido : completo) ? 'rgba(15,138,99,0.06)' : 'var(--w04)',
+                          border: entregado ? '1px solid var(--w10)'
+                            : recolector ? (recogido ? '2px solid var(--verde)' : '2px dashed var(--w30)')
+                            : (faltaContar && !completo) ? '2px solid var(--rojo)' : (n > 1 && !completo) ? `2px solid ${clay[500]}` : '1px solid var(--w10)' }}>
                           <div style={{ display: 'flex', alignItems: movil ? 'flex-start' : 'center', gap: movil ? 12 : 14 }}>
                             <FotoPedido url={fotos[item.id]} descripcion={item.descripcion} tam={movil ? 76 : 72}
                               onAmpliar={fotos[item.id] ? () => setFotoModal({ url: fotos[item.id], descripcion: item.descripcion }) : null} />
@@ -966,8 +1125,29 @@ export default function Empacado() {
 
                           {entregado ? (
                             <div style={{ marginTop: 10 }}>{etiquetaEntregado}</div>
+                          ) : recolector ? (
+                            <>
+                              <button type="button" onClick={() => toggleRecogido(item)} disabled={item.estado === 'empacado'}
+                                style={{ width: '100%', marginTop: 12, minHeight: 60, borderRadius: 12, cursor: 'pointer', fontSize: recogido ? 20 : 16, fontWeight: 900,
+                                  background: recogido ? 'var(--verde)' : 'transparent', color: recogido ? '#fff' : 'var(--w60)',
+                                  border: recogido ? '2px solid var(--verde)' : '2px dashed var(--w30)' }}>
+                                {item.estado === 'empacado' ? '✓ Ya está en la bolsa' : recogido ? `✓ Recogido${n > 1 ? ` (${n} piezas)` : ''}` : n > 1 ? `Toca cuando recojas las ${n} piezas` : 'Toca cuando lo recojas'}
+                              </button>
+                              {hechas > 0 && item.estado !== 'empacado' && (
+                                <div style={{ marginTop: 6, fontSize: 13, fontWeight: 800, color: 'var(--verde)' }}>📦 En la bolsa: {hechas} de {n}</div>
+                              )}
+                              <div style={{ display: 'flex', gap: movil ? 6 : 8, flexWrap: movil ? 'nowrap' : 'wrap', marginTop: 10 }}>
+                                <button onClick={() => togglePendiente(item)}
+                                  style={{ minHeight: 42, flex: 1, background: 'rgba(249,115,22,0.08)', color: '#f97316', border: '1px solid rgba(249,115,22,0.35)', borderRadius: 10, padding: '0 6px', fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>⏸ Pendiente</button>
+                                <button onClick={() => toggleNoLlego(item)}
+                                  style={{ minHeight: 42, flex: 1, background: 'rgba(239,68,68,0.08)', color: 'var(--rojo)', border: '1px solid rgba(239,68,68,0.35)', borderRadius: 10, padding: '0 6px', fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>❌ No llegó</button>
+                              </div>
+                            </>
                           ) : (
                             <>
+                              {recogidos[item.id] && item.estado !== 'empacado' && (
+                                <div style={{ marginTop: 10, fontSize: 13, fontWeight: 800, color: 'var(--verde)' }}>🏃 Ya lo trajo el recolector</div>
+                              )}
                               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
                                 {Array.from({ length: n }, (_, idx) => idx + 1).map(k => {
                                   const hecha = k <= hechas
@@ -1122,9 +1302,14 @@ export default function Empacado() {
                     <div style={{ color: 'var(--rojo-t)', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>⚠️ {errorLote}</div>
                   )}
                   <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
-                    <button type="button" onClick={() => irA(indice - 1)} disabled={indice === 0} aria-label="Cliente anterior"
+                    <button type="button" onClick={() => { if (recolector) setSeguir(false); irA(indice - 1) }} disabled={indice === 0} aria-label="Cliente anterior"
                       style={{ ...navBtnStyle, flex: 'none', width: 52, padding: 0, fontSize: 18, opacity: indice === 0 ? 0.4 : 1 }}>◀</button>
-                    {cliente.status === 'entregado' ? (
+                    {recolector ? (
+                      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', borderRadius: 12, minHeight: 54, fontSize: 16, fontWeight: 800,
+                        background: faltanRecoger > 0 ? 'var(--w08)' : 'rgba(52,211,153,0.15)', color: faltanRecoger > 0 ? 'var(--w70)' : 'var(--verde)' }}>
+                        {faltanRecoger > 0 ? `🏃 Faltan ${faltanRecoger} por recoger` : '✓ Todo recogido'}
+                      </div>
+                    ) : cliente.status === 'entregado' ? (
                       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(96,165,250,0.12)', border: '1px solid rgba(96,165,250,0.35)', color: 'var(--azul)', borderRadius: 12, minHeight: 54, fontSize: 16, fontWeight: 800 }}>🚚 Entregado</div>
                     ) : (
                       <button onClick={marcarClienteEmpacado} disabled={procesando}
@@ -1137,7 +1322,7 @@ export default function Empacado() {
                         {procesando ? 'Guardando…' : cliente.status === 'empacado' ? '✅ Empacado · tocar para desmarcar' : faltanPiezas > 0 ? `Faltan ${faltanPiezas} pieza${faltanPiezas === 1 ? '' : 's'}` : '✅ Cliente empacado'}
                       </button>
                     )}
-                    <button type="button" onClick={() => irA(indice + 1)} disabled={indice >= total - 1} aria-label="Cliente siguiente"
+                    <button type="button" onClick={() => { if (recolector) setSeguir(false); irA(indice + 1) }} disabled={indice >= total - 1} aria-label="Cliente siguiente"
                       style={{ ...navBtnStyle, flex: 'none', width: 52, padding: 0, fontSize: 18, opacity: indice >= total - 1 ? 0.4 : 1 }}>▶</button>
                   </div>
                 </div>

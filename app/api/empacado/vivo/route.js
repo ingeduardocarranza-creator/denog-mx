@@ -60,7 +60,7 @@ export async function POST(req) {
   }
 
   const corte = new Date(Date.now() - VIVO_SEGUNDOS * 1000).toISOString()
-  const [{ data: pedidos, error }, { data: equipoVivo }, { data: conteos }, { data: parejas }] = await Promise.all([
+  const [{ data: pedidos, error }, { data: equipoVivo }, { data: conteos }, { data: parejas }, { data: plan }] = await Promise.all([
     supabase.from('pedidos')
       .select('id, estado, tipo_empaque, apartado_fragil, cantidad, descripcion, precio_venta, precio_usd, costo_mxn, utilidad')
       .eq('entrega_id', entrega_id)
@@ -75,9 +75,13 @@ export async function POST(req) {
     supabase.from('empacado_parejas')
       .select('equipo, cliente_actual_id, cliente_actual_nombre, actualizado_en')
       .eq('entrega_id', entrega_id),
+    supabase.from('empacado_plan')
+      .select('equipos')
+      .eq('entrega_id', entrega_id)
+      .maybeSingle(),
   ])
   if (error) return NextResponse.json({ ok: false, mensaje: error.message })
-  return NextResponse.json({ ok: true, yo: fila.nombre, pedidos: pedidos || [], equipo: equipoVivo || [], conteos: conteos || [], parejas: parejas || [] })
+  return NextResponse.json({ ok: true, yo: fila.nombre, pedidos: pedidos || [], equipo: equipoVivo || [], conteos: conteos || [], parejas: parejas || [], plan_equipos: plan?.equipos || null })
 }
 
 // DELETE ?entrega_id=...  -> salir del equipo (quita mi tramo)

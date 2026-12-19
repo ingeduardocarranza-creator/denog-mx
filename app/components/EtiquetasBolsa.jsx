@@ -186,8 +186,9 @@ export default function EtiquetasBolsa({ clientes, nombreEntrega, onCerrar }) {
             <div style={{ fontSize: 13, color: 'var(--w70)', marginTop: 8, background: 'var(--w05)', borderRadius: 12, padding: '10px 12px', lineHeight: 1.45 }}>
               Una sola vez, en Shipping Printer → <b>Print</b> (ajustes de impresión):<br />
               • <b>Paper width: 57</b> y <b>Paper height: 32</b> (vienen en 100 × 150).<br />
-              • <b>Density</b>: súbela a 9–10 para que el negro salga parejo en la etiqueta rosa.<br />
-              Con eso el recuadro de recorte ya toma la etiqueta completa y solo pasas con la flecha → sin mover nada.
+              • <b>Density</b>: 6 ya sale bien; súbela a 8–10 solo si el negro se ve disparejo.<br />
+              • <b>Automatic scale image</b> puede quedarse prendido: la etiqueta ya mide justo 57 × 32 mm, así que no se agranda ni se corta.<br />
+              Si te pide recortar, el recuadro ya toma la etiqueta completa: solo pasa con la flecha → sin mover nada.
             </div>
           )}
         </div>

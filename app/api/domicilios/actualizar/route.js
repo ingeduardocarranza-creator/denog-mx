@@ -4,7 +4,7 @@ import { avisarClienteDomicilio } from '@/lib/push/enviar'
 import { requerirStaff } from '@/lib/auth/session'
 import { supabaseConSesion } from '@/lib/auth/supabaseConSesion'
 import { enviarAvisoEnCamino } from '@/lib/whatsapp/enviarAvisosDomicilio'
-import { enviarTicketDeEntregaPorWhatsapp } from '@/lib/whatsapp/enviarDocumentos'
+import { enviarTicketDeEntregaPorWhatsapp, enviarTicketPorWhatsapp } from '@/lib/whatsapp/enviarDocumentos'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -43,6 +43,14 @@ export async function POST(req) {
       }
     }
   }
+
+  // Estado anterior, para saber si este cambio es el que lo deja entregado.
+  let estadoAnterior = null
+  if (estado === 'entregado') {
+    const { data: previo } = await supabase.from('domicilios').select('estado').eq('id', id).maybeSingle()
+    estadoAnterior = previo?.estado || null
+  }
+  const inicioPeticion = new Date().toISOString()
 
   const actualizacion = { estado }
   // Seguimiento en vivo: al salir se marca la hora; al terminar se borra la ubicación.
@@ -100,20 +108,38 @@ export async function POST(req) {
     })
   }
 
-  // Entregado sin cobro (ya estaba pagado): el ticket de entrega lo manda el
-  // servidor aquí, para que no dependa de que la página siga abierta.
+  // Ticket por WhatsApp al quedar entregado, lo mande quien lo mande.
+  // Cualquier pantalla (sitio viejo o nuevo, app del iPhone, punto de venta)
+  // pasa por aquí al cerrar un domicilio, así que este es el seguro: espera
+  // unos segundos a que la pantalla mande el suyo y, si no hay ningún ticket
+  // confirmado de ese cliente desde que se cerró, lo manda el servidor. El 21
+  // dic 2026 no les llegó a Mónica Ortiz, Yatzel Vejar ni Guadalupe Durazo.
   let ticketEnServidor = false
-  if (estado === 'entregado' && enviar_ticket_entrega) {
+  if (estado === 'entregado' && estadoAnterior !== 'entregado') {
     ticketEnServidor = true
     after(async () => {
       try {
         const servicio = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
         const { data: dom } = await servicio.from('domicilios').select('cliente_id, es_externo').eq('id', id).maybeSingle()
-        if (dom?.cliente_id && !dom.es_externo) {
-          await enviarTicketDeEntregaPorWhatsapp(servicio, { clienteId: dom.cliente_id, domicilioId: id, enviadoPor: sesion.id || null, atendio: sesion.nombre || null })
-        }
+        if (!dom?.cliente_id || dom.es_externo) return
+        // La pantalla nueva no manda nada (lo manda el servidor desde
+        // transacciones), las viejas sí: se les da tiempo.
+        await new Promise(r => setTimeout(r, enviar_ticket_entrega ? 1500 : 25000))
+        const desde = new Date(new Date(inicioPeticion).getTime() - 3 * 60 * 1000).toISOString()
+        const { data: yaSalio } = await servicio.from('whatsapp_envios')
+          .select('id').eq('tipo', 'ticket').eq('cliente_id', dom.cliente_id).eq('exito', true)
+          .gte('creado_en', desde).limit(1)
+        if (yaSalio?.length) return
+        // Con cobro: el ticket de su transacción. Sin cobro: el de entrega.
+        const { data: tx } = await servicio.from('transacciones')
+          .select('id').eq('domicilio_id', id).is('nota', null)
+          .order('creado_en', { ascending: false }).limit(1)
+        const res = tx?.[0]?.id
+          ? await enviarTicketPorWhatsapp(servicio, { transaccionId: tx[0].id, enviadoPor: sesion.id || null })
+          : await enviarTicketDeEntregaPorWhatsapp(servicio, { clienteId: dom.cliente_id, domicilioId: id, enviadoPor: sesion.id || null, atendio: sesion.nombre || null })
+        console.log('[domicilios/actualizar] ticket desde el servidor', id, res?.ok ? 'ok' : res?.mensaje)
       } catch (err) {
-        console.error('[domicilios/actualizar] ticket de entrega:', err?.message)
+        console.error('[domicilios/actualizar] ticket:', err?.message)
       }
     })
   }

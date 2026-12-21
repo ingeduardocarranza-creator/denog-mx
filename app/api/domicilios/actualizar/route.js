@@ -5,6 +5,7 @@ import { requerirStaff } from '@/lib/auth/session'
 import { supabaseConSesion } from '@/lib/auth/supabaseConSesion'
 import { enviarAvisoEnCamino } from '@/lib/whatsapp/enviarAvisosDomicilio'
 import { enviarTicketDeEntregaPorWhatsapp, enviarTicketPorWhatsapp } from '@/lib/whatsapp/enviarDocumentos'
+import { a10Digitos } from '@/lib/whatsapp/telefono'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -111,7 +112,7 @@ export async function POST(req) {
   // Ticket por WhatsApp al quedar entregado, lo mande quien lo mande.
   // Cualquier pantalla (sitio viejo o nuevo, app del iPhone, punto de venta)
   // pasa por aquí al cerrar un domicilio, así que este es el seguro: espera
-  // unos segundos a que la pantalla mande el suyo y, si no hay ningún ticket
+  // 35 segundos a que la pantalla mande el suyo y, si no hay ningún ticket
   // confirmado de ese cliente desde que se cerró, lo manda el servidor. El 21
   // dic 2026 no les llegó a Mónica Ortiz, Yatzel Vejar ni Guadalupe Durazo.
   let ticketEnServidor = false
@@ -124,16 +125,25 @@ export async function POST(req) {
         if (!dom?.cliente_id || dom.es_externo) return
         // La pantalla nueva no manda nada (lo manda el servidor desde
         // transacciones), las viejas sí: se les da tiempo.
-        await new Promise(r => setTimeout(r, enviar_ticket_entrega ? 1500 : 25000))
+        await new Promise(r => setTimeout(r, enviar_ticket_entrega ? 1500 : 35000))
         const desde = new Date(new Date(inicioPeticion).getTime() - 3 * 60 * 1000).toISOString()
-        const { data: yaSalio } = await servicio.from('whatsapp_envios')
-          .select('id').eq('tipo', 'ticket').eq('cliente_id', dom.cliente_id).eq('exito', true)
-          .gte('creado_en', desde).limit(1)
-        if (yaSalio?.length) return
         // Con cobro: el ticket de su transacción. Sin cobro: el de entrega.
         const { data: tx } = await servicio.from('transacciones')
           .select('id').eq('domicilio_id', id).is('nota', null)
           .order('creado_en', { ascending: false }).limit(1)
+        // ¿Ya salió? Se busca por la transacción del domicilio, por el cliente
+        // y por su teléfono, para no mandarlo dos veces (21 dic 2026, Zilka
+        // Bajo: el ticket de la transacción quedaba sin cliente y el seguro no
+        // lo vio).
+        const { data: cli } = await servicio.from('clientes').select('telefono').eq('id', dom.cliente_id).maybeSingle()
+        const tel10 = a10Digitos(cli?.telefono || '') || ''
+        const condiciones = [`cliente_id.eq.${dom.cliente_id}`]
+        if (tx?.[0]?.id) condiciones.push(`transaccion_id.eq.${tx[0].id}`)
+        if (tel10.length === 10) condiciones.push(`telefono.eq.${tel10}`)
+        const { data: yaSalio } = await servicio.from('whatsapp_envios')
+          .select('id').eq('tipo', 'ticket').eq('exito', true)
+          .gte('creado_en', desde).or(condiciones.join(',')).limit(1)
+        if (yaSalio?.length) return
         const res = tx?.[0]?.id
           ? await enviarTicketPorWhatsapp(servicio, { transaccionId: tx[0].id, enviadoPor: sesion.id || null })
           : await enviarTicketDeEntregaPorWhatsapp(servicio, { clienteId: dom.cliente_id, domicilioId: id, enviadoPor: sesion.id || null, atendio: sesion.nombre || null })

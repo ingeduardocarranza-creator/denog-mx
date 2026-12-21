@@ -4,12 +4,16 @@ import { avisarClienteDomicilio } from '@/lib/push/enviar'
 import { requerirStaff } from '@/lib/auth/session'
 import { supabaseConSesion } from '@/lib/auth/supabaseConSesion'
 import { enviarAvisoEnCamino } from '@/lib/whatsapp/enviarAvisosDomicilio'
+import { enviarTicketDeEntregaPorWhatsapp } from '@/lib/whatsapp/enviarDocumentos'
+
+export const runtime = 'nodejs'
+export const maxDuration = 60
 
 export async function POST(req) {
   const sesion = requerirStaff(req)
   if (!sesion) return NextResponse.json({ ok: false, mensaje: 'No autorizado' }, { status: 401 })
   const supabase = supabaseConSesion(sesion)
-  const { id, estado, costo_envio, total, monto_cobrado_ext, metodo_cobrado_ext, lat, lng } = await req.json()
+  const { id, estado, costo_envio, total, monto_cobrado_ext, metodo_cobrado_ext, lat, lng, enviar_ticket_entrega } = await req.json()
   // Posición del repartidor al picar "en camino" (opcional): sirve para la hora
   // de llegada del aviso de WhatsApp y como primer punto del seguimiento.
   const origen = typeof lat === 'number' && typeof lng === 'number' && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null
@@ -96,5 +100,23 @@ export async function POST(req) {
     })
   }
 
-  return NextResponse.json({ ok: true, avisoEnCamino })
+  // Entregado sin cobro (ya estaba pagado): el ticket de entrega lo manda el
+  // servidor aquí, para que no dependa de que la página siga abierta.
+  let ticketEnServidor = false
+  if (estado === 'entregado' && enviar_ticket_entrega) {
+    ticketEnServidor = true
+    after(async () => {
+      try {
+        const servicio = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
+        const { data: dom } = await servicio.from('domicilios').select('cliente_id, es_externo').eq('id', id).maybeSingle()
+        if (dom?.cliente_id && !dom.es_externo) {
+          await enviarTicketDeEntregaPorWhatsapp(servicio, { clienteId: dom.cliente_id, domicilioId: id, enviadoPor: sesion.id || null, atendio: sesion.nombre || null })
+        }
+      } catch (err) {
+        console.error('[domicilios/actualizar] ticket de entrega:', err?.message)
+      }
+    })
+  }
+
+  return NextResponse.json({ ok: true, avisoEnCamino, ticket_en_servidor: ticketEnServidor })
 }

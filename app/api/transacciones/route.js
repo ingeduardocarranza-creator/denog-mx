@@ -1,6 +1,11 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
+import { createClient } from '@supabase/supabase-js'
 import { requerirStaff } from '@/lib/auth/session'
 import { supabaseConSesion } from '@/lib/auth/supabaseConSesion'
+import { enviarTicketPorWhatsapp } from '@/lib/whatsapp/enviarDocumentos'
+
+export const runtime = 'nodejs'
+export const maxDuration = 60
 
 // Cierra una visita: crea la transacción con su folio y le amarra los renglones
 // de dinero que ya se registraron.
@@ -17,7 +22,7 @@ export async function POST(req) {
   const {
     canal, cliente_id, entrega_id, domicilio_id, vendedor_id,
     total, efectivo_recibido, cambio, nota,
-    pagos_ids, ventas_ids,
+    pagos_ids, ventas_ids, enviar_ticket,
   } = await req.json()
 
   if (!['mostrador', 'domicilio'].includes(canal)) {
@@ -52,5 +57,25 @@ export async function POST(req) {
     await supabase.from('ventas_tienda').update({ transaccion_id: transaccion.id }).in('id', ventas_ids)
   }
 
-  return NextResponse.json({ ok: true, id: transaccion.id, folio: transaccion.folio })
+  // Domicilio: el ticket por WhatsApp lo manda el SERVIDOR, aquí mismo, en
+  // cuanto queda la transacción. Antes lo mandaba la página de Domicilios
+  // después, y el 21 dic 2026 no salieron los de Mónica Ortiz y Yatzel Vejar
+  // aunque la pantalla decía "enviado". Así ya no depende de que el teléfono
+  // tenga Safari abierto. La página solo consulta whatsapp_envios para saber
+  // si de verdad llegó. Solo si la página lo pide (enviar_ticket), para que
+  // las pantallas que todavía lo mandan ellas mismas no lo dupliquen.
+  let ticketEnServidor = false
+  if (canal === 'domicilio' && cliente_id && enviar_ticket) {
+    ticketEnServidor = true
+    after(async () => {
+      try {
+        const servicio = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
+        await enviarTicketPorWhatsapp(servicio, { transaccionId: transaccion.id, enviadoPor: sesion.id || null })
+      } catch (err) {
+        console.error('[transacciones] ticket de domicilio:', err?.message)
+      }
+    })
+  }
+
+  return NextResponse.json({ ok: true, id: transaccion.id, folio: transaccion.folio, ticket_en_servidor: ticketEnServidor })
 }

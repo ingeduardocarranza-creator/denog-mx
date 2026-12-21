@@ -21,6 +21,25 @@ const nextConfig = {
       './lib/estadosCuenta/fuentes/**',
       './public/logo-estado-cuenta.png',
     ],
+    // El ticket de domicilio ahora lo dibuja y manda el servidor al cerrar la
+    // entrega (transacciones y domicilios/actualizar), y se reenvía desde
+    // whatsapp/enviar-ticket*: necesitan las mismas fuentes y el logo.
+    '/api/transacciones': [
+      './lib/estadosCuenta/fuentes/**',
+      './public/logo-estado-cuenta.png',
+    ],
+    '/api/domicilios/actualizar': [
+      './lib/estadosCuenta/fuentes/**',
+      './public/logo-estado-cuenta.png',
+    ],
+    '/api/whatsapp/enviar-ticket': [
+      './lib/estadosCuenta/fuentes/**',
+      './public/logo-estado-cuenta.png',
+    ],
+    '/api/whatsapp/enviar-ticket-entrega': [
+      './lib/estadosCuenta/fuentes/**',
+      './public/logo-estado-cuenta.png',
+    ],
     // Imagen del aviso "tu domicilio quedó agendado": mismas fuentes, más
     // Chapo en la moto y el logo de Denog.
     '/api/whatsapp/enviar-domicilio-agendado': [

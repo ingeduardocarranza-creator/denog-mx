@@ -94,5 +94,42 @@ export async function GET(req) {
     }
   }
 
+  // Para el personal: si el ticket de cada domicilio entregado de verdad salió
+  // por WhatsApp (lo que quedó en whatsapp_envios), para que la tarjeta lo
+  // diga aunque se haya cerrado la página. ticket_estado: 'ok' | 'error' |
+  // 'sin_envio'; ticket_transaccion_id: el cobro más reciente, para reenviar.
+  if (!cliente_id) {
+    try {
+      const entregados = domiciliosConProductos.filter(d => d.estado === 'entregado' && d.cliente_id && !d.es_externo)
+      if (entregados.length) {
+        const { data: txs } = await supabase.from('transacciones')
+          .select('id, domicilio_id, creado_en').in('domicilio_id', entregados.map(d => d.id))
+          .order('creado_en', { ascending: false })
+        const txIds = (txs || []).map(t => t.id)
+        const clienteIds = [...new Set(entregados.map(d => d.cliente_id))]
+        const fechas = entregados.map(d => d.fecha_preferida).filter(Boolean).sort()
+        const desde = fechas.length ? new Date(`${fechas[0]}T00:00:00-07:00`).toISOString() : null
+        const consultas = []
+        if (txIds.length) consultas.push(supabase.from('whatsapp_envios').select('transaccion_id, cliente_id, exito, error, creado_en').eq('tipo', 'ticket').in('transaccion_id', txIds))
+        let qEntrega = supabase.from('whatsapp_envios').select('transaccion_id, cliente_id, exito, error, creado_en').eq('tipo', 'ticket').is('transaccion_id', null).in('cliente_id', clienteIds)
+        if (desde) qEntrega = qEntrega.gte('creado_en', desde)
+        consultas.push(qEntrega)
+        const envios = (await Promise.all(consultas)).flatMap(r => r.data || [])
+        const diaHmo = (iso) => new Date(new Date(iso).getTime() - 7 * 3600 * 1000).toISOString().slice(0, 10)
+        for (const d of domiciliosConProductos) {
+          if (!entregados.includes(d)) continue
+          const susTx = (txs || []).filter(t => t.domicilio_id === d.id).map(t => t.id)
+          const suyos = envios.filter(e => (e.transaccion_id && susTx.includes(e.transaccion_id)) ||
+            (!e.transaccion_id && e.cliente_id === d.cliente_id && (!d.fecha_preferida || diaHmo(e.creado_en) === d.fecha_preferida)))
+          d.ticket_estado = suyos.some(e => e.exito) ? 'ok' : suyos.length ? 'error' : 'sin_envio'
+          d.ticket_error = d.ticket_estado === 'error' ? (suyos.sort((a, b) => b.creado_en.localeCompare(a.creado_en))[0].error || null) : null
+          d.ticket_transaccion_id = susTx[0] || null
+        }
+      }
+    } catch (e) {
+      console.error('[domicilios/listar] estado del ticket', e)
+    }
+  }
+
   return NextResponse.json({ ok: true, domicilios: domiciliosConProductos })
 }

@@ -100,15 +100,44 @@ export default function Domicilios() {
     entre_calles: '', recibe_nombre: '', instrucciones_acceso: '', hora_exacta: '', direccion_id: '', lat: '', lng: '', lat_ok: ''
   })
   const [guardando, setGuardando] = useState(false)
-  const [ticketListoDomicilio, setTicketListoDomicilio] = useState(null) // { transaccionId, clienteId, nombre }
+  const [ticketListoDomicilio, setTicketListoDomicilio] = useState(null) // { clave, transaccionId, clienteId, domicilioId, nombre, desde, enServidor }
   const [envioTicketDomicilioEstado, setEnvioTicketDomicilioEstado] = useState(null) // null | 'enviando' | 'ok' | 'error'
+  const [envioTicketDomicilioError, setEnvioTicketDomicilioError] = useState(null)
+  const ticketActualRef = useRef(null)
+  const cobroEnCursoRef = useRef(false)
 
-  // Con cobro: el ticket normal (por transacción). Sin cobro porque ya estaba
-  // pagado: el ticket de entrega (por cliente), para que siempre le llegue su
-  // evidencia de que se le entregó.
-  const enviarTicketDomicilio = async (ticket) => {
+  // El ticket lo manda el SERVIDOR en cuanto se cierra la entrega (no depende
+  // de que Safari siga abierto). Aquí solo se pregunta si de verdad salió: la
+  // palomita aparece únicamente cuando whatsapp_envios lo confirma. El 21 dic
+  // 2026 la pantalla decía "enviado" para Mónica Ortiz y Yatzel Vejar sin que
+  // se mandara nada: el estado del ticket anterior ('ok') se quedaba pegado y
+  // el siguiente ya no se intentaba.
+  const confirmarTicketDomicilio = async (ticket) => {
+    const params = ticket.transaccionId
+      ? `transaccion_id=${encodeURIComponent(ticket.transaccionId)}`
+      : `cliente_id=${encodeURIComponent(ticket.clienteId)}&desde=${encodeURIComponent(ticket.desde || '')}`
+    for (let i = 0; i < 24; i++) {
+      await new Promise(r => setTimeout(r, 2500))
+      if (ticketActualRef.current !== ticket.clave) return
+      try {
+        const data = await fetch(`/api/whatsapp/estado-ticket?${params}`).then(r => r.json())
+        if (ticketActualRef.current !== ticket.clave) return
+        if (data?.estado === 'ok') { setEnvioTicketDomicilioEstado('ok'); setEnvioTicketDomicilioError(null); cargar(); return }
+        if (data?.estado === 'error') { setEnvioTicketDomicilioEstado('error'); setEnvioTicketDomicilioError(data.error || null); cargar(); return }
+      } catch { /* sin señal: se vuelve a preguntar */ }
+    }
+    if (ticketActualRef.current !== ticket.clave) return
+    setEnvioTicketDomicilioEstado('error')
+    setEnvioTicketDomicilioError('No se confirmó el envío.')
+    cargar()
+  }
+
+  // Mandarlo a mano (botón Reintentar / Reenviar). La respuesta llega hasta que
+  // Meta aceptó o rechazó el mensaje, así que es confirmación real.
+  const reenviarTicketDomicilio = async (ticket) => {
     if (!ticket?.transaccionId && !ticket?.clienteId) return
     setEnvioTicketDomicilioEstado('enviando')
+    setEnvioTicketDomicilioError(null)
     try {
       const res = ticket.transaccionId
         ? await fetch('/api/whatsapp/enviar-ticket', {
@@ -119,22 +148,34 @@ export default function Domicilios() {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ cliente_id: ticket.clienteId, domicilio_id: ticket.domicilioId || null }),
           })
-      const data = await res.json()
-      setEnvioTicketDomicilioEstado(data.ok ? 'ok' : 'error')
-      if (!data.ok) console.error('[ticket whatsapp domicilio]', data.mensaje)
+      const data = await res.json().catch(() => null)
+      if (ticketActualRef.current !== ticket.clave) { cargar(); return }
+      setEnvioTicketDomicilioEstado(data?.ok ? 'ok' : 'error')
+      setEnvioTicketDomicilioError(data?.ok ? null : (data?.mensaje || 'No se pudo enviar.'))
     } catch {
-      setEnvioTicketDomicilioEstado('error')
+      if (ticketActualRef.current === ticket.clave) { setEnvioTicketDomicilioEstado('error'); setEnvioTicketDomicilioError('Sin conexión.') }
     }
+    cargar()
   }
 
-  // Se manda solo en cuanto se cierra la entrega, sin que nadie tenga que
-  // darle click a nada.
-  useEffect(() => {
-    if ((ticketListoDomicilio?.transaccionId || ticketListoDomicilio?.clienteId) && envioTicketDomicilioEstado === null) {
-      enviarTicketDomicilio(ticketListoDomicilio)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ticketListoDomicilio])
+  // Cada entrega nueva empieza de cero (ya no se arrastra el estado de la
+  // anterior).
+  const mostrarTicketDomicilio = (ticket) => {
+    const conClave = { ...ticket, clave: `${Date.now()}-${Math.random()}` }
+    ticketActualRef.current = conClave.clave
+    setEnvioTicketDomicilioError(null)
+    setEnvioTicketDomicilioEstado('enviando')
+    setTicketListoDomicilio(conClave)
+    if (conClave.enServidor) confirmarTicketDomicilio(conClave)
+    else reenviarTicketDomicilio(conClave)
+  }
+
+  const cerrarAvisoTicket = () => {
+    ticketActualRef.current = null
+    setTicketListoDomicilio(null)
+    setEnvioTicketDomicilioEstado(null)
+    setEnvioTicketDomicilioError(null)
+  }
 
   const [domicilioAgendadoListo, setDomicilioAgendadoListo] = useState(null) // { domicilioId, nombre }
   const [envioDomicilioAgendadoEstado, setEnvioDomicilioAgendadoEstado] = useState(null) // null | 'enviando' | 'ok' | 'error'
@@ -412,7 +453,17 @@ const horariosDelDia = (fecha) => {
     cargar()
   }
 
-  const registrarPago = async (d, { metodo1: m1, monto1, metodo2: m2, monto2 }) => {
+  // Un toque doble en "Confirmar cobro" registraba el cobro dos veces (21 dic
+  // 2026, Mónica Ortiz: D-38 y D-39 con 1.6 s de diferencia). Mientras uno
+  // está en curso, el segundo toque no hace nada.
+  const registrarPago = async (d, montos) => {
+    if (cobroEnCursoRef.current) return
+    cobroEnCursoRef.current = true
+    try { await registrarPagoUnaVez(d, montos) }
+    finally { cobroEnCursoRef.current = false }
+  }
+
+  const registrarPagoUnaVez = async (d, { metodo1: m1, monto1, metodo2: m2, monto2 }) => {
     const totalAPagar = getTotalAPagar(d)
 
     // External domicilio: simple path — record payment info and mark as entregado
@@ -442,15 +493,15 @@ const horariosDelDia = (fecha) => {
         cargar()
         return
       }
-      await fetch('/api/domicilios/actualizar', {
+      const desdeTicket = new Date(Date.now() - 10000).toISOString()
+      const resCierre = await fetch('/api/domicilios/actualizar', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: d.id, estado: 'entregado' })
-      })
-      // Ya estaba pagado: sin cobro no hay transacción, pero el cliente
-      // necesita su evidencia de entrega.
+        // Ya estaba pagado: sin cobro no hay transacción, pero el cliente
+        // necesita su evidencia de entrega. La manda el servidor.
+        body: JSON.stringify({ id: d.id, estado: 'entregado', enviar_ticket_entrega: !!d.cliente_id })
+      }).then(r => r.json()).catch(() => null)
       if (d.cliente_id) {
-        setEnvioTicketDomicilioEstado(null)
-        setTicketListoDomicilio({ transaccionId: null, clienteId: d.cliente_id, domicilioId: d.id, nombre: getNombreCliente(d) })
+        mostrarTicketDomicilio({ transaccionId: null, clienteId: d.cliente_id, domicilioId: d.id, nombre: getNombreCliente(d), desde: desdeTicket, enServidor: !!resCierre?.ticket_en_servidor })
       }
       setCobrando(null)
       setModalMonto1(''); setModalDosMetodos(false); setModalMetodo1('Efectivo'); setModalRecibido(''); setModalMetodo2('Transferencia')
@@ -547,11 +598,12 @@ const horariosDelDia = (fecha) => {
           efectivo_recibido: recibido,
           cambio: recibido && recibido > totalPago ? Math.round((recibido - totalPago) * 100) / 100 : null,
           pagos_ids: pagosCreados,
+          enviar_ticket: true,
         }),
       })
       const datosTx = await resTx.json().catch(() => null)
       if (datosTx?.ok && datosTx.id) {
-        setTicketListoDomicilio({ transaccionId: datosTx.id, nombre: getNombreCliente(d) })
+        mostrarTicketDomicilio({ transaccionId: datosTx.id, clienteId: d.cliente_id, nombre: getNombreCliente(d), enServidor: !!datosTx.ticket_en_servidor })
       }
     }
 
@@ -869,29 +921,30 @@ const horariosDelDia = (fecha) => {
         </div>
 
         {ticketListoDomicilio && envioTicketDomicilioEstado !== 'ok' && (
-          <div style={{ background: 'var(--verdeFondo, #e8f4ef)', border: '1px solid var(--verde, #0f8a63)', borderRadius: 14, padding: '10px 14px', marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 13, color: 'var(--tinta)' }}>
+          <div style={{ background: envioTicketDomicilioEstado === 'error' ? 'rgba(248,113,113,0.12)' : 'var(--verdeFondo, #e8f4ef)', border: `1px solid ${envioTicketDomicilioEstado === 'error' ? 'var(--rojo-t, #b91c1c)' : 'var(--verde, #0f8a63)'}`, borderRadius: 14, padding: '10px 14px', marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 14, color: 'var(--tinta)', fontWeight: envioTicketDomicilioEstado === 'error' ? 700 : 400 }}>
               {envioTicketDomicilioEstado === 'error'
-                ? `⚠️ No se pudo enviar el ticket de ${ticketListoDomicilio.nombre} solo. Puedes intentar de nuevo.`
-                : `Entrega registrada. Enviando el ticket de ${ticketListoDomicilio.nombre} por WhatsApp…`}
+                ? `⚠️ El ticket de ${ticketListoDomicilio.nombre} NO le llegó por WhatsApp.${envioTicketDomicilioError ? ` (${envioTicketDomicilioError})` : ''}`
+                : `Entrega registrada. Confirmando que le llegue el ticket a ${ticketListoDomicilio.nombre}…`}
             </span>
             <div style={{ display: 'flex', gap: 8 }}>
               {envioTicketDomicilioEstado === 'error' && (
-                <button onClick={() => enviarTicketDomicilio(ticketListoDomicilio)}
-                  style={{ background: 'var(--verde, #0f8a63)', color: '#fff', border: 'none', borderRadius: 10, padding: '8px 14px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                <button onClick={() => reenviarTicketDomicilio(ticketListoDomicilio)}
+                  style={{ background: 'var(--verde, #0f8a63)', color: '#fff', border: 'none', borderRadius: 10, padding: '8px 14px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
                   💬 Reintentar
                 </button>
               )}
-              <button onClick={() => { setTicketListoDomicilio(null); setEnvioTicketDomicilioEstado(null) }}
+              <button onClick={cerrarAvisoTicket}
                 style={{ background: 'transparent', color: 'var(--w40)', border: 'none', fontSize: 12, cursor: 'pointer' }}>
-                Omitir
+                Ocultar
               </button>
             </div>
           </div>
         )}
         {ticketListoDomicilio && envioTicketDomicilioEstado === 'ok' && (
-          <div style={{ background: 'var(--verdeFondo, #e8f4ef)', border: '1px solid var(--verde, #0f8a63)', borderRadius: 14, padding: '10px 14px', marginBottom: 16, fontSize: 13, color: 'var(--tinta)' }}>
-            ✅ Ticket de {ticketListoDomicilio.nombre} enviado por WhatsApp.
+          <div style={{ background: 'var(--verdeFondo, #e8f4ef)', border: '1px solid var(--verde, #0f8a63)', borderRadius: 14, padding: '10px 14px', marginBottom: 16, fontSize: 13, color: 'var(--tinta)', display: 'flex', justifyContent: 'space-between', gap: 10 }}>
+            <span>✅ WhatsApp confirmó el ticket de {ticketListoDomicilio.nombre}.</span>
+            <button onClick={cerrarAvisoTicket} style={{ background: 'transparent', color: 'var(--w40)', border: 'none', fontSize: 12, cursor: 'pointer' }}>✕</button>
           </div>
         )}
 
@@ -1077,6 +1130,25 @@ const horariosDelDia = (fecha) => {
                   {d.estado === 'cancelado' ? '❌ Cancelado' : d.estado === 'entregado' ? '✅ Entregado' : d.estado === 'en_camino' ? '🚚 En camino' : d.estado === 'confirmado' ? '✅ Confirmado' : '⏳ Por confirmar'}
                 </span>
               </div>
+
+              {/* Si el ticket de verdad salió (según whatsapp_envios), aunque se
+                  haya cerrado la página. */}
+              {d.estado === 'entregado' && d.ticket_estado && (
+                d.ticket_estado === 'ok' ? (
+                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--verde)', marginBottom: 8 }}>🧾 Ticket confirmado por WhatsApp</div>
+                ) : (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', background: 'rgba(248,113,113,0.12)', border: '1px solid rgba(248,113,113,0.45)', borderRadius: 12, padding: '8px 12px', marginBottom: 8 }}>
+                    <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--rojo-t)' }}>
+                      ⚠️ {d.ticket_estado === 'error' ? 'El ticket no llegó por WhatsApp' : 'No se ha mandado el ticket'}
+                    </span>
+                    <button onClick={() => mostrarTicketDomicilio({ transaccionId: d.ticket_transaccion_id || null, clienteId: d.cliente_id, domicilioId: d.id, nombre: getNombreCliente(d), enServidor: false })}
+                      disabled={envioTicketDomicilioEstado === 'enviando'}
+                      style={{ background: 'var(--verde, #0f8a63)', color: '#fff', border: 'none', borderRadius: 10, padding: '7px 12px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+                      💬 Reenviar ticket
+                    </button>
+                  </div>
+                )
+              )}
 
               {/* Cuándo y dónde: la dirección y el teléfono son botones separados */}
               <div style={{ background: 'var(--sup, #fffaf3)', border: '1px solid var(--w10)', borderRadius: 12, padding: '10px 12px', marginBottom: 8 }}>

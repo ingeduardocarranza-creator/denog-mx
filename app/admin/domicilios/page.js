@@ -1104,6 +1104,18 @@ const horariosDelDia = (fecha) => {
                     </a>
                   )}
                 </div>
+                {d.instrucciones_acceso && (
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 10, background: 'rgba(251,191,36,0.12)', border: '1px solid rgba(251,191,36,0.4)', borderRadius: 10, padding: '8px 10px' }}>
+                    <span style={{ fontSize: 16 }}>🔑</span>
+                    <span style={{ fontSize: 14, color: 'var(--tinta)', lineHeight: 1.3 }}><strong>Acceso:</strong> {d.instrucciones_acceso}</span>
+                  </div>
+                )}
+                {d.recibe_nombre && (
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 10 }}>
+                    <span style={{ fontSize: 16 }}>🙋</span>
+                    <span style={{ fontSize: 14, color: 'var(--tinta)', lineHeight: 1.3 }}><strong>Recibe:</strong> {d.recibe_nombre}</span>
+                  </div>
+                )}
                 {d.notas && (
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 10 }}>
                     <span style={{ fontSize: 16 }}>📝</span>

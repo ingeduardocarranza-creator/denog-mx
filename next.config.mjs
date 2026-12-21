@@ -21,6 +21,13 @@ const nextConfig = {
       './lib/estadosCuenta/fuentes/**',
       './public/logo-estado-cuenta.png',
     ],
+    // Imagen del aviso "tu domicilio quedó agendado": mismas fuentes, más
+    // Chapo en la moto y el logo de Denog.
+    '/api/whatsapp/enviar-domicilio-agendado': [
+      './lib/estadosCuenta/fuentes/**',
+      './public/assets/aviso1-cerca-moto.jpg',
+      './public/assets/wordmark-v2.png',
+    ],
   },
   async headers() {
     return [

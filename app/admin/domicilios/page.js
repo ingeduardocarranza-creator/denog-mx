@@ -6,6 +6,7 @@ import ListaPreparacion from '../../components/domicilios/ListaPreparacion'
 import PrepararDomicilio from '../../components/domicilios/PrepararDomicilio'
 import ResumenDomicilio from '../../components/domicilios/ResumenDomicilio'
 import CamposRutaDomicilio from '../../components/domicilios/CamposRutaDomicilio'
+import TransferenciasPorAplicar from '../../components/cobro/TransferenciasPorAplicar'
 
 // Marca como entregado lo de una entrega y AVISA si el servidor se negó.
 // Antes la respuesta se ignoraba: si se negaba (p. ej. por saldo), el
@@ -706,6 +707,24 @@ const horariosDelDia = (fecha) => {
               </div>
             )
           })()}
+
+          {/* Transferencias que ya mandó y no se han aplicado. Solo el dueño
+              las ve (lo decide el servidor). Al aplicar una, se recarga y el
+              total de arriba baja solo. */}
+          {!d.es_externo && d.cliente_id && totalAPagar > 0 && (
+            <TransferenciasPorAplicar
+              clienteId={d.cliente_id}
+              nombreCliente={getNombreCliente(d)}
+              entregas={(d.entrega_ids || []).map(eid => {
+                const prods = (d.productos_detalle || []).filter(p => p.entrega_id === eid)
+                const fecha = prods.find(p => p.entregas?.fecha_entrega)?.entregas?.fecha_entrega
+                const subtotal = prods.reduce((s, p) => s + Number(p.precio_venta || 0), 0)
+                const pagado = Number((d.pagado_por_entrega || {})[eid] || 0)
+                return { id: eid, etiqueta: fecha ? `del ${formatearFechaCorta(fecha + 'T12:00:00')}` : '', pendiente: Math.max(0, subtotal - pagado) }
+              })}
+              onAplicado={() => { setModalMonto1(''); setModalRecibido(''); cargar() }}
+            />
+          )}
 
           {totalAPagar === 0 ? (
             <div style={{ background: 'rgba(74,222,128,0.08)', border: '1px solid rgba(74,222,128,0.25)', borderRadius: 14, padding: 16, marginBottom: 20, textAlign: 'center' }}>

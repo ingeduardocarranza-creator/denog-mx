@@ -5,6 +5,7 @@ import TiendaTienda from '../../components/pos/TiendaTienda';
 import EncargosEntrega from '../../components/pos/EncargosEntrega';
 import { calcularCuentaEntrega, indicePrimerBloqueCobrable } from '../../../lib/pos/cuentaEntrega';
 import { calcularTotalesCarrito, evaluarDescuento } from '../../../lib/pos/tiendaUtils';
+import TransferenciasPorAplicar from '../../components/cobro/TransferenciasPorAplicar';
 
 async function cargarDatosIniciales() {
   const [clRes, prRes, enRes] = await Promise.all([
@@ -788,6 +789,27 @@ export default function PuntoDeVenta() {
           </div>
           <span className="ml-auto text-xs font-medium sobre-color-suave text-right max-w-[240px]">{MODOS[modo].desc}</span>
         </div>
+
+        {/* Transferencias que el cliente ya mandó y no se han aplicado. Solo
+            el dueño las ve (lo decide el servidor). Al aplicar una se vuelve
+            a cargar el cliente y el anticipo ya sale descontado. */}
+        {modo === 'modo1' && clienteSeleccionado && (
+          <TransferenciasPorAplicar
+            clienteId={clienteSeleccionado.id}
+            nombreCliente={clienteSeleccionado.nombre}
+            entregas={bloquesEntregas.filter(b => !b.bloqueada).map(b => {
+              const subtotal = b.pedidos.reduce((acc, p) => acc + (Number(p.precio_venta) || 0), 0);
+              const anticipos = listaAnticipos.filter(a => a.entrega_id === b.entrega.id).reduce((acc, a) => acc + Number(a.monto || 0), 0);
+              const f = b.entrega.fecha_entrega ? new Date(b.entrega.fecha_entrega + 'T12:00:00') : null;
+              return {
+                id: b.entrega.id,
+                etiqueta: f ? `del ${f.toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })}` : '',
+                pendiente: Math.max(0, subtotal - anticipos),
+              };
+            })}
+            onAplicado={() => seleccionarClienteEncargo(clienteSeleccionado)}
+          />
+        )}
 
         {modo === 'modo1' && (
           <EncargosEntrega

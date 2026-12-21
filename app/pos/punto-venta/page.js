@@ -42,6 +42,17 @@ async function marcarEntregaEntregada(cliente_id, entrega_id) {
   }
 }
 
+// Posición actual del celular, rápido (máx. ~4 s). Si no hay permiso o tarda,
+// regresa null y el servidor usa una hora aproximada sin ubicación.
+const posicionRapida = () => new Promise((resolve) => {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) return resolve(null)
+  navigator.geolocation.getCurrentPosition(
+    (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+    () => resolve(null),
+    { enableHighAccuracy: true, maximumAge: 60000, timeout: 4000 }
+  )
+})
+
 export default function PuntoDeVenta() {
 
   const [turnoEstado, setTurnoEstado] = useState('cargando')
@@ -320,9 +331,10 @@ const horariosDelDia = (f) => {
   }
 
   const cambiarEstadoDomicilio = async (id, estado) => {
+    const pos = estado === 'en_camino' ? await posicionRapida() : null
     await fetch('/api/domicilios/actualizar', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, estado })
+      body: JSON.stringify({ id, estado, ...(pos || {}) })
     })
     cargarDomicilios()
   }

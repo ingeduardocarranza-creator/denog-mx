@@ -9,7 +9,10 @@ export async function POST(req) {
   const sesion = requerirStaff(req)
   if (!sesion) return NextResponse.json({ ok: false, mensaje: 'No autorizado' }, { status: 401 })
   const supabase = supabaseConSesion(sesion)
-  const { id, estado, costo_envio, total, monto_cobrado_ext, metodo_cobrado_ext } = await req.json()
+  const { id, estado, costo_envio, total, monto_cobrado_ext, metodo_cobrado_ext, lat, lng } = await req.json()
+  // Posición del repartidor al picar "en camino" (opcional): sirve para la hora
+  // de llegada del aviso de WhatsApp y como primer punto del seguimiento.
+  const origen = typeof lat === 'number' && typeof lng === 'number' && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null
 
   // If canceling an external domicilio, restore stock
   if (estado === 'cancelado') {
@@ -39,7 +42,10 @@ export async function POST(req) {
 
   const actualizacion = { estado }
   // Seguimiento en vivo: al salir se marca la hora; al terminar se borra la ubicación.
-  if (estado === 'en_camino') actualizacion.en_camino_at = new Date().toISOString()
+  if (estado === 'en_camino') {
+    actualizacion.en_camino_at = new Date().toISOString()
+    if (origen) Object.assign(actualizacion, { repartidor_lat: origen.lat, repartidor_lng: origen.lng, repartidor_ubicacion_at: actualizacion.en_camino_at })
+  }
   else if (estado) Object.assign(actualizacion, { repartidor_lat: null, repartidor_lng: null, repartidor_ubicacion_at: null })
   if (costo_envio !== undefined) actualizacion.costo_envio = costo_envio
   if (total !== undefined) actualizacion.total = total
@@ -77,7 +83,7 @@ export async function POST(req) {
   // tumba el cambio de estado; el resultado queda en whatsapp_envios.
   let avisoEnCamino = null
   if (estado === 'en_camino') {
-    try { avisoEnCamino = await enviarAvisoEnCamino(supabase, { domicilioId: id }) }
+    try { avisoEnCamino = await enviarAvisoEnCamino(supabase, { domicilioId: id, origen }) }
     catch (err) { avisoEnCamino = { ok: false, mensaje: err.message } }
   }
 

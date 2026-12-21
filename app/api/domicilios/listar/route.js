@@ -103,7 +103,7 @@ export async function GET(req) {
       const entregados = domiciliosConProductos.filter(d => d.estado === 'entregado' && d.cliente_id && !d.es_externo)
       if (entregados.length) {
         const { data: txs } = await supabase.from('transacciones')
-          .select('id, domicilio_id, creado_en').in('domicilio_id', entregados.map(d => d.id))
+          .select('id, domicilio_id, creado_en').in('domicilio_id', entregados.map(d => d.id)).is('nota', null)
           .order('creado_en', { ascending: false })
         const txIds = (txs || []).map(t => t.id)
         const clienteIds = [...new Set(entregados.map(d => d.cliente_id))]

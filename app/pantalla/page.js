@@ -24,8 +24,9 @@ import { agruparPublicaciones } from '../../lib/mercadito/variantes';
 import { emojiPara } from '../../lib/mercadito/categorias';
 import Mascota, { elegirAccion } from './Mascota';
 import { TRANSICIONES } from './transiciones';
-import Anuncio from './Anuncio';
+import Anuncio, { Chapo } from './Anuncio';
 import { anotarSalida, anuncioQueToca } from '../../lib/pantalla/programacion';
+import { anuncioDeTemporada, temporadaAlAire } from '../../lib/pantalla/temporadas';
 
 // ─── Ajustes fáciles de cambiar ───────────────────────────────────────────
 const LINK_GRUPO_WHATSAPP = 'https://chat.whatsapp.com/IV2gJFYKrnX0eWYMk4xoB9'; // pega aquí el link de invitación (https://chat.whatsapp.com/...)
@@ -187,7 +188,7 @@ export default function PantallaTienda() {
   // Pone el anuncio que toque, si a alguno ya le toca.
   const ponerAnuncio = () => {
     const t = turnoRef.current;
-    const a = anuncioQueToca(anunciosRef.current, t.cuenta, t.ultimas, undefined, slides.length === 0);
+    const a = anuncioQueToca([...anunciosRef.current, ...anuncioDeTemporada()], t.cuenta, t.ultimas, undefined, slides.length === 0);
     if (!a) return false;
     anotarSalida(a, t.cuenta, t.ultimas);
     setMascota(null);
@@ -244,7 +245,7 @@ export default function PantallaTienda() {
     if (m.cuenta < m.toca) return;
     m.cuenta = 0;
     m.toca = MASCOTA_CADA[0] + Math.floor(Math.random() * (MASCOTA_CADA[1] - MASCOTA_CADA[0] + 1));
-    const ctx = { pocas: (Number(slide.stock) || 0) <= 3, hayGrupo: !!LINK_GRUPO_WHATSAPP, hayPrecio: true };
+    const ctx = { pocas: (Number(slide.stock) || 0) <= 3, hayGrupo: !!LINK_GRUPO_WHATSAPP, hayPrecio: true, temporada: temporadaAlAire() };
     const accion = elegirAccion(ctx, m.anterior);
     if (!accion) return;
     m.anterior = accion.id;
@@ -361,13 +362,14 @@ export default function PantallaTienda() {
           </div>
         ) : slide.tipo === 'lamina' ? (
           /* Lámina: únete al grupo de WhatsApp */
-          <div key={slide.id} style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '4.5cqw', padding: '5cqw 6cqw', textAlign: 'center', animation: 'pn-entra 0.9s ease-out both' }}>
+          <div key={slide.id} style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '3cqw', padding: '3cqw 6cqw 0', textAlign: 'center', animation: 'pn-entra 0.9s ease-out both' }}>
             <div style={{ fontSize: '8.6cqw', fontWeight: 800, lineHeight: 1.05 }}>Únete a nuestro<br />grupo de <span style={{ color: '#5fe08f' }}>WhatsApp</span></div>
             <div style={{ fontSize: '4.6cqw', color: C.arena }}>Novedades y ofertas antes que nadie</div>
             <div style={{ width: '56cqw', height: '56cqw', padding: '3cqw', background: '#fff', borderRadius: '6cqw', boxShadow: `0 0 0 1.5cqw ${C.terracota}`, animation: 'pn-pulso 2.4s ease-in-out infinite' }}>
               <QR texto={LINK_GRUPO_WHATSAPP} />
             </div>
             <div style={{ fontSize: '5.2cqw', fontWeight: 700 }}>📱 Abre tu cámara y escanéame</div>
+            <Chapo animacion="saludar" clip={temporadaAlAire()?.clip} ligera={modo.ligera} alto={40} />
           </div>
         ) : (
           <div key={slide.id} style={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>

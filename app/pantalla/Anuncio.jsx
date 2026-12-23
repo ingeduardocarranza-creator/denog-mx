@@ -4,17 +4,19 @@ import { useState } from 'react';
 import { ANIMACIONES } from '../../lib/pantalla/animaciones';
 import { COLORES_ANUNCIO } from '../../lib/pantalla/colores';
 
-// Chapo animado, parado sobre la franja de abajo.
-function Chapo({ animacion, ligera, quieto }) {
+// Chapo animado, parado sobre la franja de abajo. Con `clip` sale con el traje
+// de la temporada (lib/pantalla/temporadas.js) en vez de la animación normal.
+export function Chapo({ animacion, clip, ligera, quieto, alto = 62 }) {
   const [sinVideo, setSinVideo] = useState(false);
-  const a = ANIMACIONES[quieto ? 'quieto' : animacion] || ANIMACIONES.quieto;
+  const a = clip || ANIMACIONES[quieto ? 'quieto' : animacion] || ANIMACIONES.quieto;
+  const ancho = a.ancho * (alto / 62);
   const safari = typeof navigator !== 'undefined' && /Apple/.test(navigator.vendor || '');
   const estilo = { width: '100%', height: '100%', objectFit: 'contain', objectPosition: 'bottom', display: 'block' };
   return (
-    <div style={{ width: '100%', height: '62cqw', flex: 'none', position: 'relative', overflow: 'hidden' }}>
+    <div style={{ width: '100%', height: `${alto}cqw`, flex: 'none', position: 'relative', overflow: 'hidden' }}>
       {a.cruza && <style>{'@keyframes pn-cruza { from { transform: translateX(100cqw); } to { transform: translateX(-52cqw); } }'}</style>}
       <div style={{
-        position: 'absolute', bottom: 0, left: a.cruza ? 0 : `${(100 - a.ancho) / 2}cqw`, width: `${a.ancho}cqw`, height: `${a.ancho / a.aspecto}cqw`,
+        position: 'absolute', bottom: 0, left: a.cruza ? 0 : `${(100 - ancho) / 2}cqw`, width: `${ancho}cqw`, height: `${ancho / a.aspecto}cqw`,
         animation: a.cruza ? 'pn-cruza 5s linear infinite' : 'none',
       }}>
         {a.webm && !ligera && !safari && !sinVideo
@@ -72,7 +74,7 @@ export default function Anuncio({ anuncio: a, ligera = false, quieto = false, re
         <div style={{ fontSize: `${tam}cqw`, fontWeight: 800, lineHeight: 1.05 }}>{a.mensaje || 'Tu mensaje'}</div>
         {a.abajo && <div style={{ fontSize: '6.4cqw', fontWeight: 500, lineHeight: 1.2 }}>{a.abajo}</div>}
       </div>
-      <Chapo key={a.animacion} animacion={a.animacion} ligera={ligera} quieto={quieto} />
+      <Chapo key={a.animacion} animacion={a.animacion} clip={a.clip} ligera={ligera} quieto={quieto} />
       <div style={{ width: '100%', background: '#2a2118', fontSize: '4.4cqw', fontWeight: 700, padding: '2.4cqw 0' }}>Pregunta en caja ✦ denog.mx</div>
     </div>
   );

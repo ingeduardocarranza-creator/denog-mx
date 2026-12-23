@@ -16,13 +16,12 @@ import { useEffect, useRef, useState } from 'react';
 //   x      → dónde se para, de 0 (izquierda) a 1 (derecha) de la pantalla
 //   ancho  → qué tan grande, como fracción del ancho de la pantalla
 //   aspecto→ ancho ÷ alto del video (1 si es cuadrado)
-//   subir  → (opcional) lo sube sobre el piso, como fracción del alto de la pantalla
 //   peso   → qué tan seguido sale comparada con las demás (1 = normal)
 //   aplica → (ctx) => true/false, cuándo puede salir (ctx: { pocas, hayGrupo })
 export const ACCIONES = [
-  { id: 'saludar', clip: '/assets/mascota/saludar.webm', x: 0.3, ancho: 0.62, aspecto: 1, peso: 1, aplica: () => true },
+  { id: 'saludar', clip: '/assets/mascota/saludar.webm', x: 0.28, ancho: 0.52, aspecto: 1, peso: 1, aplica: () => true },
   // Se sorprende y señala hacia la derecha, donde está el precio.
-  { id: 'senalar', clip: '/assets/mascota/senalar.webm', x: 0.42, ancho: 0.78, aspecto: 688 / 616, subir: 0.07, peso: 1.3, aplica: () => true },
+  { id: 'senalar', clip: '/assets/mascota/senalar.webm', x: 0.33, ancho: 0.62, aspecto: 688 / 616, peso: 1.3, aplica: () => true },
 ];
 
 // En temporada (lib/pantalla/temporadas.js) sale casi siempre con su traje.
@@ -51,24 +50,26 @@ export function elegirAccion(ctx, anterior) {
   return posibles[0];
 }
 
-export default function Mascota({ accion, marcoRef, qrRef, onFin }) {
+export default function Mascota({ accion, marcoRef, precioRef, onFin }) {
   const [lugar, setLugar] = useState(null);
   const [saliendo, setSaliendo] = useState(false);
   const videoRef = useRef(null);
   const onFinRef = useRef(onFin);
   useEffect(() => { onFinRef.current = onFin; }, [onFin]);
 
-  // Dónde se para: con las patas sobre la cinta de abajo.
+  // Dónde se para: con las patas en la orilla de abajo de la foto, para no
+  // tapar el nombre ni los QR.
   useEffect(() => {
     const marco = marcoRef.current;
     if (!marco || !accion) return;
     const m = marco.getBoundingClientRect();
-    const q = qrRef?.current?.getBoundingClientRect();
-    const piso = q ? q.bottom - m.top : m.height * 0.93;
+    const p = precioRef?.current?.getBoundingClientRect();
+    // La etiqueta del precio cuelga 6cqw por debajo de la foto.
+    const piso = p ? p.bottom - m.top - m.width * 0.06 : m.height * 0.66;
     const ancho = m.width * accion.ancho;
     const alto = ancho / (accion.aspecto || 1);
-    setLugar({ left: m.width * accion.x - ancho / 2, top: piso - alto * PATAS - m.height * (accion.subir || 0), ancho, alto });
-  }, [accion, marcoRef, qrRef]);
+    setLugar({ left: m.width * accion.x - ancho / 2, top: piso - alto * PATAS, ancho, alto });
+  }, [accion, marcoRef, precioRef]);
 
   // Se va con un brinquito al terminar el clip (o a los 20 s, por si algo falla).
   const terminar = () => {

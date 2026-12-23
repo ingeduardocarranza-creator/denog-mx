@@ -14,6 +14,9 @@ import { emojiPara } from '../../lib/mercadito/categorias';
 import { leerCarrito, guardarCarrito, agregarAlCarrito, calcularTotales, CARRITO_EVENTO } from '../../lib/mercadito/carritoUtils';
 import { irAInicio, volverSeguro } from '../../lib/mercadito/navegacion';
 
+// Invitación al grupo de ventas. Si cambia el enlace, cambiarlo también en app/pantalla/page.js.
+const LINK_GRUPO_WHATSAPP = 'https://chat.whatsapp.com/IV2gJFYKrnX0eWYMk4xoB9';
+
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL || '',
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
@@ -152,6 +155,21 @@ export default function MercaditoCatalogo() {
         <div style={{ color: 'rgba(42,33,24,0.65)', fontSize: 13, textAlign: 'center', margin: '14px 4px 0' }}>
           Productos listos para agregar a tu próxima entrega o de entrega inmediata
         </div>
+
+        {/* Publicidad del grupo de WhatsApp: a esta página llega el QR de la lona */}
+        <a
+          href={LINK_GRUPO_WHATSAPP}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ display: 'flex', alignItems: 'center', gap: 12, maxWidth: 560, margin: '14px auto 0', padding: '12px 16px', borderRadius: 18, background: 'linear-gradient(135deg,#1f8a4c,#17693a)', color: '#fff', textDecoration: 'none', boxShadow: '0 12px 28px rgba(31,138,76,0.28)' }}
+        >
+          <span style={{ fontSize: 26 }}>💬</span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: 'block', fontWeight: 800, fontSize: 15 }}>Únete a nuestro grupo de WhatsApp</span>
+            <span style={{ display: 'block', fontSize: 12.5, opacity: 0.9 }}>Ahí publicamos las ventas en línea</span>
+          </span>
+          <span style={{ flex: 'none', background: '#fff', color: '#17693a', fontWeight: 800, fontSize: 13, borderRadius: 999, padding: '8px 14px' }}>Unirme</span>
+        </a>
 
         {/* Buscador + categorías sueltas (sin tarjetón) */}
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, margin: '16px 4px 6px' }}>

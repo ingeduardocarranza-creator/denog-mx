@@ -1,11 +1,35 @@
 'use client';
 
+import { useState } from 'react';
+import { ANIMACIONES } from '../../lib/pantalla/animaciones';
 import { COLORES_ANUNCIO } from '../../lib/pantalla/colores';
+
+// Chapo animado, parado sobre la franja de abajo.
+function Chapo({ animacion, ligera, quieto }) {
+  const [sinVideo, setSinVideo] = useState(false);
+  const a = ANIMACIONES[quieto ? 'quieto' : animacion] || ANIMACIONES.quieto;
+  const safari = typeof navigator !== 'undefined' && /Apple/.test(navigator.vendor || '');
+  const estilo = { width: '100%', height: '100%', objectFit: 'contain', objectPosition: 'bottom', display: 'block' };
+  return (
+    <div style={{ width: '100%', height: '62cqw', flex: 'none', position: 'relative', overflow: 'hidden' }}>
+      {a.cruza && <style>{'@keyframes pn-cruza { from { transform: translateX(100cqw); } to { transform: translateX(-52cqw); } }'}</style>}
+      <div style={{
+        position: 'absolute', bottom: 0, left: a.cruza ? 0 : `${(100 - a.ancho) / 2}cqw`, width: `${a.ancho}cqw`, height: `${a.ancho / a.aspecto}cqw`,
+        animation: a.cruza ? 'pn-cruza 5s linear infinite' : 'none',
+      }}>
+        {a.webm && !ligera && !safari && !sinVideo
+          ? <video src={a.webm} autoPlay muted playsInline loop onError={() => setSinVideo(true)} style={estilo} />
+          // eslint-disable-next-line @next/next/no-img-element
+          : <img src={a.webp} alt="" style={estilo} />}
+      </div>
+    </div>
+  );
+}
 
 // Un anuncio a pantalla completa. Lo usan la TV y la vista previa del panel:
 // las medidas van en cqw, así que se adapta al tamaño de quien lo contenga
 // (el contenedor necesita container-type: inline-size y position: relative).
-export default function Anuncio({ anuncio: a, ligera = false, repetir = false, onFin, onError }) {
+export default function Anuncio({ anuncio: a, ligera = false, quieto = false, repetir = false, onFin, onError }) {
   const base = { position: 'absolute', inset: 0, overflow: 'hidden', animation: ligera ? 'none' : 'pn-entra 0.9s ease-out both' };
 
   if (a.tipo === 'video') {
@@ -48,8 +72,7 @@ export default function Anuncio({ anuncio: a, ligera = false, repetir = false, o
         <div style={{ fontSize: `${tam}cqw`, fontWeight: 800, lineHeight: 1.05 }}>{a.mensaje || 'Tu mensaje'}</div>
         {a.abajo && <div style={{ fontSize: '6.4cqw', fontWeight: 500, lineHeight: 1.2 }}>{a.abajo}</div>}
       </div>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/assets/chapo/chapo-neutral.webp" alt="" style={{ height: '58cqw', width: 'auto', display: 'block' }} />
+      <Chapo key={a.animacion} animacion={a.animacion} ligera={ligera} quieto={quieto} />
       <div style={{ width: '100%', background: '#2a2118', fontSize: '4.4cqw', fontWeight: 700, padding: '2.4cqw 0' }}>Pregunta en caja ✦ denog.mx</div>
     </div>
   );

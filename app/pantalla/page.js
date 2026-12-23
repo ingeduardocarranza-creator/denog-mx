@@ -25,7 +25,7 @@ import { emojiPara } from '../../lib/mercadito/categorias';
 import Mascota, { elegirAccion } from './Mascota';
 import { TRANSICIONES } from './transiciones';
 import Anuncio from './Anuncio';
-import { anuncioQueToca } from '../../lib/pantalla/programacion';
+import { anotarSalida, anuncioQueToca } from '../../lib/pantalla/programacion';
 
 // ─── Ajustes fáciles de cambiar ───────────────────────────────────────────
 const LINK_GRUPO_WHATSAPP = 'https://chat.whatsapp.com/IV2gJFYKrnX0eWYMk4xoB9'; // pega aquí el link de invitación (https://chat.whatsapp.com/...)
@@ -187,9 +187,9 @@ export default function PantallaTienda() {
   // Pone el anuncio que toque, si a alguno ya le toca.
   const ponerAnuncio = () => {
     const t = turnoRef.current;
-    const a = anuncioQueToca(anunciosRef.current, t.cuenta, t.ultimas);
+    const a = anuncioQueToca(anunciosRef.current, t.cuenta, t.ultimas, undefined, slides.length === 0);
     if (!a) return false;
-    t.ultimas.set(a.id, t.cuenta);
+    anotarSalida(a, t.cuenta, t.ultimas);
     setMascota(null);
     setAnuncio({ tipo: 'anuncio', id: `anuncio-${a.id}-${t.cuenta}`, datos: a });
     return true;
@@ -198,7 +198,12 @@ export default function PantallaTienda() {
   const siguiente = () => {
     setFotoIdx(0);
     // Al terminar un anuncio sigue el producto que ya estaba esperando.
-    if (anuncio) { setAnuncio(null); return; }
+    // (si no hay productos, sigue de una vez otro anuncio)
+    if (anuncio) {
+      turnoRef.current.cuenta += slides.length ? 0 : 1;
+      if (slides.length || !ponerAnuncio()) setAnuncio(null);
+      return;
+    }
     if (esProducto) turnoRef.current.cuenta += 1;
     ponerAnuncio();
     setIdxActual((i) => (slides.length ? (i + 1) % slides.length : 0));

@@ -6,10 +6,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Anuncio from '../../pantalla/Anuncio'
 import { COLORES_ANUNCIO } from '@/lib/pantalla/colores'
-import { estadoAnuncio, resumenHorario } from '@/lib/pantalla/programacion'
+import { ANIMACIONES } from '@/lib/pantalla/animaciones'
+import { estadoAnuncio, PREDETERMINADOS_CADA, resumenHorario } from '@/lib/pantalla/programacion'
 
 const NUEVO = {
-  tipo: 'texto', nombre: '', arriba: '', mensaje: '', abajo: '', color: 'terracota', media_url: '',
+  tipo: 'texto', nombre: '', arriba: '', mensaje: '', abajo: '', color: 'terracota', animacion: 'saludar', media_url: '',
   dias: [1, 2, 3, 4, 5, 6, 0], hora_inicio: '', hora_fin: '', fecha_inicio: '', fecha_fin: '',
   duracion_seg: 10, cada_productos: 5, activo: true,
 }
@@ -49,7 +50,7 @@ function Opcion({ activa, children, ...resto }) {
 function Miniatura({ anuncio, ancho, repetir }) {
   return (
     <div style={{ position: 'relative', width: ancho, aspectRatio: '9 / 16', flex: 'none', borderRadius: ancho / 14, overflow: 'hidden', containerType: 'inline-size', background: '#2a2118' }}>
-      <Anuncio anuncio={anuncio} ligera={!repetir} repetir={repetir} />
+      <Anuncio anuncio={anuncio} ligera quieto={!repetir} repetir={repetir} />
     </div>
   )
 }
@@ -88,12 +89,15 @@ export default function PantallaAdmin() {
     return () => clearInterval(t)
   }, [cargar])
 
+  const base = (anuncios || []).filter((a) => a.predeterminado).sort((a, b) => a.id - b.id)
+  const propios = (anuncios || []).filter((a) => !a.predeterminado)
+
   const pon = (cambios) => setForm((f) => ({ ...f, ...cambios }))
 
   const abrir = (a) => {
     const limpio = { ...NUEVO }
     if (a) for (const k of Object.keys(NUEVO)) limpio[k] = a[k] ?? NUEVO[k]
-    if (a) { limpio.id = a.id; limpio.hora_inicio = limpio.hora_inicio.slice(0, 5); limpio.hora_fin = limpio.hora_fin.slice(0, 5) }
+    if (a) { limpio.id = a.id; limpio.predeterminado = a.predeterminado; limpio.hora_inicio = limpio.hora_inicio.slice(0, 5); limpio.hora_fin = limpio.hora_fin.slice(0, 5) }
     setForm(limpio)
     setAviso(null)
     setTimeout(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
@@ -153,6 +157,33 @@ export default function PantallaAdmin() {
 
   const alAire = (anuncios || []).filter((a) => estadoAnuncio(a) === 'al_aire').length
 
+  const fila = (a) => {
+    const [texto, tono] = ESTADOS[estadoAnuncio(a)]
+    return (
+      <div key={a.id} style={{ ...tarjeta, display: 'flex', gap: 14, marginBottom: 12 }}>
+        <Miniatura anuncio={a} ancho={62} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start' }}>
+            <b style={{ fontSize: 17, overflowWrap: 'anywhere' }}>{a.nombre}</b>
+            <button type="button" role="switch" aria-checked={a.activo} aria-label={`Mostrar ${a.nombre}`} onClick={() => alternar(a)}
+              style={{ width: 46, height: 26, borderRadius: 20, border: 0, position: 'relative', flex: 'none', cursor: 'pointer', background: a.activo ? 'var(--verde)' : 'var(--gris)' }}>
+              <span style={{ position: 'absolute', top: 3, left: a.activo ? 23 : 3, width: 20, height: 20, borderRadius: '50%', background: 'white', transition: 'left .2s' }} />
+            </button>
+          </div>
+          <div style={{ fontSize: 14, color: 'var(--w70)', lineHeight: 1.5 }}>
+            {resumenHorario(a)}<br />
+            {a.tipo === 'video' ? 'Dura lo que dure el video' : `Dura ${a.duracion_seg} segundos`} · {a.predeterminado ? 'sale por turnos' : `sale cada ${a.cada_productos === 1 ? 'producto' : `${a.cada_productos} productos`}`}
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginTop: 6 }}>
+            <span style={{ background: `var(--${tono}-suave)`, color: `var(--${tono}-t)`, borderRadius: 20, padding: '3px 11px', fontSize: 13, fontWeight: 700, marginRight: 6 }}>{texto}</span>
+            <button type="button" style={botonSuave} onClick={() => abrir(a)}>Editar</button>
+            {!a.predeterminado && <button type="button" style={{ ...botonSuave, color: 'var(--rojo-t)' }} onClick={() => borrar(a)} onBlur={() => setPorBorrar(null)}>{porBorrar === a.id ? '¿Seguro? Borrar' : 'Borrar'}</button>}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div style={{ padding: '20px 16px 100px', maxWidth: 1180, margin: '0 auto', color: 'var(--tinta)' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
@@ -175,37 +206,23 @@ export default function PantallaAdmin() {
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 22, alignItems: 'flex-start' }}>
         <div style={{ flex: '1 1 440px', minWidth: 0 }}>
           {anuncios === null && <div style={{ color: 'var(--w55)' }}>Cargando…</div>}
-          {anuncios?.length === 0 && (
-            <div style={{ ...tarjeta, padding: 26, textAlign: 'center', color: 'var(--w70)' }}>
-              Todavía no hay anuncios. La pantalla está pasando los productos del Mercadito.
-            </div>
-          )}
-          {anuncios?.map((a) => {
-            const [texto, tono] = ESTADOS[estadoAnuncio(a)]
-            return (
-              <div key={a.id} style={{ ...tarjeta, display: 'flex', gap: 14, marginBottom: 12 }}>
-                <Miniatura anuncio={a} ancho={62} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start' }}>
-                    <b style={{ fontSize: 17, overflowWrap: 'anywhere' }}>{a.nombre}</b>
-                    <button type="button" role="switch" aria-checked={a.activo} aria-label={`Mostrar ${a.nombre}`} onClick={() => alternar(a)}
-                      style={{ width: 46, height: 26, borderRadius: 20, border: 0, position: 'relative', flex: 'none', cursor: 'pointer', background: a.activo ? 'var(--verde)' : 'var(--gris)' }}>
-                      <span style={{ position: 'absolute', top: 3, left: a.activo ? 23 : 3, width: 20, height: 20, borderRadius: '50%', background: 'white', transition: 'left .2s' }} />
-                    </button>
-                  </div>
-                  <div style={{ fontSize: 14, color: 'var(--w70)', lineHeight: 1.5 }}>
-                    {resumenHorario(a)}<br />
-                    {a.tipo === 'video' ? 'Dura lo que dure el video' : `Dura ${a.duracion_seg} segundos`} · sale cada {a.cada_productos === 1 ? 'producto' : `${a.cada_productos} productos`}
-                  </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginTop: 6 }}>
-                    <span style={{ background: `var(--${tono}-suave)`, color: `var(--${tono}-t)`, borderRadius: 20, padding: '3px 11px', fontSize: 13, fontWeight: 700, marginRight: 6 }}>{texto}</span>
-                    <button type="button" style={botonSuave} onClick={() => abrir(a)}>Editar</button>
-                    <button type="button" style={{ ...botonSuave, color: 'var(--rojo-t)' }} onClick={() => borrar(a)} onBlur={() => setPorBorrar(null)}>{porBorrar === a.id ? '¿Seguro? Borrar' : 'Borrar'}</button>
-                  </div>
+          {anuncios && (
+            <>
+              <h2 style={{ fontSize: 18, fontWeight: 800, margin: '0 0 10px' }}>Tus anuncios</h2>
+              {propios.length === 0 && (
+                <div style={{ ...tarjeta, padding: 20, textAlign: 'center', color: 'var(--w70)' }}>
+                  Todavía no agregas ninguno. Mientras tanto, la pantalla pasa la programación predeterminada.
                 </div>
-              </div>
-            )
-          })}
+              )}
+              {propios.map(fila)}
+
+              <h2 style={{ fontSize: 18, fontWeight: 800, margin: '24px 0 2px' }}>Programación predeterminada</h2>
+              <p style={{ fontSize: 14, color: 'var(--w70)', margin: '0 0 10px', lineHeight: 1.45 }}>
+                Siempre está: los productos del Mercadito, la invitación al grupo de WhatsApp, Chapo entre los productos y uno de estos anuncios cada {PREDETERMINADOS_CADA} productos. Puedes cambiarlos o apagarlos.
+              </p>
+              {base.map(fila)}
+            </>
+          )}
         </div>
 
         {form && (
@@ -216,7 +233,7 @@ export default function PantallaAdmin() {
             </div>
 
             <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-              {TIPOS.map(([k, n]) => <Opcion key={k} activa={form.tipo === k} disabled={ocupado} onClick={() => form.tipo !== k && pon({ tipo: k, media_url: '' })}>{n}</Opcion>)}
+              {!form.predeterminado && TIPOS.map(([k, n]) => <Opcion key={k} activa={form.tipo === k} disabled={ocupado} onClick={() => form.tipo !== k && pon({ tipo: k, media_url: '' })}>{n}</Opcion>)}
             </div>
 
             <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
@@ -232,6 +249,11 @@ export default function PantallaAdmin() {
                           style={{ width: 34, height: 34, borderRadius: '50%', cursor: 'pointer', background: c.de, border: '3px solid var(--sup-2)', outline: form.color === k ? '3px solid var(--tinta)' : '1px solid var(--w18)' }} />
                       ))}
                     </div>
+                    <Campo titulo="Chapo">
+                      <select style={campo} value={form.animacion} onChange={(e) => pon({ animacion: e.target.value })}>
+                        {Object.entries(ANIMACIONES).map(([k, x]) => <option key={k} value={k}>{x.nombre}</option>)}
+                      </select>
+                    </Campo>
                   </>
                 ) : (
                   <>
@@ -263,7 +285,7 @@ export default function PantallaAdmin() {
               {form.tipo !== 'video' && (
                 <Campo titulo="Duración"><select style={campo} value={form.duracion_seg} onChange={(e) => pon({ duracion_seg: Number(e.target.value) })}>{[5, 8, 10, 12, 15, 20, 30].map((n) => <option key={n} value={n}>{n} segundos</option>)}</select></Campo>
               )}
-              <Campo titulo="Sale cada"><select style={campo} value={form.cada_productos} onChange={(e) => pon({ cada_productos: Number(e.target.value) })}>{[1, 2, 3, 5, 8, 10, 15, 20].map((n) => <option key={n} value={n}>{n === 1 ? '1 producto' : `${n} productos`}</option>)}</select></Campo>
+              {!form.predeterminado && <Campo titulo="Sale cada"><select style={campo} value={form.cada_productos} onChange={(e) => pon({ cada_productos: Number(e.target.value) })}>{[1, 2, 3, 5, 8, 10, 15, 20].map((n) => <option key={n} value={n}>{n === 1 ? '1 producto' : `${n} productos`}</option>)}</select></Campo>}
             </div>
             <p style={{ fontSize: 13, color: 'var(--w60)', margin: '8px 0 0' }}>Deja vacías las horas para todo el día, y las fechas para que no tenga límite.</p>
 

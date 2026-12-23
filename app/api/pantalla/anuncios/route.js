@@ -15,7 +15,7 @@ export async function GET() {
   )
   const { data, error } = await supabase
     .from('pantalla_anuncios')
-    .select('id, tipo, arriba, mensaje, abajo, color, media_url, dias, hora_inicio, hora_fin, fecha_inicio, fecha_fin, duracion_seg, cada_productos, activo')
+    .select('id, tipo, arriba, mensaje, abajo, color, animacion, predeterminado, media_url, dias, hora_inicio, hora_fin, fecha_inicio, fecha_fin, duracion_seg, cada_productos, activo')
     .eq('activo', true)
     .or(`fecha_fin.is.null,fecha_fin.gte.${momentoTienda().fecha}`)
     .order('id')

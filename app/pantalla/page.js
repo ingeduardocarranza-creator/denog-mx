@@ -17,7 +17,7 @@
 //   /pantalla?girar=der  → gira la imagen 90° (o girar=izq), para una TV en
 //                          vertical que no sabe girar sola; incluye ligera
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { create as crearMatrizQR } from 'qrcode/lib/core/qrcode.js';
 import { agruparPublicaciones } from '../../lib/mercadito/variantes';
@@ -186,6 +186,8 @@ export default function PantallaTienda() {
   const fotos = esProducto ? slide.fotos : [];
   const segFoto = SEGUNDOS_POR_FOTO[fotos.length] || 4;
 
+  const [mascota, setMascota] = useState(null);
+
   // Pone el anuncio que toque, si a alguno ya le toca.
   const ponerAnuncio = () => {
     const t = turnoRef.current;
@@ -208,6 +210,8 @@ export default function PantallaTienda() {
     }
     if (esProducto) turnoRef.current.cuenta += 1;
     ponerAnuncio();
+    // La mascota no se queda encima de la lámina.
+    if (slides[(idxActual + 1) % slides.length]?.tipo !== 'producto') setMascota(null);
     setIdxActual((i) => (slides.length ? (i + 1) % slides.length : 0));
   };
 
@@ -215,7 +219,16 @@ export default function PantallaTienda() {
   // página (se alternan). Para probar una: /pantalla?transicion=vidrio (o rasga).
   const efectosRef = useRef(null);
   const transRef = useRef({ cuenta: 0, toca: 'vidrio', corriendo: false });
+  // Sin Chapos encimados y sin tapar QR ni textos: las animaciones sueltas
+  // (mascota, transición y trineo) salen solo en los productos y de una en una.
+  // La lámina y los anuncios ya traen su propio Chapo en su lugar.
+  const escenaRef = useRef({ tipo: null, mascota: false, trineo: false, trineoEspera: false });
+  const libreParaTrineo = useCallback(() => escenaRef.current.tipo === 'producto' && !escenaRef.current.mascota && !transRef.current.corriendo, []);
+  useEffect(() => { escenaRef.current.tipo = slide?.tipo ?? null; }, [slide?.tipo]);
+  const ocupada = () => escenaRef.current.trineo || escenaRef.current.trineoEspera || escenaRef.current.mascota;
   const avanzar = async () => {
+    // El producto espera a que el trineo termine de cruzar.
+    if (escenaRef.current.trineo) { setTimeout(avanzar, 800); return; }
     if (modo.ligera || esAnuncio) return siguiente();
     const t = transRef.current;
     if (t.corriendo) { setTimeout(avanzar, 800); return; } // espera a que termine la transición
@@ -223,7 +236,10 @@ export default function PantallaTienda() {
     try { forzada = new URLSearchParams(window.location.search).get('transicion'); } catch {}
     t.cuenta += 1;
     const tipo = TRANSICIONES[forzada] ? forzada : (t.cuenta % TRANSICION_CADA === 0 ? t.toca : null);
-    if (!tipo || !marcoRef.current || !efectosRef.current || slides.length < 2) return siguiente();
+    // Solo de producto a producto: en la lámina o un anuncio taparía el QR o el texto.
+    const soloProductos = esProducto && slides[(idxActual + 1) % slides.length]?.tipo === 'producto'
+      && !anuncioQueToca([...anunciosRef.current, ...anuncioDeTemporada()], turnoRef.current.cuenta + 1, turnoRef.current.ultimas);
+    if (!tipo || !marcoRef.current || !efectosRef.current || !soloProductos || ocupada()) return siguiente();
     if (!forzada) t.toca = t.toca === 'vidrio' ? 'rasga' : 'vidrio';
     t.corriendo = true;
     try { await TRANSICIONES[tipo](marcoRef.current, efectosRef.current, siguiente); }
@@ -237,7 +253,7 @@ export default function PantallaTienda() {
   const marcoRef = useRef(null);
   const precioRef = useRef(null);
   const qrRef = useRef(null);
-  const [mascota, setMascota] = useState(null);
+  useEffect(() => { escenaRef.current.mascota = !!mascota; }, [mascota]);
   const mascotaRef = useRef({ cuenta: 0, toca: MASCOTA_CADA[0], anterior: null });
   useEffect(() => {
     if (!esProducto || mascota || modo.ligera) return;
@@ -252,7 +268,11 @@ export default function PantallaTienda() {
     m.anterior = accion.id;
     // Espera a que el precio termine de entrar para medir dónde quedó.
     // (si hay una transición con el perrito en curso, esta vez no sale)
-    const t = setTimeout(() => { if (!transRef.current.corriendo) setMascota({ ...accion, clave: Date.now() }); }, 1400);
+    const t = setTimeout(() => {
+      if (transRef.current.corriendo || ocupada()) return;
+      escenaRef.current.mascota = true;
+      setMascota({ ...accion, clave: Date.now() });
+    }, 1400);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slide?.id]);
@@ -471,7 +491,7 @@ export default function PantallaTienda() {
         <div ref={efectosRef} data-efectos="" style={{ position: 'absolute', inset: 0, zIndex: 25, pointerEvents: 'none' }} />
 
         {/* El trineo de la temporada, cruzando de lado a lado */}
-        {temporadaAlAire()?.trineo && <Trineo clip={temporadaAlAire().trineo} />}
+        {temporadaAlAire()?.trineo && <Trineo clip={temporadaAlAire().trineo} escena={escenaRef} puede={libreParaTrineo} />}
 
         {/* La mascota, suelta por toda la pantalla */}
         {mascota && (

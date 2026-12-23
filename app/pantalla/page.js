@@ -1,9 +1,8 @@
 'use client';
 
 // Pantalla vertical de la tienda física (TV en vertical, sin sonido) — v2.
-// Muestra, uno por uno, los productos que están en el Mercadito: de 1 a 3
-// fotos (la principal + la galería) con fundido y acercamiento lento, o su
-// video corto si tiene. Cada tantos productos sale una lámina para unirse al
+// Muestra, uno por uno, los productos que están en el Mercadito: su foto
+// principal con acercamiento lento, o su video corto si tiene. Cada tantos productos sale una lámina para unirse al
 // grupo de WhatsApp. Se actualiza sola cada pocos minutos — no hay que tocar
 // nada cuando se agrega un producto al catálogo.
 //
@@ -38,7 +37,7 @@ const FRASES_CINTA = [
   'Compra en línea en denog.mx',
   'Únete a nuestro grupo de WhatsApp',
 ];
-const SEGUNDOS_POR_FOTO = { 1: 8, 2: 5, 3: 4 }; // un producto dura 8 a 12 s
+const SEGUNDOS_POR_PRODUCTO = 6; // cada producto sale con su foto principal
 const SEGUNDOS_LAMINA = 10; // lámina del grupo de WhatsApp
 const LAMINA_CADA = 6; // cada cuántos productos sale la lámina
 const MAX_SEGUNDOS_VIDEO = 40; // tope por si un video no termina de cargar
@@ -65,7 +64,8 @@ const videoDe = (p) => p.video_url || (p.variantes || []).find((v) => v.video_ur
 
 const fotosDe = (p) => {
   const todas = [p.imagen_url, ...(Array.isArray(p.galeria) ? p.galeria : [])].filter(Boolean);
-  return [...new Set(todas)].slice(0, 3);
+  // Solo la principal, para que pasen más productos en cada vuelta.
+  return todas.slice(0, 1);
 };
 
 // QR en SVG: nítido a cualquier tamaño (en la TV se ve perfecto).
@@ -96,7 +96,6 @@ export default function PantallaTienda() {
   const [productos, setProductos] = useState([]);
   const [cargado, setCargado] = useState(false);
   const [idxActual, setIdxActual] = useState(0);
-  const [fotoIdx, setFotoIdx] = useState(0);
   const idActualRef = useRef(null);
   const [vuelta, setVuelta] = useState(0); // reinicia el reloj cuando se repite la misma diapositiva
 
@@ -184,7 +183,6 @@ export default function PantallaTienda() {
   const esProducto = slide?.tipo === 'producto';
   const video = esProducto ? slide.video : null;
   const fotos = esProducto ? slide.fotos : [];
-  const segFoto = SEGUNDOS_POR_FOTO[fotos.length] || 4;
 
   const [mascota, setMascota] = useState(null);
 
@@ -200,7 +198,6 @@ export default function PantallaTienda() {
   };
 
   const siguiente = () => {
-    setFotoIdx(0);
     // Al terminar un anuncio sigue el producto que ya estaba esperando.
     // (si no hay productos, sigue de una vez otro anuncio)
     if (anuncio) {
@@ -296,17 +293,16 @@ export default function PantallaTienda() {
     if (slide.tipo === 'lamina') ms = SEGUNDOS_LAMINA * 1000;
     else if (video) ms = MAX_SEGUNDOS_VIDEO * 1000;
     else {
-      ms = segFoto * 1000;
-      if (fotoIdx < fotos.length - 1) accion = () => setFotoIdx((f) => f + 1);
+      ms = SEGUNDOS_POR_PRODUCTO * 1000;
     }
-    if (slides.length <= 1 && (slide.tipo !== 'producto' || video || fotoIdx >= fotos.length - 1)) {
-      // un solo producto: repite sus fotos, y entre vuelta y vuelta los anuncios
-      accion = () => { setFotoIdx(0); turnoRef.current.cuenta += 1; if (!ponerAnuncio()) setVuelta((v) => v + 1); };
+    if (slides.length <= 1) {
+      // un solo producto: se repite, y entre vuelta y vuelta los anuncios
+      accion = () => { turnoRef.current.cuenta += 1; if (!ponerAnuncio()) setVuelta((v) => v + 1); };
     }
     const t = setTimeout(accion, ms);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slide?.id, fotoIdx, video, slides.length, vuelta, cargado, hayAnuncios]);
+  }, [slide?.id, video, slides.length, vuelta, cargado, hayAnuncios]);
 
   // Que la pantalla no se apague ni se active el protector.
   useEffect(() => {
@@ -322,7 +318,7 @@ export default function PantallaTienda() {
 
   const sig = slides.length > 1 ? slides[(idxActual + 1) % slides.length] : null;
   const pocas = esProducto && (Number(slide.stock) || 0) <= 3;
-  const fondo = esProducto ? (fotos[fotoIdx] || fotos[0] || null) : null;
+  const fondo = esProducto ? (fotos[0] || null) : null;
   const palabras = esProducto ? String(slide.nombre || '').split(/\s+/).filter(Boolean) : [];
   // Girada, lo ancho de la TV es lo alto de la pantalla.
   const alto = modo.girar ? '100vw' : '100vh';
@@ -408,16 +404,15 @@ export default function PantallaTienda() {
                     style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', background: '#000' }}
                   />
                 ) : (
-                  fotos.map((f, i) => (
+                  fotos.map((f) => (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       key={f}
                       src={f}
-                      alt={i === 0 ? slide.nombre : ''}
+                      alt={slide.nombre}
                       style={{
                         position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', padding: '3cqw', boxSizing: 'border-box',
-                        opacity: i === fotoIdx ? 1 : 0, transition: 'opacity 0.9s ease',
-                        animation: i === fotoIdx ? `pn-zoom ${segFoto + 1}s ease-out both` : 'none',
+                        animation: `pn-zoom ${SEGUNDOS_POR_PRODUCTO + 1}s ease-out both`,
                       }}
                     />
                   ))
@@ -433,15 +428,6 @@ export default function PantallaTienda() {
               {pocas && (
                 <div style={{ position: 'absolute', top: '3.5cqw', right: '3.5cqw', background: C.terracota, color: '#fff', borderRadius: '10cqw', padding: '1.3cqw 3.6cqw', fontSize: '3.8cqw', fontWeight: 700, animation: 'pn-pulso 1.6s ease-in-out infinite' }}>
                   ¡Últimas piezas!
-                </div>
-              )}
-
-              {/* Puntitos: en qué foto vamos */}
-              {!video && fotos.length > 1 && (
-                <div style={{ position: 'absolute', bottom: '3.5cqw', left: '4cqw', display: 'flex', gap: '1.4cqw' }}>
-                  {fotos.map((f, i) => (
-                    <span key={f} style={{ height: '1.6cqw', width: i === fotoIdx ? '7cqw' : '1.6cqw', borderRadius: '1cqw', background: i === fotoIdx ? C.terracota : 'rgba(42,33,24,0.35)', transition: 'all 0.5s' }} />
-                  ))}
                 </div>
               )}
 

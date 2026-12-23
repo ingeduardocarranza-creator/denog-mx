@@ -25,6 +25,7 @@ import { emojiPara } from '../../lib/mercadito/categorias';
 import Mascota, { elegirAccion } from './Mascota';
 import { TRANSICIONES } from './transiciones';
 import Anuncio, { Chapo } from './Anuncio';
+import Trineo from './Trineo';
 import { anotarSalida, anuncioQueToca } from '../../lib/pantalla/programacion';
 import { anuncioDeTemporada, temporadaAlAire } from '../../lib/pantalla/temporadas';
 
@@ -468,6 +469,9 @@ export default function PantallaTienda() {
 
         {/* Aquí se pintan el vidrio que se estrella y la página que se rasga */}
         <div ref={efectosRef} data-efectos="" style={{ position: 'absolute', inset: 0, zIndex: 25, pointerEvents: 'none' }} />
+
+        {/* El trineo de la temporada, cruzando de lado a lado */}
+        {temporadaAlAire()?.trineo && <Trineo clip={temporadaAlAire().trineo} />}
 
         {/* La mascota, suelta por toda la pantalla */}
         {mascota && (

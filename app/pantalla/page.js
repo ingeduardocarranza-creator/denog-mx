@@ -9,6 +9,13 @@
 //
 // Es una página pública (igual que /mercadito): solo lee productos_tienda con
 // la llave anónima, con los mismos filtros que el catálogo del Mercadito.
+//
+// Entre los productos salen los anuncios programados en Admin → Pantalla.
+//
+// Para aparatos lentos o sin Chrome completo:
+//   /pantalla?ligera=1   → sin mascota, sin transiciones y sin fondo difuminado
+//   /pantalla?girar=der  → gira la imagen 90° (o girar=izq), para una TV en
+//                          vertical que no sabe girar sola; incluye ligera
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
@@ -17,6 +24,8 @@ import { agruparPublicaciones } from '../../lib/mercadito/variantes';
 import { emojiPara } from '../../lib/mercadito/categorias';
 import Mascota, { elegirAccion } from './Mascota';
 import { TRANSICIONES } from './transiciones';
+import Anuncio from './Anuncio';
+import { anuncioQueToca } from '../../lib/pantalla/programacion';
 
 // ─── Ajustes fáciles de cambiar ───────────────────────────────────────────
 const LINK_GRUPO_WHATSAPP = 'https://chat.whatsapp.com/IV2gJFYKrnX0eWYMk4xoB9'; // pega aquí el link de invitación (https://chat.whatsapp.com/...)
@@ -32,6 +41,8 @@ const SEGUNDOS_LAMINA = 10; // lámina del grupo de WhatsApp
 const LAMINA_CADA = 6; // cada cuántos productos sale la lámina
 const MAX_SEGUNDOS_VIDEO = 40; // tope por si un video no termina de cargar
 const MINUTOS_REFRESCO = 5; // cada cuánto se vuelve a leer el catálogo
+const MINUTOS_REFRESCO_ANUNCIOS = 2; // cada cuánto se revisan los anuncios del panel
+const MAX_SEGUNDOS_VIDEO_ANUNCIO = 90; // tope de un video de anuncio
 const MASCOTA_CADA = [2, 3]; // la mascota sale cada 2 o 3 productos (al azar)
 const TRANSICION_CADA = 4; // cada cuántos cambios de producto: vidrio estrellado o página rasgada
 // ──────────────────────────────────────────────────────────────────────────
@@ -85,6 +96,41 @@ export default function PantallaTienda() {
   const [idxActual, setIdxActual] = useState(0);
   const [fotoIdx, setFotoIdx] = useState(0);
   const idActualRef = useRef(null);
+  const [vuelta, setVuelta] = useState(0); // reinicia el reloj cuando se repite la misma diapositiva
+
+  // Modo ligero y giro (se leen al montar: el servidor no conoce la dirección).
+  const [modo, setModo] = useState({ ligera: false, girar: null });
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const girar = ['der', 'izq'].includes(q.get('girar')) ? q.get('girar') : null;
+    const ligera = !!girar || q.get('ligera') === '1' || /roku/i.test(navigator.userAgent);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (ligera) setModo({ ligera, girar });
+  }, []);
+
+  // Anuncios programados en el panel. Si falla la conexión se quedan los últimos.
+  const anunciosRef = useRef([]);
+  const [hayAnuncios, setHayAnuncios] = useState(false);
+  const [anuncio, setAnuncio] = useState(null); // el que está en pantalla ahora
+  const turnoRef = useRef({ cuenta: 0, ultimas: new Map() });
+  useEffect(() => {
+    let vivo = true;
+    const cargar = async () => {
+      try {
+        const res = await fetch('/api/pantalla/anuncios', { cache: 'no-store' });
+        const d = await res.json();
+        if (!vivo || !d.ok) return;
+        // Un anuncio nuevo empieza a contar desde ahora, no desde que se prendió la TV.
+        const t = turnoRef.current;
+        for (const a of d.anuncios) if (!t.ultimas.has(a.id)) t.ultimas.set(a.id, t.cuenta);
+        anunciosRef.current = d.anuncios;
+        setHayAnuncios(d.anuncios.length > 0);
+      } catch {}
+    };
+    cargar();
+    const t = setInterval(cargar, MINUTOS_REFRESCO_ANUNCIOS * 60 * 1000);
+    return () => { vivo = false; clearInterval(t); };
+  }, []);
 
   // Lee el catálogo ahora y cada pocos minutos.
   useEffect(() => {
@@ -131,14 +177,30 @@ export default function PantallaTienda() {
     else setIdxActual((x) => (x >= slides.length ? 0 : x));
   }, [slides]);
 
-  const slide = slides[idxActual] || null;
+  const slide = anuncio || slides[idxActual] || null;
+  const esAnuncio = slide?.tipo === 'anuncio';
   const esProducto = slide?.tipo === 'producto';
   const video = esProducto ? slide.video : null;
   const fotos = esProducto ? slide.fotos : [];
   const segFoto = SEGUNDOS_POR_FOTO[fotos.length] || 4;
 
+  // Pone el anuncio que toque, si a alguno ya le toca.
+  const ponerAnuncio = () => {
+    const t = turnoRef.current;
+    const a = anuncioQueToca(anunciosRef.current, t.cuenta, t.ultimas);
+    if (!a) return false;
+    t.ultimas.set(a.id, t.cuenta);
+    setMascota(null);
+    setAnuncio({ tipo: 'anuncio', id: `anuncio-${a.id}-${t.cuenta}`, datos: a });
+    return true;
+  };
+
   const siguiente = () => {
     setFotoIdx(0);
+    // Al terminar un anuncio sigue el producto que ya estaba esperando.
+    if (anuncio) { setAnuncio(null); return; }
+    if (esProducto) turnoRef.current.cuenta += 1;
+    ponerAnuncio();
     setIdxActual((i) => (slides.length ? (i + 1) % slides.length : 0));
   };
 
@@ -147,6 +209,7 @@ export default function PantallaTienda() {
   const efectosRef = useRef(null);
   const transRef = useRef({ cuenta: 0, toca: 'vidrio', corriendo: false });
   const avanzar = async () => {
+    if (modo.ligera || esAnuncio) return siguiente();
     const t = transRef.current;
     if (t.corriendo) { setTimeout(avanzar, 800); return; } // espera a que termine la transición
     let forzada = null;
@@ -161,7 +224,7 @@ export default function PantallaTienda() {
     finally { t.corriendo = false; }
   };
 
-  useEffect(() => { idActualRef.current = slide?.id ?? null; }, [slide]);
+  useEffect(() => { idActualRef.current = slides[idxActual]?.id ?? null; }, [slides, idxActual]);
 
   // Mascota: cada 2 o 3 productos sale, hace una gracia y se va.
   const marcoRef = useRef(null);
@@ -170,7 +233,7 @@ export default function PantallaTienda() {
   const [mascota, setMascota] = useState(null);
   const mascotaRef = useRef({ cuenta: 0, toca: MASCOTA_CADA[0], anterior: null });
   useEffect(() => {
-    if (!esProducto || mascota) return;
+    if (!esProducto || mascota || modo.ligera) return;
     const m = mascotaRef.current;
     m.cuenta += 1;
     if (m.cuenta < m.toca) return;
@@ -190,9 +253,19 @@ export default function PantallaTienda() {
   // Avance: fotos una por una y luego el siguiente producto; video al
   // terminar (o al tope); la lámina por tiempo.
   useEffect(() => {
-    if (!slide) return;
+    if (!slide) {
+      // Sin productos: los anuncios salen solos, uno tras otro.
+      if (!cargado || !hayAnuncios) return;
+      const t = setTimeout(() => { turnoRef.current.cuenta += 1; if (!ponerAnuncio()) setVuelta((v) => v + 1); }, 1500);
+      return () => clearTimeout(t);
+    }
     let ms;
     let accion = avanzar;
+    if (esAnuncio) {
+      ms = (slide.datos.tipo === 'video' ? MAX_SEGUNDOS_VIDEO_ANUNCIO : slide.datos.duracion_seg) * 1000;
+      const reloj = setTimeout(avanzar, ms);
+      return () => clearTimeout(reloj);
+    }
     if (slide.tipo === 'lamina') ms = SEGUNDOS_LAMINA * 1000;
     else if (video) ms = MAX_SEGUNDOS_VIDEO * 1000;
     else {
@@ -200,12 +273,13 @@ export default function PantallaTienda() {
       if (fotoIdx < fotos.length - 1) accion = () => setFotoIdx((f) => f + 1);
     }
     if (slides.length <= 1 && (slide.tipo !== 'producto' || video || fotoIdx >= fotos.length - 1)) {
-      accion = () => setFotoIdx(0); // un solo producto: solo repite sus fotos
+      // un solo producto: repite sus fotos, y entre vuelta y vuelta los anuncios
+      accion = () => { setFotoIdx(0); turnoRef.current.cuenta += 1; if (!ponerAnuncio()) setVuelta((v) => v + 1); };
     }
     const t = setTimeout(accion, ms);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slide?.id, fotoIdx, video, slides.length]);
+  }, [slide?.id, fotoIdx, video, slides.length, vuelta, cargado, hayAnuncios]);
 
   // Que la pantalla no se apague ni se active el protector.
   useEffect(() => {
@@ -223,10 +297,16 @@ export default function PantallaTienda() {
   const pocas = esProducto && (Number(slide.stock) || 0) <= 3;
   const fondo = esProducto ? (fotos[fotoIdx] || fotos[0] || null) : null;
   const palabras = esProducto ? String(slide.nombre || '').split(/\s+/).filter(Boolean) : [];
+  // Girada, lo ancho de la TV es lo alto de la pantalla.
+  const alto = modo.girar ? '100vw' : '100vh';
+  const ancho = modo.girar ? 'min(100vh, calc(100vw * 9 / 16))' : 'min(100vw, calc(100vh * 9 / 16))';
+  const giro = modo.girar
+    ? { position: 'absolute', top: '50%', left: '50%', transform: `translate(-50%, -50%) rotate(${modo.girar === 'der' ? 90 : -90}deg)` }
+    : { position: 'relative' };
   const cinta = FRASES_CINTA.join('   ✦   ') + '   ✦   ';
 
   return (
-    <div style={{ background: '#000', minHeight: '100vh', display: 'flex', justifyContent: 'center', cursor: 'none' }}>
+    <div style={{ background: '#000', minHeight: '100vh', display: 'flex', justifyContent: 'center', cursor: 'none', ...(modo.girar ? { position: 'fixed', inset: 0, overflow: 'hidden' } : null) }}>
       <style>{`
         @keyframes pn-entra { from { opacity: 0; transform: translateY(3cqw) scale(0.98); } to { opacity: 1; transform: none; } }
         @keyframes pn-palabra { from { opacity: 0; transform: translateY(4cqw); } to { opacity: 1; transform: none; } }
@@ -246,15 +326,15 @@ export default function PantallaTienda() {
         className="pn-marco"
         ref={marcoRef}
         style={{
-          position: 'relative', overflow: 'hidden',
-          height: '100vh', width: 'min(100vw, calc(100vh * 9 / 16))',
+          ...giro, overflow: 'hidden', flex: 'none',
+          height: alto, width: ancho,
           background: C.cafe,
           fontFamily: 'var(--font-baloo2), var(--font-poppins), sans-serif',
           color: C.crema, display: 'flex', flexDirection: 'column',
         }}
       >
         {/* Fondo: la misma foto del producto, difuminada — cada producto pinta la pantalla de su color */}
-        {fondo && (
+        {fondo && !modo.ligera && (
           // eslint-disable-next-line @next/next/no-img-element
           <img key={fondo} data-fondo="" src={fondo} alt="" style={{ position: 'absolute', inset: '-10%', width: '120%', height: '120%', objectFit: 'cover', filter: 'blur(9cqw) saturate(1.5)', opacity: 0.6, transition: 'opacity 1s', animation: 'pn-entra 1.2s ease-out both' }} />
         )}
@@ -265,7 +345,11 @@ export default function PantallaTienda() {
           <div style={{ animation: 'pn-flota 6s ease-in-out infinite' }}><Logo ancho="21cqw" /></div>
         </div>
 
-        {!slide ? (
+        {esAnuncio ? (
+          <div style={{ position: 'absolute', inset: 0, zIndex: 15 }}>
+            <Anuncio key={slide.id} anuncio={slide.datos} ligera={modo.ligera} onFin={avanzar} onError={() => setTimeout(siguiente, 800)} />
+          </div>
+        ) : !slide ? (
           <div style={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '4cqw', textAlign: 'center' }}>
             <div style={{ fontSize: '7cqw', fontWeight: 700 }}>{cargado ? 'Pronto, nuevos productos' : 'Cargando…'}</div>
             <div style={{ fontSize: '4.5cqw', color: C.arena }}>denog.mx</div>
@@ -355,7 +439,7 @@ export default function PantallaTienda() {
         )}
 
         {/* QRs fijos: grupo de WhatsApp y sitio web (en la lámina ya está el grande) */}
-        {slide?.tipo !== 'lamina' && <div ref={qrRef} style={{ position: 'relative', display: 'flex', gap: '4cqw', padding: '4cqw 6cqw 3.5cqw' }}>
+        {slide?.tipo !== 'lamina' && !esAnuncio && <div ref={qrRef} style={{ position: 'relative', display: 'flex', gap: '4cqw', padding: '4cqw 6cqw 3.5cqw' }}>
           {LINK_GRUPO_WHATSAPP && (
             <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '3cqw', background: 'rgba(251,248,243,0.1)', borderRadius: '4cqw', padding: '2.5cqw' }}>
               <div style={{ width: '16cqw', height: '16cqw', flex: 'none' }}><QR texto={LINK_GRUPO_WHATSAPP} /></div>

@@ -54,7 +54,10 @@ export async function DELETE(req) {
   if (!sesion) return noAutorizado()
   const body = await req.json().catch(() => null)
   if (!body?.id) return falla('Falta el anuncio')
-  const { error } = await supabaseConSesion(sesion).from('pantalla_anuncios').delete().eq('id', body.id)
+  // Los predeterminados no se borran: así la pantalla siempre tiene algo que mostrar.
+  const { data, error } = await supabaseConSesion(sesion).from('pantalla_anuncios')
+    .delete().eq('id', body.id).eq('predeterminado', false).select('id')
   if (error) return falla(error.message, 500)
+  if (!data?.length) return falla('Ese anuncio ya no existe o es predeterminado. Los predeterminados solo se apagan.')
   return NextResponse.json({ ok: true })
 }

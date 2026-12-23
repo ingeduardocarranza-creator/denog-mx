@@ -25,6 +25,10 @@ export const ACCIONES = [
   { id: 'senalar', clip: '/assets/mascota/senalar.webm', x: 0.42, ancho: 0.78, aspecto: 688 / 616, subir: 0.07, peso: 1.3, aplica: () => true },
 ];
 
+// En temporada (lib/pantalla/temporadas.js) sale casi siempre con su traje.
+const deTemporada = (t) => ({ id: `temporada-${t.id}`, clip: t.clip.webm, x: 0.3, ancho: t.clip.ancho / 100, aspecto: t.clip.aspecto });
+const VECES_TEMPORADA = 0.7;
+
 // Las patas del perrito quedan casi hasta abajo del clip recortado.
 const PATAS = 0.98;
 
@@ -37,6 +41,7 @@ export function elegirAccion(ctx, anterior) {
     const f = forzada && ACCIONES.find((x) => x.id === forzada);
     if (f) return f;
   } catch {}
+  if (ctx.temporada && Math.random() < VECES_TEMPORADA) return deTemporada(ctx.temporada);
   let posibles = ACCIONES.filter((a) => a.aplica(ctx));
   if (posibles.length > 1) posibles = posibles.filter((a) => a.id !== anterior);
   if (!posibles.length) return null;

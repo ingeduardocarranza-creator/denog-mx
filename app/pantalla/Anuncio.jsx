@@ -47,7 +47,7 @@ export default function Anuncio({ anuncio: a, ligera = false, quieto = false, re
 
   if (a.tipo === 'foto') {
     return (
-      <div style={{ ...base, background: '#2a2118' }}>
+      <div style={{ ...base, background: '#f9eae5' }}>
         {a.media_url && !ligera && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={a.media_url} alt="" style={{ position: 'absolute', inset: '-10%', width: '120%', height: '120%', objectFit: 'cover', filter: 'blur(9cqw)', opacity: 0.6 }} />
@@ -64,8 +64,8 @@ export default function Anuncio({ anuncio: a, ligera = false, quieto = false, re
   const largo = (a.mensaje || '').length;
   const tam = largo <= 9 ? 19 : largo <= 18 ? 15 : largo <= 34 ? 11.5 : 9;
   return (
-    <div style={{ ...base, background: `linear-gradient(165deg, ${c.de}, ${c.a})`, color: '#fbf8f3', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', fontFamily: 'var(--font-baloo2), var(--font-poppins), sans-serif' }}>
-      <div style={{ background: '#fbf8f3', width: '100%', borderRadius: '0 0 6cqw 6cqw', padding: '2cqw 0 1.6cqw', display: 'flex', justifyContent: 'center' }}>
+    <div style={{ ...base, background: `linear-gradient(165deg, ${c.de}, ${c.a})`, color: c.texto || '#ffffff', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', fontFamily: 'var(--font-baloo2), var(--font-poppins), sans-serif' }}>
+      <div style={{ background: '#ffffff', width: '100%', borderRadius: '0 0 6cqw 6cqw', padding: '2cqw 0 1.6cqw', display: 'flex', justifyContent: 'center' }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/assets/wordmark-v2.png" alt="Denog" style={{ width: '21cqw', height: 'auto', display: 'block' }} />
       </div>
@@ -75,7 +75,7 @@ export default function Anuncio({ anuncio: a, ligera = false, quieto = false, re
         {a.abajo && <div style={{ fontSize: '6.4cqw', fontWeight: 500, lineHeight: 1.2 }}>{a.abajo}</div>}
       </div>
       <Chapo key={a.animacion} animacion={a.animacion} clip={a.clip} ligera={ligera} quieto={quieto} />
-      <div style={{ width: '100%', background: '#2a2118', fontSize: '4.4cqw', fontWeight: 700, padding: '2.4cqw 0' }}>Pregunta en caja ✦ denog.mx</div>
+      <div style={{ width: '100%', background: '#466d9b', color: '#ffffff', fontSize: '4.4cqw', fontWeight: 700, padding: '2.4cqw 0' }}>Pregunta en caja ✦ denog.mx</div>
     </div>
   );
 }

@@ -53,7 +53,10 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
 );
 
-const C = { cafe: '#2a2118', cafeOsc: '#120d08', terracota: '#c1553a', terracotaOsc: '#a3432b', crema: '#fbf8f3', arena: '#DDBCA6', azul: '#466D9B' };
+// Colores de marca de Denog: los mismos de lib/ticket/paletas.js (los nueve de la
+// marca). Base blanca y beige; rosa y azul de acento. `tinta` es el azul marino
+// oscurecido que ya usa el ticket para el texto.
+const C = { blanco: '#ffffff', crema: '#f9eae5', rosa: '#fcc3c3', rosaFuerte: '#ef8faf', vino: '#ad4d72', cielo: '#bdecff', azul: '#8aacdd', marino: '#466d9b', tinta: '#16283b' };
 
 const precioTexto = (n) => {
   const v = Number(n) || 0;
@@ -69,7 +72,7 @@ const fotosDe = (p) => {
 };
 
 // QR en SVG: nítido a cualquier tamaño (en la TV se ve perfecto).
-function QR({ texto, color = C.cafe }) {
+function QR({ texto, color = C.tinta }) {
   const ruta = useMemo(() => {
     try {
       const { size, data } = crearMatrizQR(texto, { errorCorrectionLevel: 'M' }).modules;
@@ -351,20 +354,20 @@ export default function PantallaTienda() {
         style={{
           ...giro, overflow: 'hidden', flex: 'none',
           height: alto, width: ancho,
-          background: C.cafe,
+          background: `linear-gradient(180deg, ${C.blanco} 0%, ${C.crema} 100%)`,
           fontFamily: 'var(--font-baloo2), var(--font-poppins), sans-serif',
-          color: C.crema, display: 'flex', flexDirection: 'column',
+          color: C.tinta, display: 'flex', flexDirection: 'column',
         }}
       >
         {/* Fondo: la misma foto del producto, difuminada — cada producto pinta la pantalla de su color */}
         {fondo && !modo.ligera && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img key={fondo} data-fondo="" src={fondo} alt="" style={{ position: 'absolute', inset: '-10%', width: '120%', height: '120%', objectFit: 'cover', filter: 'blur(9cqw) saturate(1.5)', opacity: 0.6, transition: 'opacity 1s', animation: 'pn-entra 1.2s ease-out both' }} />
+          <img key={fondo} data-fondo="" src={fondo} alt="" style={{ position: 'absolute', inset: '-10%', width: '120%', height: '120%', objectFit: 'cover', filter: 'blur(9cqw) saturate(1.2)', opacity: 0.3, transition: 'opacity 1s', animation: 'pn-entra 1.2s ease-out both' }} />
         )}
-        <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, rgba(42,33,24,0.25) 0%, rgba(42,33,24,0.55) 55%, rgba(18,13,8,0.92) 100%)` }} />
+        <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, rgba(255,255,255,0.35) 0%, rgba(255,255,255,0.55) 55%, rgba(249,234,229,0.92) 100%)` }} />
 
-        {/* Encabezado: logo grande sobre crema */}
-        <div style={{ position: 'relative', background: C.crema, borderRadius: '0 0 6cqw 6cqw', padding: '2cqw 0 1.6cqw', display: 'flex', justifyContent: 'center', boxShadow: '0 1.5cqw 5cqw rgba(0,0,0,0.35)' }}>
+        {/* Encabezado: logo grande sobre blanco */}
+        <div style={{ position: 'relative', background: C.blanco, borderRadius: '0 0 6cqw 6cqw', padding: '2cqw 0 1.6cqw', display: 'flex', justifyContent: 'center', boxShadow: '0 1.5cqw 5cqw rgba(70,109,155,0.18)', borderBottom: `0.6cqw solid ${C.rosa}` }}>
           <div style={{ animation: 'pn-flota 6s ease-in-out infinite' }}><Logo ancho="21cqw" /></div>
         </div>
 
@@ -375,14 +378,14 @@ export default function PantallaTienda() {
         ) : !slide ? (
           <div style={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '4cqw', textAlign: 'center' }}>
             <div style={{ fontSize: '7cqw', fontWeight: 700 }}>{cargado ? 'Pronto, nuevos productos' : 'Cargando…'}</div>
-            <div style={{ fontSize: '4.5cqw', color: C.arena }}>denog.mx</div>
+            <div style={{ fontSize: '4.5cqw', color: C.marino }}>denog.mx</div>
           </div>
         ) : slide.tipo === 'lamina' ? (
           /* Lámina: únete al grupo de WhatsApp */
           <div key={slide.id} style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '3cqw', padding: '3cqw 6cqw 0', textAlign: 'center', animation: 'pn-entra 0.9s ease-out both' }}>
-            <div style={{ fontSize: '8.6cqw', fontWeight: 800, lineHeight: 1.05 }}>Únete a nuestro<br />grupo de <span style={{ color: '#5fe08f' }}>WhatsApp</span></div>
-            <div style={{ fontSize: '4.6cqw', color: C.arena }}>Novedades y ofertas antes que nadie</div>
-            <div style={{ width: '56cqw', height: '56cqw', padding: '3cqw', background: '#fff', borderRadius: '6cqw', boxShadow: `0 0 0 1.5cqw ${C.terracota}`, animation: 'pn-pulso 2.4s ease-in-out infinite' }}>
+            <div style={{ fontSize: '8.6cqw', fontWeight: 800, lineHeight: 1.05 }}>Únete a nuestro<br />grupo de <span style={{ color: C.vino }}>WhatsApp</span></div>
+            <div style={{ fontSize: '4.6cqw', color: C.marino }}>Novedades y ofertas antes que nadie</div>
+            <div style={{ width: '56cqw', height: '56cqw', padding: '3cqw', background: '#fff', borderRadius: '6cqw', boxShadow: `0 0 0 1.5cqw ${C.rosaFuerte}`, animation: 'pn-pulso 2.4s ease-in-out infinite' }}>
               <QR texto={LINK_GRUPO_WHATSAPP} />
             </div>
             <div style={{ fontSize: '5.2cqw', fontWeight: 700 }}>📱 Abre tu cámara y escanéame</div>
@@ -392,7 +395,7 @@ export default function PantallaTienda() {
           <div key={slide.id} style={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
             {/* Foto(s) o video */}
             <div style={{ flex: 1, margin: '4cqw 4cqw 0', position: 'relative', minHeight: 0, animation: 'pn-entra 0.9s ease-out both' }}>
-              <div style={{ position: 'absolute', inset: 0, borderRadius: '6cqw', overflow: 'hidden', background: C.crema, boxShadow: '0 2cqw 7cqw rgba(0,0,0,0.45)' }}>
+              <div style={{ position: 'absolute', inset: 0, borderRadius: '6cqw', overflow: 'hidden', background: C.blanco, boxShadow: '0 2cqw 7cqw rgba(70,109,155,0.22)' }}>
                 {video ? (
                   <video
                     key={video}
@@ -421,20 +424,20 @@ export default function PantallaTienda() {
 
               {/* Categoría y últimas piezas */}
               {slide.categoria && (
-                <div style={{ position: 'absolute', top: '3.5cqw', left: '3.5cqw', background: 'rgba(42,33,24,0.85)', color: C.crema, borderRadius: '10cqw', padding: '1.3cqw 3.6cqw', fontSize: '3.8cqw', fontWeight: 600 }}>
+                <div style={{ position: 'absolute', top: '3.5cqw', left: '3.5cqw', background: C.marino, color: C.blanco, borderRadius: '10cqw', padding: '1.3cqw 3.6cqw', fontSize: '3.8cqw', fontWeight: 600 }}>
                   {emojiPara(slide.categoria)} {slide.categoria}
                 </div>
               )}
               {pocas && (
-                <div style={{ position: 'absolute', top: '3.5cqw', right: '3.5cqw', background: C.terracota, color: '#fff', borderRadius: '10cqw', padding: '1.3cqw 3.6cqw', fontSize: '3.8cqw', fontWeight: 700, animation: 'pn-pulso 1.6s ease-in-out infinite' }}>
+                <div style={{ position: 'absolute', top: '3.5cqw', right: '3.5cqw', background: C.vino, color: C.blanco, borderRadius: '10cqw', padding: '1.3cqw 3.6cqw', fontSize: '3.8cqw', fontWeight: 700, animation: 'pn-pulso 1.6s ease-in-out infinite' }}>
                   ¡Últimas piezas!
                 </div>
               )}
 
               {/* Precio tipo etiqueta, montado sobre la esquina de la foto */}
               <div ref={precioRef} style={{ position: 'absolute', right: '-1cqw', bottom: '-6cqw', animation: 'pn-sello 0.8s 0.35s cubic-bezier(.2,.9,.3,1.3) both' }}>
-                <div style={{ position: 'relative', overflow: 'hidden', background: C.terracota, color: C.crema, borderRadius: '4cqw', padding: '1.6cqw 5cqw 0.8cqw', boxShadow: '0 2cqw 5cqw rgba(0,0,0,0.45)', border: `0.8cqw solid ${C.crema}` }}>
-                  {slide.precioVaria && <div style={{ fontSize: '3.8cqw', fontWeight: 600, lineHeight: 1, color: '#ffe3d6' }}>desde</div>}
+                <div style={{ position: 'relative', overflow: 'hidden', background: C.vino, color: C.blanco, borderRadius: '4cqw', padding: '1.6cqw 5cqw 0.8cqw', boxShadow: '0 2cqw 5cqw rgba(173,77,114,0.35)', border: `0.8cqw solid ${C.blanco}` }}>
+                  {slide.precioVaria && <div style={{ fontSize: '3.8cqw', fontWeight: 600, lineHeight: 1, color: C.rosa }}>desde</div>}
                   <div style={{ fontSize: '15cqw', fontWeight: 800, lineHeight: 1 }}>{precioTexto(slide.precio_venta)}</div>
                   <span style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: '35%', background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent)', animation: 'pn-brillo 3.2s ease-in-out infinite' }} />
                 </div>
@@ -443,7 +446,7 @@ export default function PantallaTienda() {
 
             {/* Nombre, palabra por palabra */}
             <div style={{ padding: '8cqw 6cqw 0', minHeight: '17cqw' }}>
-              <div style={{ fontSize: '6.6cqw', fontWeight: 700, lineHeight: 1.15, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', textShadow: '0 0.5cqw 2cqw rgba(0,0,0,0.5)' }}>
+              <div style={{ fontSize: '6.6cqw', fontWeight: 700, lineHeight: 1.15, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                 {palabras.map((w, i) => (
                   <span key={i} style={{ display: 'inline-block', marginRight: '1.6cqw', animation: `pn-palabra 0.6s ${0.5 + i * 0.08}s ease-out both` }}>{w}</span>
                 ))}
@@ -455,20 +458,20 @@ export default function PantallaTienda() {
         {/* QRs fijos: grupo de WhatsApp y sitio web (en la lámina ya está el grande) */}
         {slide?.tipo !== 'lamina' && !esAnuncio && <div ref={qrRef} style={{ position: 'relative', display: 'flex', gap: '4cqw', padding: '4cqw 6cqw 3.5cqw' }}>
           {LINK_GRUPO_WHATSAPP && (
-            <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '3cqw', background: 'rgba(251,248,243,0.1)', borderRadius: '4cqw', padding: '2.5cqw' }}>
+            <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '3cqw', background: C.blanco, border: `0.5cqw solid ${C.cielo}`, borderRadius: '4cqw', padding: '2.5cqw' }}>
               <div style={{ width: '16cqw', height: '16cqw', flex: 'none' }}><QR texto={LINK_GRUPO_WHATSAPP} /></div>
-              <div style={{ fontSize: '3.5cqw', lineHeight: 1.2 }}><b style={{ color: '#5fe08f' }}>Únete al grupo</b><br />de WhatsApp</div>
+              <div style={{ fontSize: '3.5cqw', lineHeight: 1.2 }}><b style={{ color: C.vino }}>Únete al grupo</b><br />de WhatsApp</div>
             </div>
           )}
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '3cqw', background: 'rgba(251,248,243,0.1)', borderRadius: '4cqw', padding: '2.5cqw' }}>
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '3cqw', background: C.blanco, border: `0.5cqw solid ${C.cielo}`, borderRadius: '4cqw', padding: '2.5cqw' }}>
             <div style={{ width: '16cqw', height: '16cqw', flex: 'none' }}><QR texto={LINK_SITIO} /></div>
-            <div style={{ fontSize: '3.5cqw', lineHeight: 1.2 }}><b style={{ color: C.arena }}>Compra en línea</b><br />denog.mx</div>
+            <div style={{ fontSize: '3.5cqw', lineHeight: 1.2 }}><b style={{ color: C.marino }}>Compra en línea</b><br />denog.mx</div>
           </div>
         </div>}
 
         {/* Cinta corriendo */}
-        <div style={{ position: 'relative', background: C.terracota, padding: '1.8cqw 0', overflow: 'hidden', whiteSpace: 'nowrap' }}>
-          <div style={{ display: 'inline-block', animation: 'pn-cinta 28s linear infinite', fontSize: '4cqw', fontWeight: 700, color: C.crema }}>
+        <div style={{ position: 'relative', background: C.marino, padding: '1.8cqw 0', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+          <div style={{ display: 'inline-block', animation: 'pn-cinta 28s linear infinite', fontSize: '4cqw', fontWeight: 700, color: C.blanco }}>
             <span>{cinta}</span><span>{cinta}</span>
           </div>
         </div>

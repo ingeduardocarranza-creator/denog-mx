@@ -1,0 +1,56 @@
+'use client';
+
+import { COLORES_ANUNCIO } from '../../lib/pantalla/colores';
+
+// Un anuncio a pantalla completa. Lo usan la TV y la vista previa del panel:
+// las medidas van en cqw, así que se adapta al tamaño de quien lo contenga
+// (el contenedor necesita container-type: inline-size y position: relative).
+export default function Anuncio({ anuncio: a, ligera = false, repetir = false, onFin, onError }) {
+  const base = { position: 'absolute', inset: 0, overflow: 'hidden', animation: ligera ? 'none' : 'pn-entra 0.9s ease-out both' };
+
+  if (a.tipo === 'video') {
+    return (
+      <div style={{ ...base, background: '#000' }}>
+        {a.media_url && (
+          <video src={a.media_url} autoPlay muted playsInline loop={repetir} onEnded={onFin} onError={onError}
+            style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
+        )}
+      </div>
+    );
+  }
+
+  if (a.tipo === 'foto') {
+    return (
+      <div style={{ ...base, background: '#2a2118' }}>
+        {a.media_url && !ligera && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={a.media_url} alt="" style={{ position: 'absolute', inset: '-10%', width: '120%', height: '120%', objectFit: 'cover', filter: 'blur(9cqw)', opacity: 0.6 }} />
+        )}
+        {a.media_url && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={a.media_url} alt="" onError={onError} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }} />
+        )}
+      </div>
+    );
+  }
+
+  const c = COLORES_ANUNCIO[a.color] || COLORES_ANUNCIO.terracota;
+  const largo = (a.mensaje || '').length;
+  const tam = largo <= 9 ? 19 : largo <= 18 ? 15 : largo <= 34 ? 11.5 : 9;
+  return (
+    <div style={{ ...base, background: `linear-gradient(165deg, ${c.de}, ${c.a})`, color: '#fbf8f3', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', fontFamily: 'var(--font-baloo2), var(--font-poppins), sans-serif' }}>
+      <div style={{ background: '#fbf8f3', width: '100%', borderRadius: '0 0 6cqw 6cqw', padding: '2cqw 0 1.6cqw', display: 'flex', justifyContent: 'center' }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/assets/wordmark-v2.png" alt="Denog" style={{ width: '21cqw', height: 'auto', display: 'block' }} />
+      </div>
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '3cqw', padding: '4cqw 6cqw', overflowWrap: 'anywhere' }}>
+        {a.arriba && <div style={{ fontSize: '7cqw', fontWeight: 600, lineHeight: 1.15 }}>{a.arriba}</div>}
+        <div style={{ fontSize: `${tam}cqw`, fontWeight: 800, lineHeight: 1.05 }}>{a.mensaje || 'Tu mensaje'}</div>
+        {a.abajo && <div style={{ fontSize: '6.4cqw', fontWeight: 500, lineHeight: 1.2 }}>{a.abajo}</div>}
+      </div>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/assets/chapo/chapo-neutral.webp" alt="" style={{ height: '58cqw', width: 'auto', display: 'block' }} />
+      <div style={{ width: '100%', background: '#2a2118', fontSize: '4.4cqw', fontWeight: 700, padding: '2.4cqw 0' }}>Pregunta en caja ✦ denog.mx</div>
+    </div>
+  );
+}

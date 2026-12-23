@@ -37,6 +37,7 @@ const grupos = [
       { label: 'Apartados',      icon: '🛍️', href: '/admin/apartados' },
       { label: 'Catálogo',       icon: '🏷️', href: '/admin/catalogo' },
       { label: 'Inventario',     icon: '🗃️', href: '/admin/inventario' },
+      { label: 'Pantalla',       icon: '📺', href: '/admin/pantalla' },
     ],
   },
   {

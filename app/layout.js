@@ -1,41 +1,50 @@
-import { Geist, Geist_Mono, Fredoka, Plus_Jakarta_Sans, Baloo_2, Poppins } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import FloatingSocialBar from "./components/FloatingSocialBar";
 
-const fredoka = Fredoka({
+// Las letras viven en app/fuentes (subconjunto latin de Google Fonts, licencia
+// OFL). Antes se bajaban de Google en cada publicación, y cuando Google no
+// respondía Vercel no podía publicar el sitio.
+const fredoka = localFont({
   variable: "--font-fredoka",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  src: "./fuentes/fredoka.woff2",
+  weight: "400 700",
 });
 
 // Tipografía exclusiva de la sección Mercadito (catálogo/carrito/checkout
 // del cliente), distinta del resto del sistema — ver handoff de diseño.
-const baloo2 = Baloo_2({
+const baloo2 = localFont({
   variable: "--font-baloo2",
-  subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
+  src: "./fuentes/baloo2.woff2",
+  weight: "500 800",
 });
 
-const poppins = Poppins({
+const poppins = localFont({
   variable: "--font-poppins",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  src: [
+    { path: "./fuentes/poppins-400.woff2", weight: "400" },
+    { path: "./fuentes/poppins-500.woff2", weight: "500" },
+    { path: "./fuentes/poppins-600.woff2", weight: "600" },
+    { path: "./fuentes/poppins-700.woff2", weight: "700" },
+  ],
 });
 
-const plusJakarta = Plus_Jakarta_Sans({
+const plusJakarta = localFont({
   variable: "--font-plus-jakarta",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+  src: "./fuentes/plus-jakarta.woff2",
+  weight: "400 800",
 });
 
-const geistSans = Geist({
+const geistSans = localFont({
   variable: "--font-geist-sans",
-  subsets: ["latin"],
+  src: "./fuentes/geist.woff2",
+  weight: "100 900",
 });
 
-const geistMono = Geist_Mono({
+const geistMono = localFont({
   variable: "--font-geist-mono",
-  subsets: ["latin"],
+  src: "./fuentes/geist-mono.woff2",
+  weight: "100 900",
 });
 
 export const metadata = {

@@ -48,7 +48,7 @@ export async function GET(req) {
     // entrega aquí, en el punto de venta.
     supabase
       .from('apartados_tienda')
-      .select('id, nombre_producto, cantidad, precio_unitario, creado_en')
+      .select('id, nombre_producto, cantidad, precio_unitario, creado_en, productos_tienda!apartados_tienda_producto_id_fkey(imagen_url)')
       .eq('cliente_id', cliente_id)
       .eq('estado', 'apartado')
       .order('creado_en', { ascending: true }),
@@ -143,15 +143,17 @@ export async function GET(req) {
       .in('apartado_id', apartados.map(a => a.id))
     pagosApartados = data || []
   }
+  const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+  const fechaCorta = (f) => { const d = new Date(String(f || '').replace(' ', 'T')); return isNaN(d) ? '' : `${d.getDate()} ${MESES[d.getMonth()]}` }
   const apartadosConSaldo = apartados.map(a => {
     const total = totalApartado(a)
     const pagado = pagosApartados.filter(pg => pg.apartado_id === a.id).reduce((s, pg) => s + Number(pg.monto || 0), 0)
     return {
       id: 'ap:' + a.id,
       tipo: 'apartado',
-      folio: 'Apartado',
+      folio: 'Apartado el ' + fechaCorta(a.creado_en),
       creado_en: a.creado_en,
-      items: [{ nombre: a.nombre_producto, cantidad: Number(a.cantidad) || 1, precio_unitario: Number(a.precio_unitario) || 0 }],
+      items: [{ nombre: a.nombre_producto, cantidad: Number(a.cantidad) || 1, precio_unitario: Number(a.precio_unitario) || 0, imagen_url: a.productos_tienda?.imagen_url || null }],
       total, pagado, saldo: Math.max(0, total - pagado),
     }
   })

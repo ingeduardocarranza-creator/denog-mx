@@ -638,7 +638,25 @@ export default function EncargosEntrega({
                     </div>
 
                     <div style={{ marginLeft: 36, marginTop: 6, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                      {(pm.items || []).map((it, idx) => (
+                      {(pm.items || []).map((it, idx) => pm.tipo === 'apartado' ? (
+                        // Apartado de tienda: con su foto del catálogo y el
+                        // nombre grande, para ubicarlo rápido en el anaquel.
+                        <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '6px 0' }}>
+                          <FotoPedido
+                            url={it.imagen_url}
+                            descripcion={it.nombre}
+                            tam={72}
+                            style={{ border: '2px solid var(--marca)', background: 'var(--w05)' }}
+                            onAmpliar={it.imagen_url ? () => setFotoModal({ url: it.imagen_url, descripcion: it.nombre }) : null}
+                          />
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--tinta)', lineHeight: 1.3 }}>{it.nombre}</div>
+                            <div style={{ fontSize: 12.5, color: 'var(--w60)', marginTop: 3 }}>
+                              {it.cantidad} pieza{Number(it.cantidad) !== 1 ? 's' : ''} · ${money(it.precio_unitario)} c/u
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
                         <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--w60)' }}>
                           <span>{it.cantidad}x {it.nombre}</span>
                           {it.apartado_fragil && (

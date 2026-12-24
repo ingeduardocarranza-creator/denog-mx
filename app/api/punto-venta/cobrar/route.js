@@ -244,7 +244,7 @@ export async function POST(req) {
           .eq('id', apartadoId).maybeSingle()
         if (!a || a.estado !== 'apartado' || String(a.cliente_id) !== String(clienteId)) return
         const { data: previos } = await supabase.from('pagos').select('id, monto')
-          .eq('tipo', TIPO_ANTICIPO_TIENDA).eq('apartado_id', a.id).order('creado_en')
+          .neq('tipo', 'Envío').eq('apartado_id', a.id).order('creado_en')
         const anticipado = (previos || []).reduce((s, p) => s + (Number(p.monto) || 0), 0)
         let saldo = Math.max(0, Math.round((totalApartado(a) - anticipado) * 100) / 100)
         let pagosLiq = []

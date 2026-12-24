@@ -73,10 +73,37 @@ export async function GET(req) {
         .eq('domicilio_id', d.id)
         .neq('estado', 'cancelado')
 
+      // Apartados de tienda que van en este domicilio. Lo que ya pagó de cada
+      // uno (anticipos de tienda, o el cobro si ya se entregó) entra como un
+      // anticipo sin entrega: así el total a cobrar ya lo descuenta.
+      const { data: aps } = await supabase
+        .from('apartados_tienda')
+        .select('id, nombre_producto, cantidad, precio_unitario, estado, productos_tienda!apartados_tienda_producto_id_fkey(imagen_url)')
+        .eq('domicilio_id', d.id)
+        .neq('estado', 'liberado')
+      let pagosAps = []
+      if ((aps || []).length) {
+        const { data } = await supabase.from('pagos').select('apartado_id, monto, creado_en')
+          .in('apartado_id', aps.map(a => a.id)).neq('tipo', 'Envío')
+        pagosAps = data || []
+      }
+      const apartados_detalle = (aps || []).map(a => {
+        const total = Math.round((Number(a.precio_unitario) || 0) * (Number(a.cantidad) || 0) * 100) / 100
+        const pagado = pagosAps.filter(p => p.apartado_id === a.id).reduce((s, p) => s + Number(p.monto || 0), 0)
+        return {
+          id: a.id, nombre: a.nombre_producto, cantidad: Number(a.cantidad) || 1, total, pagado,
+          saldo: Math.max(0, Math.round((total - pagado) * 100) / 100), estado: a.estado,
+          foto: a.productos_tienda?.imagen_url || null,
+        }
+      })
+      const anticiposAps = apartados_detalle.filter(a => a.pagado > 0)
+        .map(a => ({ monto: a.pagado, creado_en: null, entrega_id: null, apartado_id: a.id }))
+
       return {
         ...d,
         productos_detalle: pedidos || [],
-        anticipos_detalle: anticipos || [],
+        anticipos_detalle: [...(anticipos || []), ...anticiposAps],
+        apartados_detalle,
         pagado_por_entrega,
         mercadito_detalle: mercadito || [],
       }

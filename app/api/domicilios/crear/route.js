@@ -38,6 +38,8 @@ export async function POST(req) {
       hora_exacta, recibe_nombre, entre_calles, instrucciones_acceso, direccion_id,
       // Coordenadas si ya vienen resueltas (pin pegado); si no, se geocodifica aquí.
       lat: latBody, lng: lngBody,
+      // Apartados de tienda que se van en este domicilio.
+      apartado_ids,
     } = body
 
     // Ubicación: pin enviado o geocodificación en el servidor. Si falla, el
@@ -98,6 +100,10 @@ export async function POST(req) {
       .single()
 
     if (error) return NextResponse.json({ ok: false, mensaje: error.message })
+    if (!es_externo && cliente_id && Array.isArray(apartado_ids) && apartado_ids.length) {
+      await supabase.from('apartados_tienda').update({ domicilio_id: data.id })
+        .in('id', apartado_ids).eq('cliente_id', cliente_id).eq('estado', 'apartado')
+    }
     // Aviso al teléfono del equipo (app). Corre después de responder.
     after(() => avisarDomicilioNuevo(supabase, data))
     if (es_externo && venta_propia === true) {

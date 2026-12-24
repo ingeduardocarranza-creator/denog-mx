@@ -87,6 +87,10 @@ export default function Domicilios() {
   const [pedidosCliente, setPedidosCliente] = useState([])
   const [anticiposCliente, setAnticiposCliente] = useState([])
   const [entregasSeleccionadas, setEntregasSeleccionadas] = useState([])
+  // Apartados de tienda del cliente (sección Apartados) y cuáles se van en
+  // este domicilio. Por defecto van todos.
+  const [apartadosCliente, setApartadosCliente] = useState([])
+  const [apartadosSel, setApartadosSel] = useState({})
   // Direcciones guardadas del cliente elegido en "Nuevo domicilio" -- mismo
   // origen (tabla direcciones_clientes) que ya usa /cliente/domicilio, para
   // no repetir la dirección a mano cada vez. 'nueva' = capturando una
@@ -319,11 +323,15 @@ export default function Domicilios() {
   }
 
   const cargarPedidosCliente = async (cliente_id) => {
-    if (!cliente_id) { setPedidosCliente([]); setAnticiposCliente([]); return }
-    const [pedidosRes, anticiposRes] = await Promise.all([
+    if (!cliente_id) { setPedidosCliente([]); setAnticiposCliente([]); setApartadosCliente([]); setApartadosSel({}); return }
+    const [pedidosRes, anticiposRes, apartadosRes] = await Promise.all([
       fetch(`/api/cliente/pedidos?cliente_id=${cliente_id}`).then(r => r.json()),
-      fetch(`/api/anticipos?cliente_id=${cliente_id}`).then(r => r.json())
+      fetch(`/api/anticipos?cliente_id=${cliente_id}`).then(r => r.json()),
+      fetch(`/api/apartados?cliente_id=${cliente_id}`).then(r => r.json()).catch(() => ({}))
     ])
+    const aps = apartadosRes?.ok ? (apartadosRes.apartados || []) : []
+    setApartadosCliente(aps)
+    setApartadosSel(Object.fromEntries(aps.map(a => [a.id, true])))
     if (pedidosRes.ok) setPedidosCliente(pedidosRes.pedidos.filter(p => p.estado?.toLowerCase() !== 'entregado'))
     if (anticiposRes.ok) setAnticiposCliente(anticiposRes.anticipos || [])
   }
@@ -363,6 +371,12 @@ export default function Domicilios() {
       return acc
     }, {})
   ).sort((a, b) => new Date(a.fecha) - new Date(b.fecha))
+
+  const apartadosElegidos = apartadosCliente.filter(a => apartadosSel[a.id])
+  // Para el resumen (distancia, envío, por pagar): cada apartado cuenta como
+  // una "entrega" más, con lo que ya dejó de anticipo.
+  const resumenEntregas = [...entregasSeleccionadas, ...apartadosElegidos.map(a => ({ entrega_id: 'ap:' + a.id, total: a.total || 0 }))]
+  const resumenAnticipos = [...anticiposCliente, ...apartadosElegidos.map(a => ({ entrega_id: 'ap:' + a.id, monto: a.anticipado || 0 }))]
 
   const toggleEntregaNuevo = (entrega, index) => {
     const yaSeleccionada = entregasSeleccionadas.find(e => e.fecha === entrega.fecha)
@@ -453,6 +467,16 @@ const horariosDelDia = (fecha) => {
     cargar()
   }
 
+  // Marca entregado un apartado de tienda ya pagado. Devuelve el texto del
+  // problema si no se pudo (igual que marcarEntregaEntregada).
+  const entregarApartado = async (a) => {
+    const r = await fetch('/api/apartados', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accion: 'entregar', apartado_id: a.id }),
+    }).then(r => r.json()).catch(() => null)
+    return r?.ok ? null : (r?.mensaje || `No se pudo entregar el apartado "${a.nombre}".`)
+  }
+
   // Un toque doble en "Confirmar cobro" registraba el cobro dos veces (21 dic
   // 2026, Mónica Ortiz: D-38 y D-39 con 1.6 s de diferencia). Mientras uno
   // está en curso, el segundo toque no hace nada.
@@ -484,6 +508,10 @@ const horariosDelDia = (fecha) => {
       const fallas = []
       for (const entrega_id of (d.entrega_ids || [])) {
         const falla = await marcarEntregaEntregada(d.cliente_id, entrega_id)
+        if (falla) fallas.push(falla)
+      }
+      for (const a of (d.apartados_detalle || []).filter(x => x.estado === 'apartado')) {
+        const falla = await entregarApartado(a)
         if (falla) fallas.push(falla)
       }
       // Si algo no se pudo marcar, NO se cierra el domicilio ni se manda un
@@ -579,6 +607,15 @@ const horariosDelDia = (fecha) => {
       const falla = await marcarEntregaEntregada(d.cliente_id, entrega_id)
       if (falla) fallasEntrega.push(falla)
     }
+    // Apartados de tienda que van en este domicilio: se cobra lo que falte de
+    // cada uno (ligado al apartado) y se marca entregado.
+    for (const a of (d.apartados_detalle || []).filter(x => x.estado === 'apartado')) {
+      const montoAplicar = Math.min(restante, a.saldo || 0)
+      restante -= montoAplicar
+      if (montoAplicar > 0) await cobrar(montoAplicar, { cliente_id: d.cliente_id, entrega_id: null, apartado_id: a.id })
+      const falla = await entregarApartado(a)
+      if (falla) fallasEntrega.push(falla)
+    }
     if (fallasEntrega.length > 0) {
       alert('⚠️ El cobro quedó, pero no se pudo marcar todo como entregado: ' + fallasEntrega.join(' '))
     }
@@ -619,20 +656,21 @@ const horariosDelDia = (fecha) => {
   }
 
   const crearDomicilio = async () => {
-    if (!formNuevo.cliente_id || entregasSeleccionadas.length === 0 || !formNuevo.direccion || !formNuevo.colonia || !formNuevo.fecha_preferida || !formNuevo.horario) {
+    if (!formNuevo.cliente_id || (entregasSeleccionadas.length === 0 && apartadosElegidos.length === 0) || !formNuevo.direccion || !formNuevo.colonia || !formNuevo.fecha_preferida || !formNuevo.horario) {
       alert('Llena todos los campos obligatorios'); return
     }
     if (formNuevo.lat_ok !== `${formNuevo.direccion}|${formNuevo.colonia}` || formNuevo.lat === '' || formNuevo.lng === '') {
       alert('Confirma el punto exacto en el mapa (mueve el mapa hasta la casa y toca Confirmar este punto)'); return
     }
     setGuardando(true)
-    const subtotal = entregasSeleccionadas.reduce((s, e) => s + e.total, 0)
+    const subtotal = entregasSeleccionadas.reduce((s, e) => s + e.total, 0) + apartadosElegidos.reduce((s, a) => s + (a.total || 0), 0)
     await fetch('/api/domicilios/crear', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         cliente_id: formNuevo.cliente_id,
         entrega_ids: entregasSeleccionadas.map(e => e.entrega_id),
+        apartado_ids: apartadosElegidos.map(a => a.id),
         direccion: formNuevo.direccion,
         colonia: formNuevo.colonia,
         referencias: formNuevo.referencias,
@@ -681,6 +719,8 @@ const horariosDelDia = (fecha) => {
     setGuardando(false)
     setMostrarNuevo(false)
     setEntregasSeleccionadas([])
+    setApartadosCliente([])
+    setApartadosSel({})
     setFormNuevo({ cliente_id: '', direccion: '', colonia: '', referencias: '', celular_contacto: '', celular_contacto_adicional: '', fecha_preferida: '', horario: '', notas: '', entre_calles: '', recibe_nombre: '', instrucciones_acceso: '', hora_exacta: '', direccion_id: '', lat: '', lng: '', lat_ok: '', codigo_postal: '' })
     setPedidosCliente([])
     setAnticiposCliente([])
@@ -701,7 +741,7 @@ const horariosDelDia = (fecha) => {
   const preparados = activosPrep.filter(d => prep[d.id].preparado).length
   const porPreparar = activosPrep.length - preparados
   const metodos = ['Efectivo', 'Transferencia', 'Terminal']
-  const subtotalSeleccionado = entregasSeleccionadas.reduce((s, e) => s + e.total, 0)
+  const subtotalSeleccionado = entregasSeleccionadas.reduce((s, e) => s + e.total, 0) + apartadosElegidos.reduce((s, a) => s + (a.total || 0), 0)
 
   const renderModalCobro = () => {
     if (!cobrando) return null
@@ -985,7 +1025,7 @@ const horariosDelDia = (fecha) => {
             style={{ minHeight: 48, background: 'var(--w05)', border: '1px solid var(--w14)', borderRadius: 12, padding: '0 18px', color: 'var(--tinta)', fontSize: 15, fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center' }}>
             🗺️ Ruta del día
           </a>
-          <button onClick={() => { setMostrarNuevo(!mostrarNuevo); setEntregasSeleccionadas([]); setPedidosCliente([]); setAnticiposCliente([]); setDireccionesCliente([]); setDireccionSeleccionadaId(null) }}
+          <button onClick={() => { setMostrarNuevo(!mostrarNuevo); setEntregasSeleccionadas([]); setPedidosCliente([]); setAnticiposCliente([]); setApartadosCliente([]); setApartadosSel({}); setDireccionesCliente([]); setDireccionSeleccionadaId(null) }}
             style={{ minHeight: 48, background: 'var(--marca)', border: 'none', borderRadius: 12, padding: '0 18px', color: 'white', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
             + Nuevo domicilio
           </button>
@@ -1019,7 +1059,7 @@ const horariosDelDia = (fecha) => {
                 <label style={{ color: 'var(--w40)', fontSize: 10, textTransform: 'uppercase', letterSpacing: 1, display: 'block', marginBottom: 8 }}>② Estados de cuenta — del más antiguo al más nuevo</label>
                 {entregasCliente.length === 0 ? (
                   <div style={{ background: 'var(--w02)', border: '1px solid var(--w05)', borderRadius: 12, padding: 20, textAlign: 'center', color: 'var(--w30)', fontSize: 12 }}>
-                    Este cliente no tiene pedidos pendientes
+                    {apartadosCliente.length > 0 ? 'No tiene estados de cuenta pendientes, solo apartados de tienda' : 'Este cliente no tiene pedidos pendientes'}
                   </div>
                 ) : (
                   entregasCliente.map((entrega, index) => {
@@ -1033,17 +1073,44 @@ const horariosDelDia = (fecha) => {
                     )
                   })
                 )}
-                {entregasSeleccionadas.length > 0 && (
+                {(entregasSeleccionadas.length > 0 || apartadosElegidos.length > 0) && (
                   <div style={{ background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.15)', borderRadius: 10, padding: '8px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
-                    <span style={{ color: 'var(--w50)', fontSize: 11 }}>{entregasSeleccionadas.length} entrega{entregasSeleccionadas.length > 1 ? 's' : ''} seleccionada{entregasSeleccionadas.length > 1 ? 's' : ''}</span>
+                    <span style={{ color: 'var(--w50)', fontSize: 11 }}>{entregasSeleccionadas.length} entrega{entregasSeleccionadas.length !== 1 ? 's' : ''} seleccionada{entregasSeleccionadas.length !== 1 ? 's' : ''}{apartadosElegidos.length > 0 ? ` + ${apartadosElegidos.length} apartado${apartadosElegidos.length > 1 ? 's' : ''}` : ''}</span>
                     <span style={{ color: 'var(--ambar)', fontSize: 13, fontWeight: 700 }}>{fmt(subtotalSeleccionado)}</span>
                   </div>
                 )}
                 <ListaPreparacion productos={entregasSeleccionadas.flatMap(e => e.productos)} />
+                {apartadosCliente.length > 0 && (
+                  <div style={{ marginTop: 12, border: '2px solid var(--marca)', borderRadius: 14, overflow: 'hidden' }}>
+                    <div style={{ background: 'rgba(193,85,58,0.08)', padding: '8px 14px', color: 'var(--marca-t)', fontSize: 12, fontWeight: 800, letterSpacing: 0.5 }}>
+                      🛍️ APARTADOS DE TIENDA — toca para quitar o agregar
+                    </div>
+                    {apartadosCliente.map(a => {
+                      const sel = !!apartadosSel[a.id]
+                      const saldo = Math.max(0, (a.total || 0) - (a.anticipado || 0))
+                      return (
+                        <div key={a.id} onClick={() => setApartadosSel(p => ({ ...p, [a.id]: !p[a.id] }))}
+                          style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', borderTop: '1px solid var(--w06)', cursor: 'pointer', opacity: sel ? 1 : 0.5 }}>
+                          <div style={{ flex: 'none', width: 24, height: 24, borderRadius: 6, border: sel ? 'none' : '2px solid var(--w30)', background: sel ? 'var(--marca)' : 'transparent', color: 'white', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{sel ? '✓' : ''}</div>
+                          {a.imagen_url
+                            ? <img src={a.imagen_url} alt="" style={{ flex: 'none', width: 56, height: 56, borderRadius: 10, objectFit: 'cover', border: '1px solid var(--w15)' }} />
+                            : <div style={{ flex: 'none', width: 56, height: 56, borderRadius: 10, background: 'var(--w05)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24 }}>📦</div>}
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ color: 'var(--tinta)', fontSize: 14, fontWeight: 700, lineHeight: 1.3 }}>{a.nombre_producto}</div>
+                            <div style={{ color: 'var(--w50)', fontSize: 11.5, marginTop: 2 }}>
+                              {a.cantidad} pza · Total {fmt(a.total)}{a.anticipado > 0 ? ` · Anticipo ${fmt(a.anticipado)}` : ''}
+                            </div>
+                          </div>
+                          <div style={{ flex: 'none', color: sel ? 'var(--ambar)' : 'var(--w40)', fontSize: 14, fontWeight: 800 }}>{fmt(saldo)}</div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
             )}
 
-            {entregasSeleccionadas.length > 0 && (
+            {(entregasSeleccionadas.length > 0 || apartadosElegidos.length > 0) && (
               <div>
                 <div style={{ height: 1, background: 'var(--w06)', marginBottom: 14 }} />
                 <label style={{ color: 'var(--w40)', fontSize: 10, textTransform: 'uppercase', letterSpacing: 1, display: 'block', marginBottom: 10 }}>③ Datos de entrega</label>
@@ -1069,13 +1136,13 @@ const horariosDelDia = (fecha) => {
 
                 <CamposRutaDomicilio form={formNuevo} onChange={(p) => setFormNuevo(f => ({ ...f, ...p }))} />
 <div style={{ position: 'sticky', bottom: 0, zIndex: 5, margin: '12px -4px 0', padding: '10px 4px 12px', background: 'linear-gradient(180deg, rgba(245,236,223,0) 0%, #f5ecdf 20%)', borderTop: '1px solid var(--w06)' }}>
-<div style={{ marginBottom: 10 }}><ResumenDomicilio direccion={formNuevo.direccion} colonia={formNuevo.colonia} entregas={entregasSeleccionadas} anticipos={anticiposCliente}  compacto /></div>
+<div style={{ marginBottom: 10 }}><ResumenDomicilio direccion={formNuevo.direccion} colonia={formNuevo.colonia} entregas={resumenEntregas} anticipos={resumenAnticipos}  compacto /></div>
 <div style={{ display: 'flex', gap: 8 }}>
                   <button onClick={crearDomicilio} disabled={guardando}
                     style={{ flex: 1, background: 'var(--marca)', border: 'none', borderRadius: 10, padding: '10px', color: 'white', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: guardando ? 0.6 : 1 }}>
                     {guardando ? 'Guardando...' : '✓ Crear domicilio'}
                   </button>
-                  <button onClick={() => { setMostrarNuevo(false); setEntregasSeleccionadas([]); setPedidosCliente([]); setAnticiposCliente([]); setDireccionesCliente([]); setDireccionSeleccionadaId(null) }}
+                  <button onClick={() => { setMostrarNuevo(false); setEntregasSeleccionadas([]); setPedidosCliente([]); setAnticiposCliente([]); setApartadosCliente([]); setApartadosSel({}); setDireccionesCliente([]); setDireccionSeleccionadaId(null) }}
                     style={{ background: 'var(--w05)', border: '1px solid var(--w08)', borderRadius: 10, padding: '10px 16px', color: 'var(--w40)', fontSize: 12, cursor: 'pointer' }}>
                     Cancelar
                   </button>

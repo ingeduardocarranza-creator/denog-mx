@@ -9,6 +9,14 @@ import {
 } from '@/lib/pos/apartadosUtils'
 
 const METODOS = ['Efectivo', 'Transferencia', 'Terminal']
+
+// Hora de Hermosillo en el formato que guarda la base (timestamp sin zona).
+function horaLocal() {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'America/Hermosillo', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+  }).format(new Date()).replace(' ', 'T')
+}
 const CAMPOS = 'id, cliente_id, producto_id, nombre_producto, categoria, cantidad, precio_catalogo, precio_unitario, costo_unitario, autorizado_por, estado, creado_en, entregado_en, liberado_en'
 
 // GET /api/apartados?cliente_id=…        → apartados del cliente (por defecto solo los que siguen apartados)
@@ -31,7 +39,7 @@ export async function GET(req) {
   const ids = (apartados || []).map(a => a.id)
   let pagos = []
   if (ids.length) {
-    const { data } = await supabase.from('pagos').select('id, apartado_id, monto, metodo, creado_en').eq('tipo', TIPO_ANTICIPO_TIENDA).in('apartado_id', ids).order('creado_en')
+    const { data } = await supabase.from('pagos').select('id, apartado_id, monto, metodo, creado_en').neq('tipo', 'Envío').in('apartado_id', ids).order('creado_en')
     pagos = data || []
   }
   const lista = (apartados || []).map(a => ({
@@ -96,7 +104,7 @@ export async function POST(req) {
     if (!a) return NextResponse.json({ ok: false, mensaje: 'El artículo no existe' })
     if (a.estado !== 'apartado') return NextResponse.json({ ok: false, mensaje: `Este artículo ya está ${a.estado}` })
 
-    const { data: previos } = await supabase.from('pagos').select('apartado_id, monto').eq('tipo', TIPO_ANTICIPO_TIENDA).eq('apartado_id', apartado_id)
+    const { data: previos } = await supabase.from('pagos').select('apartado_id, monto').neq('tipo', 'Envío').eq('apartado_id', apartado_id)
     const ya = anticipadoApartado(a, previos || [])
     const total = totalApartado(a)
     if (ya + monto > total + 0.01) {
@@ -131,6 +139,41 @@ export async function POST(req) {
     const { error } = await supabase.rpc('liberar_apartado', { p_id: apartado_id, p_por: sesion.id })
     if (error) return NextResponse.json({ ok: false, mensaje: error.message.replace(/^.*?:\s*/, '') })
     return NextResponse.json({ ok: true, retenido })
+  }
+
+  // ── Entregar: el apartado ya está pagado completo (anticipos + cobro) ──
+  // Lo usa el cobro a domicilio después de registrar el pago. Se revisa en la
+  // base que el dinero alcance: si no, no se entrega. Nace su venta en
+  // ventas_tienda (el stock ya había bajado al apartar).
+  if (accion === 'entregar') {
+    const { apartado_id } = body
+    const { data: a } = await supabase.from('apartados_tienda')
+      .select('id, cliente_id, producto_id, nombre_producto, categoria, cantidad, precio_unitario, costo_unitario, estado')
+      .eq('id', apartado_id).maybeSingle()
+    if (!a) return NextResponse.json({ ok: false, mensaje: 'El apartado no existe' })
+    if (a.estado === 'entregado') return NextResponse.json({ ok: true, ya: true })
+    if (a.estado !== 'apartado') return NextResponse.json({ ok: false, mensaje: `Este artículo ya está ${a.estado}` })
+    const { data: pagos } = await supabase.from('pagos').select('id, monto, tipo, creado_en')
+      .eq('apartado_id', a.id).order('creado_en')
+    const pagado = (pagos || []).reduce((s, p) => s + (Number(p.monto) || 0), 0)
+    const total = totalApartado(a)
+    if (pagado < total - 0.5) {
+      return NextResponse.json({ ok: false, mensaje: `Al apartado "${a.nombre_producto}" le faltan $${(total - pagado).toLocaleString('es-MX')} por pagar.` })
+    }
+    const liq = (pagos || []).filter(p => p.tipo === 'Venta Liquidación')
+    const pagoId = (liq.at(-1) || (pagos || []).at(-1))?.id || null
+    const { error } = await supabase.from('apartados_tienda')
+      .update({ estado: 'entregado', entregado_en: horaLocal(), pago_id: pagoId })
+      .eq('id', a.id).eq('estado', 'apartado')
+    if (error) return NextResponse.json({ ok: false, mensaje: error.message })
+    const venta = {
+      pago_id: pagoId, producto_id: a.producto_id, nombre_producto: a.nombre_producto, categoria: a.categoria,
+      cantidad: a.cantidad, precio_unitario: Number(a.precio_unitario) || 0, costo_unitario: a.costo_unitario,
+      origen: 'catalogo', descuento_valor: 0, vendedor_id: sesion.id,
+    }
+    if (liq.length > 1) venta.pago_id_2 = liq.at(-2).id
+    await supabase.from('ventas_tienda').insert(venta)
+    return NextResponse.json({ ok: true })
   }
 
   return NextResponse.json({ ok: false, mensaje: 'Acción desconocida' }, { status: 400 })

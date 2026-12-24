@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { requerirStaff } from '@/lib/auth/session'
 import { urlsFirmadas } from '@/lib/whatsapp/media'
-import { TIPO_ANTICIPO_TIENDA, totalApartado } from '@/lib/pos/apartadosUtils'
+import { totalApartado } from '@/lib/pos/apartadosUtils'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -139,7 +139,7 @@ export async function GET(req) {
     const { data } = await supabase
       .from('pagos')
       .select('apartado_id, monto')
-      .eq('tipo', TIPO_ANTICIPO_TIENDA)
+      .neq('tipo', 'Envío')
       .in('apartado_id', apartados.map(a => a.id))
     pagosApartados = data || []
   }

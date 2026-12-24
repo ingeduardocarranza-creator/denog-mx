@@ -69,6 +69,16 @@ export async function GET(req) {
       })
     }
 
+    // Apartados de tienda que van en este domicilio, con la foto del catálogo.
+    const { data: aps } = await supabase
+      .from('apartados_tienda')
+      .select('id, nombre_producto, cantidad, productos_tienda!apartados_tienda_producto_id_fkey(imagen_url)')
+      .eq('domicilio_id', d.id)
+      .eq('estado', 'apartado')
+    for (const a of aps || []) {
+      items.push({ clave: `a:${a.id}`, nombre: a.nombre_producto, cantidad: a.cantidad || 1, fragil: false, empacado: true, foto: a.productos_tienda?.imagen_url || null, origen: 'apartado' })
+    }
+
     if (Array.isArray(d.items_tienda)) {
       d.items_tienda.forEach((it, n) => {
         items.push({ clave: `t:${n}`, nombre: it.nombre, cantidad: it.cantidad || 1, fragil: false, empacado: true, foto: null, origen: 'tienda' })

@@ -18,11 +18,11 @@ const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`
 function agrupar(items) {
   const mapa = new Map()
   for (const it of items) {
-    const k = it.entrega_fecha ? `e:${it.entrega_fecha}` : it.origen === 'tienda' ? 'tienda' : it.origen === 'mercadito' ? 'mercadito' : 'sin'
+    const k = it.entrega_fecha ? `e:${it.entrega_fecha}` : it.origen === 'tienda' ? 'tienda' : it.origen === 'mercadito' ? 'mercadito' : it.origen === 'apartado' ? 'apartado' : 'sin'
     if (!mapa.has(k)) mapa.set(k, { k, fecha: it.entrega_fecha || null, items: [] })
     mapa.get(k).items.push(it)
   }
-  const titulo = { tienda: 'Compras de la tienda', mercadito: 'Pedido del Mercadito', sin: 'Otras piezas' }
+  const titulo = { tienda: 'Compras de la tienda', mercadito: 'Pedido del Mercadito', apartado: 'Apartados de tienda', sin: 'Otras piezas' }
   return [...mapa.values()]
     .map(g => ({ ...g, titulo: g.fecha ? `Entrega del ${fechaLarga(g.fecha)}` : titulo[g.k] }))
     .sort((a, b) => (a.fecha && b.fecha ? a.fecha.localeCompare(b.fecha) : a.fecha ? -1 : b.fecha ? 1 : 0))

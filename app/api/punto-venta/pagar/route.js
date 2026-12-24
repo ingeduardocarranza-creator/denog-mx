@@ -6,7 +6,16 @@ export async function POST(req) {
   const sesion = requerirStaff(req)
   if (!sesion) return NextResponse.json({ ok: false, mensaje: 'No autorizado' }, { status: 401 })
   const supabase = supabaseConSesion(sesion)
-  const { cliente_id, entrega_id, pagos, vendedor_id, tipo, domicilio_id } = await req.json()
+  const { cliente_id, entrega_id, pagos, vendedor_id, tipo, domicilio_id, apartado_id } = await req.json()
+
+  // Cobro de un apartado de tienda (domicilio): el pago se liga al apartado,
+  // que debe ser de este cliente y seguir apartado.
+  if (apartado_id) {
+    const { data: ap } = await supabase.from('apartados_tienda').select('cliente_id, estado').eq('id', apartado_id).maybeSingle()
+    if (!ap || String(ap.cliente_id) !== String(cliente_id) || ap.estado !== 'apartado') {
+      return NextResponse.json({ ok: false, mensaje: 'Ese apartado ya no está pendiente de cobro.' }, { status: 409 })
+    }
+  }
 
   // 'Envío' es el costo del domicilio: entra a la caja como cualquier cobro,
   // pero NO es mercancía y por eso no cuenta contra el saldo de la entrega.
@@ -38,6 +47,7 @@ export async function POST(req) {
     metodo: p.metodo,
     tipo: tipoPago,
     domicilio_id: domicilio_id || null,
+    apartado_id: apartado_id || null,
     // Quién cobró. Se venía mandando desde el POS y se tiraba aquí: todos los
     // cobros a domicilio quedaban sin responsable, igual que pasaba con los
     // retiros de caja.

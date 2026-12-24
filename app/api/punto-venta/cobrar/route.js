@@ -3,6 +3,7 @@ import { requerirStaff } from '@/lib/auth/session'
 import { construirVentaItems, evaluarDescuento } from '@/lib/pos/tiendaUtils'
 import { supabaseConSesion } from '@/lib/auth/supabaseConSesion'
 import { registrarComisionVenta } from '@/lib/jarvis/comisiones'
+import { TIPO_ANTICIPO_TIENDA, totalApartado } from '@/lib/pos/apartadosUtils'
 
 // Hora de Hermosillo en el formato que guarda la base (timestamp sin zona).
 // `new Date().toISOString()` guardaria UTC y los cobros de la tarde saldrian
@@ -231,8 +232,59 @@ export async function POST(req) {
         }
       }
 
+      // Apartado de tienda (llega en la lista de mercadito con id 'ap:<uuid>').
+      // Todo se relee de la base: precio, anticipos y que siga apartado y sea
+      // de este cliente. Si el dinero lo cubre, se entrega: el apartado queda
+      // 'entregado' y nace su venta en ventas_tienda (el stock ya había bajado
+      // al apartar, aquí no se toca). Si solo alcanza una parte, esa parte
+      // queda como otro anticipo de tienda del mismo artículo.
+      const cobrarApartado = async (apartadoId) => {
+        const { data: a } = await supabase.from('apartados_tienda')
+          .select('id, cliente_id, producto_id, nombre_producto, categoria, cantidad, precio_unitario, costo_unitario, estado')
+          .eq('id', apartadoId).maybeSingle()
+        if (!a || a.estado !== 'apartado' || String(a.cliente_id) !== String(clienteId)) return
+        const { data: previos } = await supabase.from('pagos').select('id, monto')
+          .eq('tipo', TIPO_ANTICIPO_TIENDA).eq('apartado_id', a.id).order('creado_en')
+        const anticipado = (previos || []).reduce((s, p) => s + (Number(p.monto) || 0), 0)
+        let saldo = Math.max(0, Math.round((totalApartado(a) - anticipado) * 100) / 100)
+        let pagosLiq = []
+        if (saldo > 0 && totalRestante() > 0) {
+          const usar = Math.min(totalRestante(), saldo)
+          const completa = usar >= saldo - 0.5
+          const insertados = await aplicarPago(usar, {
+            cliente_id: clienteId, entrega_id: null, apartado_id: a.id,
+            tipo: completa ? 'Venta Liquidación' : TIPO_ANTICIPO_TIENDA, vendedor_id: colaboradorId,
+          })
+          if (completa) pagosLiq = insertados
+          saldo -= usar
+        }
+        if (saldo > 0.5) return
+        const pagoId = pagosLiq[0]?.id || (previos || []).at(-1)?.id || null
+        await supabase.from('apartados_tienda')
+          .update({ estado: 'entregado', entregado_en: horaLocal(), pago_id: pagoId })
+          .eq('id', a.id).eq('estado', 'apartado')
+        const venta = {
+          pago_id: pagoId,
+          producto_id: a.producto_id,
+          nombre_producto: a.nombre_producto,
+          categoria: a.categoria,
+          cantidad: a.cantidad,
+          precio_unitario: Number(a.precio_unitario) || 0,
+          costo_unitario: a.costo_unitario,
+          origen: 'catalogo',
+          descuento_valor: 0,
+          vendedor_id: colaboradorId,
+        }
+        if (pagosLiq[1]) venta.pago_id_2 = pagosLiq[1].id
+        anotarVentas(await supabase.from('ventas_tienda').insert(venta).select('id'))
+      }
+
       // Process mercadito orders
       for (const pm of (mercadito || [])) {
+        if (String(pm.id).startsWith('ap:')) {
+          await cobrarApartado(String(pm.id).slice(3))
+          continue
+        }
         let saldoPm = pm.saldo
         if (saldoPm > 0 && totalRestante() > 0) {
           const montoAplicar = Math.min(totalRestante(), saldoPm)

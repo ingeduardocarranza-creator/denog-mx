@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { requerirStaff } from '@/lib/auth/session'
 import { urlsFirmadas } from '@/lib/whatsapp/media'
+import { TIPO_ANTICIPO_TIENDA, totalApartado } from '@/lib/pos/apartadosUtils'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -17,7 +18,7 @@ export async function GET(req) {
   const cliente_id = searchParams.get('cliente_id')
   if (!cliente_id) return NextResponse.json({ ok: false, mensaje: 'cliente_id requerido' })
 
-  const [pedidosRes, mercaditoRes, anticiposRes] = await Promise.all([
+  const [pedidosRes, mercaditoRes, anticiposRes, apartadosRes] = await Promise.all([
     // Mismo criterio que el estado de cuenta (lib/estadosCuenta/datosServidor.js):
     // un pedido que sigue en 'pendiente_aprobacion' es un BORRADOR que armó la IA
     // desde WhatsApp — todavía no es una compra. Los descartados son borradores
@@ -41,6 +42,15 @@ export async function GET(req) {
       .select('id, monto, creado_en, entrega_id')
       .eq('cliente_id', cliente_id)
       .eq('tipo', 'Anticipo')
+      .order('creado_en', { ascending: true }),
+
+    // Lo que el cliente tiene apartado en la tienda (Apartados): se cobra y se
+    // entrega aquí, en el punto de venta.
+    supabase
+      .from('apartados_tienda')
+      .select('id, nombre_producto, cantidad, precio_unitario, creado_en')
+      .eq('cliente_id', cliente_id)
+      .eq('estado', 'apartado')
       .order('creado_en', { ascending: true }),
   ])
 
@@ -119,5 +129,32 @@ export async function GET(req) {
     return { ...pm, total, pagado, saldo: Math.max(0, total - pagado) }
   })
 
-  return NextResponse.json({ ok: true, pedidos, mercadito: mercaditoConSaldo, anticipos, entregas })
+  // Los apartados viajan en la misma lista que el Mercadito (misma forma:
+  // folio, items, total, pagado, saldo) para que el POS los muestre, los sume
+  // y los mande a cobrar sin otra ruta. Su id lleva el prefijo 'ap:' y el
+  // cobro (/api/punto-venta/cobrar) los reconoce por eso.
+  const apartados = apartadosRes.data || []
+  let pagosApartados = []
+  if (apartados.length > 0) {
+    const { data } = await supabase
+      .from('pagos')
+      .select('apartado_id, monto')
+      .eq('tipo', TIPO_ANTICIPO_TIENDA)
+      .in('apartado_id', apartados.map(a => a.id))
+    pagosApartados = data || []
+  }
+  const apartadosConSaldo = apartados.map(a => {
+    const total = totalApartado(a)
+    const pagado = pagosApartados.filter(pg => pg.apartado_id === a.id).reduce((s, pg) => s + Number(pg.monto || 0), 0)
+    return {
+      id: 'ap:' + a.id,
+      tipo: 'apartado',
+      folio: 'Apartado',
+      creado_en: a.creado_en,
+      items: [{ nombre: a.nombre_producto, cantidad: Number(a.cantidad) || 1, precio_unitario: Number(a.precio_unitario) || 0 }],
+      total, pagado, saldo: Math.max(0, total - pagado),
+    }
+  })
+
+  return NextResponse.json({ ok: true, pedidos, mercadito: [...mercaditoConSaldo, ...apartadosConSaldo], anticipos, entregas })
 }

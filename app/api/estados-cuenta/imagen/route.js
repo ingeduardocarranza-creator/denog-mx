@@ -30,7 +30,7 @@ export async function GET(req) {
 
   let lista
   try {
-    lista = await cargarEstadosDeCuenta(supabase, entregaId)
+    lista = await cargarEstadosDeCuenta(supabase, entregaId, { conApartados: true })
   } catch (e) {
     console.error('[estados-cuenta/imagen] error cargando datos:', e.message)
     return NextResponse.json({ ok: false, mensaje: e.message }, { status: 500 })

@@ -590,15 +590,21 @@ export default function EncargosEntrega({
           );
         })}
 
-        {/* Pedidos de Mercadito pendientes de este cliente */}
-        {pedidosMercadito.length > 0 && (
+        {/* Pedidos de Mercadito y apartados de tienda pendientes de este cliente.
+            Los apartados llegan en la misma lista (tipo 'apartado'), pero se
+            muestran en su propia tarjeta. */}
+        {[
+          { clave: 'mercadito', titulo: 'SU MERCADITO — pendiente de recoger', lista: pedidosMercadito.filter((pm) => pm.tipo !== 'apartado') },
+          { clave: 'apartados', titulo: 'SUS APARTADOS DE TIENDA — pendiente de recoger', lista: pedidosMercadito.filter((pm) => pm.tipo === 'apartado') },
+        ].filter((sec) => sec.lista.length > 0).map((sec) => (
+          <div key={sec.clave}>
           <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--sup)', border: '1px solid rgba(168,154,248,0.35)' }}>
             <div className="flex items-center gap-2 px-5 py-3.5" style={{ background: 'rgba(168,154,248,0.1)', borderBottom: '1px solid rgba(168,154,248,0.25)' }}>
               <span style={{ fontSize: 16 }}>🛍️</span>
-              <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--marca-t)' }}>SU MERCADITO — pendiente de recoger</span>
+              <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--marca-t)' }}>{sec.titulo}</span>
             </div>
             <div className="px-5">
-              {pedidosMercadito.map((pm) => {
+              {sec.lista.map((pm) => {
                 const checked = !!mercaditoSeleccionado[pm.id];
                 const cubierto = pm.saldo <= 0;
                 const itemsFragiles = (pm.items || [])
@@ -653,7 +659,8 @@ export default function EncargosEntrega({
               })}
             </div>
           </div>
-        )}
+        </div>
+        ))}
       </div>
 
       {/* DERECHA sticky */}
@@ -817,7 +824,7 @@ export default function EncargosEntrega({
             ))}
             {pedidosMercadito.filter((pm) => mercaditoSeleccionado[pm.id]).map((pm) => (
               <div key={pm.id} className="flex items-center justify-between">
-                <div style={{ fontSize: 14, fontWeight: 700 }}>Mercadito · {pm.folio}</div>
+                <div style={{ fontSize: 14, fontWeight: 700, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginRight: 8 }}>{pm.tipo === 'apartado' ? `Apartado · ${pm.items?.[0]?.nombre || ''}` : `Mercadito · ${pm.folio}`}</div>
                 <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--marca-t)' }}>$ {money(pm.saldo)}</div>
               </div>
             ))}

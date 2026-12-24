@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
 import { armarPorEntrega } from '@/lib/estadosCuenta/armar'
+import { grupoDeApartados } from '@/lib/pos/apartadosUtils'
 import { dibujarEnNavegador } from '@/lib/estadosCuenta/navegador'
 import { fmt, fmtFecha, saldoDeGrupos } from '@/lib/estadosCuenta/dibujar'
 import { sugerirFechaLimite } from '@/lib/entregas/fechaLimite'
@@ -132,10 +133,12 @@ export default function EstadosCuenta() {
 
     // Paso 1: identificar qué clientes tienen pedidos en la entrega seleccionada
     // Paso 2: traer TODOS los pedidos y pagos sin filtro de entrega
-    const [pedsEntregaRes, todosPedsRes, todosPagsRes] = await Promise.all([
+    const [pedsEntregaRes, todosPedsRes, todosPagsRes, apartadosRes] = await Promise.all([
       fetch(`/api/reportes/pedidos?entrega_id=${entregaId}&fotos=no`).then(r => r.json()),
       fetch('/api/reportes/pedidos?fotos=no').then(r => r.json()),
-      fetch('/api/reportes/pagos').then(r => r.json())
+      fetch('/api/reportes/pagos').then(r => r.json()),
+      // Lo que cada cliente tiene apartado en la tienda: sale en su estado de cuenta.
+      fetch('/api/apartados').then(r => r.json()).catch(() => ({}))
     ])
 
     // El armado vive en lib/estadosCuenta/armar.js: la misma funcion que usa el
@@ -148,6 +151,7 @@ export default function EstadosCuenta() {
       entregas,
       clientes,
       entregaId,
+      apartados: apartadosRes.apartados || [],
     })
 
     if (lista.pagosSinGrupo?.length) {
@@ -221,16 +225,18 @@ export default function EstadosCuenta() {
     const cl = clientes.find(c => String(c.id) === String(clienteId))
 
     // Filtrar server-side por cliente_id para evitar el límite de 1000 filas de Supabase
-    const [pedsRes, pagsRes] = await Promise.all([
+    const [pedsRes, pagsRes, apartadosRes] = await Promise.all([
       fetch(`/api/reportes/pedidos?cliente_id=${clienteId}&fotos=no`).then(r => r.json()),
-      fetch(`/api/reportes/pagos?cliente_id=${clienteId}`).then(r => r.json())
+      fetch(`/api/reportes/pagos?cliente_id=${clienteId}`).then(r => r.json()),
+      fetch(`/api/apartados?cliente_id=${clienteId}`).then(r => r.json()).catch(() => ({}))
     ])
 
     // Mismo filtro que armarPorEntrega (lib/estadosCuenta/armar.js): lo que no
     // llegó, se canceló o está pausado en Pendientes no se cobra ni se muestra.
     const pedidos = (pedsRes.pedidos || []).filter(p =>
       p.estado !== 'no_llego' && p.estado !== 'Cancelado' && p.estado !== 'pendiente' && p.estado !== 'descartado')
-    const pagos = pagsRes.pagos || []
+    // Los anticipos de un apartado de tienda van en el grupo de apartados.
+    const pagos = (pagsRes.pagos || []).filter(p => !p.apartado_id)
 
     const porEntrega = {}
     pedidos.forEach(p => {
@@ -282,6 +288,9 @@ export default function EstadosCuenta() {
         return { ...g, pedidos: pedidosPendientes, totalEntregadosOriginal }
       }).filter(g => g.pedidos.length > 0 || g.pagos.length > 0)
     }
+
+    const grupoAp = grupoDeApartados(apartadosRes.apartados || [], pagsRes.pagos || [])
+    if (grupoAp) grupos = [...grupos, grupoAp]
 
     if (grupos.length === 0) { setCargando(false); return }
 
@@ -596,6 +605,11 @@ export default function EstadosCuenta() {
                         Entrega {fmtFecha(g.entrega.fecha_entrega)}
                       </div>
                     )}
+                    {g.esApartados && (
+                      <div style={{ color: 'var(--marca-t)', fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>
+                        🛍️ Apartados de tienda
+                      </div>
+                    )}
                     <div style={{ background: 'var(--w03)', borderRadius: 10, overflow: 'hidden', marginBottom: 8 }}>
                       {[...g.pedidos].sort(p => p.estado === 'Entregado' ? 1 : -1).map((p, pi, arr) => (
                         <div key={pi} style={{ opacity: p.estado === 'Entregado' ? 0.6 : 1 }}>
@@ -619,7 +633,10 @@ export default function EstadosCuenta() {
                                   <span style={{ color: 'var(--tinta)', fontSize: 12, fontWeight: 600 }}>
                                     {(p.cantidad || 1) > 1 ? `x${p.cantidad} = ${fmt(p.precio_venta)}` : fmt(p.precio_venta)}
                                   </span>
-                                  {p.estado !== 'Entregado' && (
+                                  {p.es_apartado && (
+                                    <span style={{ background: 'rgba(168,154,248,0.15)', color: 'var(--marca-t)', fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 6 }}>APARTADO</span>
+                                  )}
+                                  {p.estado !== 'Entregado' && !p.es_apartado && (
                                     <>
                                       <button onClick={() => abrirEditarPedido(p)}
                                         style={{ background: 'rgba(193,85,58,0.1)', border: '1px solid rgba(193,85,58,0.2)', borderRadius: 6, padding: '3px 9px', color: 'var(--marca-t)', fontSize: 10, fontWeight: 600, cursor: 'pointer' }}>

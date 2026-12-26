@@ -10,6 +10,8 @@ import CamposRutaDomicilio from '../../components/domicilios/CamposRutaDomicilio
 import EncargosEntrega from '../../components/pos/EncargosEntrega';
 import { calcularCuentaEntrega, indicePrimerBloqueCobrable } from '../../../lib/pos/cuentaEntrega';
 import { calcularTotalesCarrito, evaluarDescuento } from '../../../lib/pos/tiendaUtils';
+import PantallaClienteEnlace from '../../components/pos/PantallaClienteEnlace';
+import { armarEstadoPantalla } from '../../../lib/pantallaCliente/estado';
 
 const formatearFecha = (fecha) => {
   if (!fecha) return ''
@@ -1750,6 +1752,18 @@ const horariosDelDia = (f) => {
     </div>
 
     {renderModalCobroPOS()}
+    {turnoEstado === 'activo' && (
+      <PantallaClienteEnlace
+        estado={armarEstadoPantalla({
+          modo, clienteSeleccionado, clienteTienda, bloquesEntregas, productosSeleccionados, listaAnticipos,
+          pedidosMercaditoCliente, mercaditoSeleccionado, carritoEncargoTienda, carritoVentaTienda, descuentoVentaTienda,
+          totalGeneral,
+          cobrando: mostrarModalCobro,
+          recibido: (mostrarModalCobro && !modalDosMetodos && modalMetodo1 === 'Efectivo') ? (Number(modalRecibido) || 0) : 0,
+          gracias: mensaje.tipo === 'exito',
+        })}
+      />
+    )}
     {renderModalCobroDomicilio()}
     </>
   );

@@ -6,6 +6,8 @@ import EncargosEntrega from '../../components/pos/EncargosEntrega';
 import { calcularCuentaEntrega, indicePrimerBloqueCobrable } from '../../../lib/pos/cuentaEntrega';
 import { calcularTotalesCarrito, evaluarDescuento } from '../../../lib/pos/tiendaUtils';
 import TransferenciasPorAplicar from '../../components/cobro/TransferenciasPorAplicar';
+import PantallaClienteEnlace from '../../components/pos/PantallaClienteEnlace';
+import { armarEstadoPantalla } from '../../../lib/pantallaCliente/estado';
 
 async function cargarDatosIniciales() {
   const [clRes, prRes, enRes] = await Promise.all([
@@ -880,6 +882,18 @@ export default function PuntoDeVenta() {
     </div>
       )}
     {renderModalCobroPOS()}
+    {turnoEstado === 'activo' && (
+      <PantallaClienteEnlace
+        estado={armarEstadoPantalla({
+          modo, clienteSeleccionado, clienteTienda, bloquesEntregas, productosSeleccionados, listaAnticipos,
+          pedidosMercaditoCliente, mercaditoSeleccionado, carritoEncargoTienda, carritoVentaTienda, descuentoVentaTienda,
+          totalGeneral,
+          cobrando: mostrarModalCobro,
+          recibido: (mostrarModalCobro && !modalDosMetodos && modalMetodo1 === 'Efectivo') ? (Number(modalRecibido) || 0) : 0,
+          gracias: mensaje.tipo === 'exito',
+        })}
+      />
+    )}
     </>
   );
 }

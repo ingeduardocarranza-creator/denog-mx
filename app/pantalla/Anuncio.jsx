@@ -3,12 +3,17 @@
 import { useState } from 'react';
 import { ANIMACIONES } from '../../lib/pantalla/animaciones';
 import { COLORES_ANUNCIO } from '../../lib/pantalla/colores';
+import { clipPerrito, estiloPerrito } from '../../lib/pantalla/perrito';
 
 // Chapo animado, parado sobre la franja de abajo. Con `clip` sale con el traje
 // de la temporada (lib/pantalla/temporadas.js) en vez de la animación normal.
 export function Chapo({ animacion, clip, ligera, quieto, alto = 62 }) {
   const [sinVideo, setSinVideo] = useState(false);
-  const a = clip || ANIMACIONES[quieto ? 'quieto' : animacion] || ANIMACIONES.quieto;
+  const clave = quieto ? 'quieto' : animacion;
+  const base = clip || ANIMACIONES[clave] || ANIMACIONES.quieto;
+  const nitido = !clip && clipPerrito(clave);
+  const a = nitido ? { ...base, ...nitido } : base;
+  const tresD = !!nitido && estiloPerrito() === '3d';
   const ancho = a.ancho * (alto / 62);
   const safari = typeof navigator !== 'undefined' && /Apple/.test(navigator.vendor || '');
   const estilo = { width: '100%', height: '100%', objectFit: 'contain', objectPosition: 'bottom', display: 'block' };
@@ -19,10 +24,14 @@ export function Chapo({ animacion, clip, ligera, quieto, alto = 62 }) {
         position: 'absolute', bottom: 0, left: a.cruza ? 0 : `${(100 - ancho) / 2}cqw`, width: `${ancho}cqw`, height: `${ancho / a.aspecto}cqw`,
         animation: a.cruza ? 'pn-cruza 5s linear infinite' : 'none',
       }}>
-        {a.webm && !ligera && !safari && !sinVideo
-          ? <video src={a.webm} autoPlay muted playsInline loop onError={() => setSinVideo(true)} style={estilo} />
-          // eslint-disable-next-line @next/next/no-img-element
-          : <img src={a.webp} alt="" style={estilo} />}
+        {/* En 3D se mece un poco, como si girara frente a la cámara (no en modo ligero) */}
+        <div style={{ width: '100%', height: '100%', transformOrigin: '50% 100%', animation: tresD && !ligera && !quieto ? 'pn-mece 4.5s ease-in-out infinite' : 'none' }}>
+          {tresD && !ligera && <style>{'@keyframes pn-mece { 0%, 100% { transform: perspective(90cqw) rotateY(-9deg); } 50% { transform: perspective(90cqw) rotateY(9deg); } }'}</style>}
+          {a.webm && !ligera && !safari && !sinVideo
+            ? <video src={a.webm} autoPlay muted playsInline loop onError={() => setSinVideo(true)} style={estilo} />
+            // eslint-disable-next-line @next/next/no-img-element
+            : <img src={a.webp} alt="" style={estilo} />}
+        </div>
       </div>
     </div>
   );

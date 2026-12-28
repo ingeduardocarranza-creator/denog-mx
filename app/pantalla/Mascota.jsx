@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { clipPerrito, estiloPerrito } from '../../lib/pantalla/perrito';
 
 // La mascota de Denog en la pantalla de la tienda. Cada tantos productos
 // aparece, hace UNA gracia y se va. No habla: se expresa como mimo.
@@ -38,7 +39,7 @@ export function elegirAccion(ctx, anterior) {
   try {
     const forzada = new URLSearchParams(window.location.search).get('accion');
     const f = forzada && ACCIONES.find((x) => x.id === forzada);
-    if (f) return f;
+    if (f) return conEstilo(f);
   } catch {}
   if (ctx.temporada && Math.random() < VECES_TEMPORADA) return deTemporada(ctx.temporada);
   let posibles = ACCIONES.filter((a) => a.aplica(ctx));
@@ -46,8 +47,15 @@ export function elegirAccion(ctx, anterior) {
   if (!posibles.length) return null;
   const total = posibles.reduce((n, a) => n + (a.peso || 1), 0);
   let r = Math.random() * total;
-  for (const a of posibles) { r -= a.peso || 1; if (r <= 0) return a; }
-  return posibles[0];
+  for (const a of posibles) { r -= a.peso || 1; if (r <= 0) return conEstilo(a); }
+  return conEstilo(posibles[0]);
+}
+
+// Cambia el clip por la versión nítida (o 3D) si la hay. Mismo tamaño de
+// cuadro que el original, así que el lugar donde se para no cambia.
+function conEstilo(a) {
+  const n = clipPerrito(a.id);
+  return n ? { ...a, clip: n.webm, tresD: estiloPerrito() === '3d' } : a;
 }
 
 export default function Mascota({ accion, marcoRef, precioRef, onFin }) {
@@ -91,16 +99,18 @@ export default function Mascota({ accion, marcoRef, precioRef, onFin }) {
         left: lugar.left, top: lugar.top, width: lugar.ancho, height: lugar.alto,
         transformOrigin: '50% 98%',
         animation: saliendo ? 'pn-mascota-sale 0.45s ease-in both' : 'pn-mascota-entra 0.55s cubic-bezier(.2,.9,.3,1.35) both',
-        filter: 'drop-shadow(0 1.5cqw 2.5cqw rgba(0,0,0,.45))',
+        // El 3D ya trae su sombra dibujada: aquí solo una muy suave.
+        filter: accion.tresD ? 'drop-shadow(0 1cqw 1.5cqw rgba(22,40,59,.18))' : 'drop-shadow(0 1.5cqw 2.5cqw rgba(0,0,0,.45))',
       }}
     >
+      {accion.tresD && <style>{'@keyframes pn-mece { 0%, 100% { transform: perspective(90cqw) rotateY(-9deg); } 50% { transform: perspective(90cqw) rotateY(9deg); } }'}</style>}
       <video
         ref={videoRef}
         src={accion.clip}
         autoPlay muted playsInline
         onEnded={terminar}
         onError={terminar}
-        style={{ width: '100%', height: '100%', display: 'block' }}
+        style={{ width: '100%', height: '100%', display: 'block', transformOrigin: '50% 98%', animation: accion.tresD ? 'pn-mece 4.5s ease-in-out infinite' : 'none' }}
       />
     </div>
   );

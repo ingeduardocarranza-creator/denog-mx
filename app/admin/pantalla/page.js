@@ -194,6 +194,7 @@ export default function PantallaAdmin() {
             <div style={{ fontSize: 15, color: 'var(--w70)', marginTop: 4 }}>
               En este horario: productos {alAire > 0 ? `y ${alAire} ${alAire === 1 ? 'anuncio' : 'anuncios'}` : 'sin anuncios'}
               {' · '}<a href="/pantalla" target="_blank" rel="noreferrer" style={{ color: 'var(--marca-t)', fontWeight: 600 }}>Abrir la pantalla</a>
+              {' · '}<a href="/pantalla/video" target="_blank" rel="noreferrer" style={{ color: 'var(--marca-t)', fontWeight: 600 }}>Abrir con video</a>
             </div>
           )}
         </div>

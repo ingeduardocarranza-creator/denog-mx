@@ -501,9 +501,16 @@ export default function PantallaTienda({ conVideo = false }) {
               )}
 
               {/* Precio tipo etiqueta, montado sobre la esquina de la foto. Con video
-                  va junto al nombre (abajo), y aquí solo queda la marca donde se para el perrito. */}
+                  va en la esquina de abajo de la foto (sin nombre) y la marca dice dónde se para el perrito. */}
               {youtube ? (
-                <div ref={precioRef} style={{ position: 'absolute', right: 0, bottom: '-6cqw', width: 0, height: 0 }} />
+                <>
+                  <div ref={precioRef} style={{ position: 'absolute', right: 0, bottom: '-6cqw', width: 0, height: 0 }} />
+                  <div style={{ position: 'absolute', right: '3cqw', bottom: '3cqw', overflow: 'hidden', background: C.vino, color: C.blanco, borderRadius: '3.5cqw', padding: '1.4cqw 4.5cqw 0.6cqw', boxShadow: '0 1.5cqw 4cqw rgba(173,77,114,0.30)', border: `0.6cqw solid ${C.blanco}`, textAlign: 'center', animation: 'pn-sello 0.8s 0.35s cubic-bezier(.2,.9,.3,1.3) both' }}>
+                    {slide.precioVaria && <div style={{ fontSize: '3.2cqw', fontWeight: 600, lineHeight: 1, color: C.rosa }}>desde</div>}
+                    <div style={{ fontSize: '11cqw', fontWeight: 800, lineHeight: 1 }}>{precioTexto(slide.precio_venta)}</div>
+                    <span style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: '35%', background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent)', animation: 'pn-brillo 3.2s ease-in-out infinite' }} />
+                  </div>
+                </>
               ) : (
               <div ref={precioRef} style={{ position: 'absolute', right: '-1cqw', bottom: '-6cqw', animation: 'pn-sello 0.8s 0.35s cubic-bezier(.2,.9,.3,1.3) both' }}>
                 <div style={{ position: 'relative', overflow: 'hidden', background: C.vino, color: C.blanco, borderRadius: '4cqw', padding: '1.6cqw 5cqw 0.8cqw', boxShadow: '0 2cqw 5cqw rgba(173,77,114,0.35)', border: `0.8cqw solid ${C.blanco}` }}>
@@ -515,21 +522,16 @@ export default function PantallaTienda({ conVideo = false }) {
               )}
             </div>
 
-            {/* Nombre, palabra por palabra (con video: el precio a su derecha) */}
-            <div style={youtube ? { display: 'flex', alignItems: 'center', gap: '4cqw', padding: '4cqw 6cqw 0' } : { padding: '8cqw 6cqw 0', minHeight: '17cqw' }}>
-              <div style={{ flex: 1, minWidth: 0, fontSize: youtube ? '6cqw' : '6.6cqw', fontWeight: 700, lineHeight: 1.15, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+            {/* Nombre, palabra por palabra (con video no sale: la foto ocupa ese espacio) */}
+            {!youtube && (
+            <div style={{ padding: '8cqw 6cqw 0', minHeight: '17cqw' }}>
+              <div style={{ fontSize: '6.6cqw', fontWeight: 700, lineHeight: 1.15, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                 {palabras.map((w, i) => (
                   <span key={i} style={{ display: 'inline-block', marginRight: '1.6cqw', animation: `pn-palabra 0.6s ${0.5 + i * 0.08}s ease-out both` }}>{w}</span>
                 ))}
               </div>
-              {youtube && (
-                <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', background: C.vino, color: C.blanco, borderRadius: '3.5cqw', padding: '1.4cqw 4.5cqw 0.6cqw', boxShadow: '0 1.5cqw 4cqw rgba(173,77,114,0.30)', textAlign: 'center', animation: 'pn-sello 0.8s 0.35s cubic-bezier(.2,.9,.3,1.3) both' }}>
-                  {slide.precioVaria && <div style={{ fontSize: '3.2cqw', fontWeight: 600, lineHeight: 1, color: C.rosa }}>desde</div>}
-                  <div style={{ fontSize: '10.5cqw', fontWeight: 800, lineHeight: 1 }}>{precioTexto(slide.precio_venta)}</div>
-                  <span style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: '35%', background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent)', animation: 'pn-brillo 3.2s ease-in-out infinite' }} />
-                </div>
-              )}
             </div>
+            )}
           </div>
         )}
 

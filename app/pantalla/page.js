@@ -517,8 +517,8 @@ export default function PantallaTienda({ conVideo = false }) {
             {/* Foto(s) o video */}
             <div style={{ flex: 1, margin: youtube ? '3.2cqw 3.7cqw 0' : '4cqw 4cqw 0', position: 'relative', minHeight: 0, animation: 'pn-entra 0.9s ease-out both' }}>
               {youtube && (
-                <div style={{ position: 'absolute', inset: 0, borderRadius: '5.5cqw', overflow: 'hidden', boxShadow: '0 0 4cqw rgba(239,143,175,0.30), 0 0 7cqw rgba(138,172,221,0.22)' }}>
-                  <div style={{ position: 'absolute', left: '50%', top: '50%', width: '170%', aspectRatio: '1 / 1', transform: 'translate(-50%, -50%)', background: `conic-gradient(from 0deg, ${C.cielo}, ${C.azul}, ${C.rosaFuerte}, ${C.rosa}, ${C.cielo})`, animation: modo.ligera ? 'none' : 'pn-gira 14s linear infinite' }} />
+                <div style={{ position: 'absolute', inset: 0, borderRadius: '5.5cqw', overflow: 'hidden', background: `linear-gradient(135deg, ${C.cielo}, ${C.azul}, ${C.rosaFuerte}, ${C.rosa})`, boxShadow: '0 0 4cqw rgba(239,143,175,0.30), 0 0 7cqw rgba(138,172,221,0.22)' }}>
+                  <div data-sin-copia="" style={{ position: 'absolute', left: '50%', top: '50%', width: '170%', aspectRatio: '1 / 1', transform: 'translate(-50%, -50%)', background: `conic-gradient(from 0deg, ${C.cielo}, ${C.azul}, ${C.rosaFuerte}, ${C.rosa}, ${C.cielo})`, animation: modo.ligera ? 'none' : 'pn-gira 14s linear infinite' }} />
                 </div>
               )}
               <div style={{ position: 'absolute', inset: youtube ? '0.35cqw' : 0, borderRadius: youtube ? '5.2cqw' : '6cqw', overflow: 'hidden', background: C.blanco, boxShadow: youtube ? 'none' : '0 2cqw 7cqw rgba(70,109,155,0.22)' }}>

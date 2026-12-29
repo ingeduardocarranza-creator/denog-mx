@@ -26,7 +26,27 @@ function copiar(marco) {
   copia.querySelectorAll('[data-efectos]').forEach((n) => n.remove());
   // El fondo difuminado es caro de mover en pedazos: en la copia se quita.
   copia.querySelectorAll('[data-fondo]').forEach((n) => n.remove());
-  copia.querySelectorAll('video').forEach((v) => { try { v.pause(); } catch {} });
+  // Lo que pesa no va en la copia: cada pedazo del vidrio es otra copia entera,
+  // y con videos, vidrio difuminado o sombras la página se quedaba sin memoria
+  // y el navegador la reiniciaba. Los videos se cambian por su portada (o se
+  // quitan, como el perrito suelto y el trineo) y el difuminado se apaga.
+  copia.querySelectorAll('video').forEach((v) => {
+    const portada = v.getAttribute('poster');
+    if (!portada) { v.remove(); return; }
+    const img = document.createElement('img');
+    img.src = portada; img.alt = '';
+    img.style.cssText = v.style.cssText;
+    img.style.objectFit = 'cover';
+    v.replaceWith(img);
+  });
+  copia.querySelectorAll('[data-sin-copia]').forEach((n) => n.remove());
+  copia.querySelectorAll('*').forEach((n) => {
+    const st = n.style;
+    if (!st) return;
+    if (st.backdropFilter || st.webkitBackdropFilter) { st.backdropFilter = 'none'; st.webkitBackdropFilter = 'none'; }
+    if (st.filter) st.filter = 'none';
+    if (st.boxShadow) st.boxShadow = 'none';
+  });
   // Con la pantalla partida (video abajo) el marco no tiene alto propio: la
   // copia toma sus medidas, si no se encoge y la foto desaparece a media
   // transición.
@@ -92,7 +112,7 @@ export async function romperVidrio(marco, capa, alCambiar) {
 
   const cx = perro ? W * CLIP_VIDRIO.cara[0] : W * (0.35 + Math.random() * 0.3);
   const cy = perro ? caraY : H * (0.3 + Math.random() * 0.25);
-  const n = 9;
+  const n = 7; // 14 pedazos: se ve igual de estrellado y pesa menos
   const rayos = Array.from({ length: n }, (_, i) => (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.5).sort((a, b) => a - b);
   const r1 = W * (0.13 + Math.random() * 0.05);
   const anillo = rayos.map((a) => [cx + Math.cos(a) * r1 * (0.8 + Math.random() * 0.4), cy + Math.sin(a) * r1 * (0.8 + Math.random() * 0.4)]);
@@ -248,4 +268,12 @@ async function rasgarSola(capa, entera, W, H) {
   der.remove();
 }
 
-export const TRANSICIONES = { vidrio: romperVidrio, rasga: rasgarPagina };
+// Si algo falla a medias, no se quedan copias encimadas acumulando memoria.
+const conLimpieza = (fn) => async (marco, capa, alCambiar) => {
+  let cambio = false;
+  try { await fn(marco, capa, () => { cambio = true; alCambiar(); }); }
+  catch (e) { if (!cambio) alCambiar(); }
+  finally { capa.replaceChildren(); }
+};
+
+export const TRANSICIONES = { vidrio: conLimpieza(romperVidrio), rasga: conLimpieza(rasgarPagina) };

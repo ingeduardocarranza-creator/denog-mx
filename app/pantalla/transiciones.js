@@ -44,7 +44,8 @@ function copiar(marco) {
     const st = n.style;
     if (!st) return;
     if (st.backdropFilter || st.webkitBackdropFilter) { st.backdropFilter = 'none'; st.webkitBackdropFilter = 'none'; }
-    if (st.filter) st.filter = 'none';
+    // Se quitan sombras y difuminados, pero no el color (el logo en blanco usa filtro).
+    if (st.filter) st.filter = st.filter.replace(/(drop-shadow|blur)\((?:[^()]|\([^()]*\))*\)/g, '').trim() || 'none';
     if (st.boxShadow) st.boxShadow = 'none';
   });
   // Con la pantalla partida (video abajo) el marco no tiene alto propio: la

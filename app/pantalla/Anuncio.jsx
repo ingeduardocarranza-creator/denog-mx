@@ -40,7 +40,8 @@ export function Chapo({ animacion, clip, ligera, quieto, alto = 62 }) {
 // Un anuncio a pantalla completa. Lo usan la TV y la vista previa del panel:
 // las medidas van en cqw, así que se adapta al tamaño de quien lo contenga
 // (el contenedor necesita container-type: inline-size y position: relative).
-export default function Anuncio({ anuncio: a, ligera = false, quieto = false, repetir = false, onFin, onError }) {
+// compacta: la pantalla está partida (video de YouTube abajo), Chapo más chico.
+export default function Anuncio({ anuncio: a, ligera = false, quieto = false, repetir = false, compacta = false, onFin, onError }) {
   const base = { position: 'absolute', inset: 0, overflow: 'hidden', animation: ligera ? 'none' : 'pn-entra 0.9s ease-out both' };
 
   if (a.tipo === 'video') {
@@ -83,7 +84,7 @@ export default function Anuncio({ anuncio: a, ligera = false, quieto = false, re
         <div style={{ fontSize: `${tam}cqw`, fontWeight: 800, lineHeight: 1.05 }}>{a.mensaje || 'Tu mensaje'}</div>
         {a.abajo && <div style={{ fontSize: '6.4cqw', fontWeight: 500, lineHeight: 1.2 }}>{a.abajo}</div>}
       </div>
-      <Chapo key={a.animacion} animacion={a.animacion} clip={a.clip} ligera={ligera} quieto={quieto} />
+      <Chapo key={a.animacion} animacion={a.animacion} clip={a.clip} ligera={ligera} quieto={quieto} alto={compacta ? 40 : 62} />
       <div style={{ width: '100%', background: '#466d9b', color: '#ffffff', fontSize: '4.4cqw', fontWeight: 700, padding: '2.4cqw 0' }}>Pregunta en caja ✦ denog.mx</div>
     </div>
   );

@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Anuncio from '../../pantalla/Anuncio'
+import VideoYoutube from './VideoYoutube'
 import { COLORES_ANUNCIO } from '@/lib/pantalla/colores'
 import { ANIMACIONES } from '@/lib/pantalla/animaciones'
 import { estadoAnuncio, PREDETERMINADOS_CADA, resumenHorario } from '@/lib/pantalla/programacion'
@@ -205,6 +206,7 @@ export default function PantallaAdmin() {
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 22, alignItems: 'flex-start' }}>
         <div style={{ flex: '1 1 440px', minWidth: 0 }}>
+          <VideoYoutube />
           {anuncios === null && <div style={{ color: 'var(--w55)' }}>Cargando…</div>}
           {anuncios && (
             <>

@@ -71,7 +71,8 @@ const nextConfig = {
               // Videos cortos de los productos (pantalla de la tienda y catálogo).
               "media-src 'self' blob: https://*.supabase.co",
               "connect-src 'self' https://tiles.openfreemap.org https://*.supabase.co wss://*.supabase.co https://graph.facebook.com https://*.facebook.com",
-              "frame-src https://www.facebook.com https://web.facebook.com https://staticxx.facebook.com",
+              // www.youtube.com: la playlist que corre abajo en la pantalla de la tienda.
+              "frame-src https://www.facebook.com https://web.facebook.com https://staticxx.facebook.com https://www.youtube.com",
               "font-src 'self'",
               "frame-ancestors 'none'",
             ].join('; '),

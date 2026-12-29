@@ -86,7 +86,7 @@ export async function GET(req) {
     // 9:12 am existía en la base pero no salía en la bandeja ni en su renglón.
     // El 'id' como segundo orden hace estable la paginación.
     traerTodo((a, b) => supabase.from('pendientes')
-      .select('id, estado, cliente_id, telefono_whatsapp, nombre_whatsapp, resumen, monto, monto_no_coincide, imagen_url, creado_en, resuelto_en')
+      .select('id, estado, cliente_id, telefono_whatsapp, nombre_whatsapp, resumen, detalle, monto, monto_no_coincide, imagen_url, creado_en, resuelto_en')
       .eq('tipo', 'comprobante')
       .in('estado', ['nuevo', 'visto', 'resuelto'])
       .order('creado_en', { ascending: true })

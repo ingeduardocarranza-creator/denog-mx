@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { paraWaMe } from '@/lib/whatsapp/telefono'
+import { leerDestino, destinoIncompleto } from '@/lib/comprobantes/destino'
 
 // ---------------------------------------------------------------------------
 // Anticipos — sesión de captura por entrega.
@@ -70,12 +71,41 @@ export default function Anticipos() {
 
   useEffect(() => { if (entregaId) cargar() }, [entregaId])
 
-  const cargar = async () => {
-    setCargando(true)
+  const cargar = async ({ callado = false } = {}) => {
+    if (!callado) setCargando(true)
     const r = await fetch(`/api/anticipos/entrega?entrega_id=${entregaId}`).then(r => r.json())
-    setCargando(false)
-    if (r.ok) setDatos(r)
-    else notificar('error', r.mensaje || 'No se pudo cargar la entrega')
+    if (!callado) setCargando(false)
+    if (r.ok) { setDatos(r); if (!callado) releerDestinos(r.bandeja) }
+    else if (!callado) notificar('error', r.mensaje || 'No se pudo cargar la entrega')
+  }
+
+  // Comprobantes viejos que no dicen quién recibió ni en qué banco: se le
+  // pide al servidor que los vuelva a leer, en segundo plano, y al terminar
+  // se recarga sin parpadeo para que aparezcan las etiquetas. Cada
+  // comprobante se lee una sola vez (el servidor lo marca).
+  const releyendo = useRef(false)
+  const releerDestinos = async (bandeja) => {
+    if (releyendo.current) return
+    const ids = (bandeja || [])
+      .filter(b => b.imagen_url && !b.detalle?.destino_leido?.en && destinoIncompleto(b.detalle))
+      .map(b => b.id)
+    if (!ids.length) return
+    releyendo.current = true
+    try {
+      let total = 0
+      for (let vuelta = 0; vuelta < 8; vuelta++) {
+        const res = await fetch('/api/anticipos/releer-destino', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids }),
+        }).then(x => x.json()).catch(() => null)
+        if (!res?.ok) break
+        total += res.leidos || 0
+        if (res.leidos) await cargar({ callado: true })
+        if (!res.pendientes || !res.leidos) break
+      }
+    } finally {
+      releyendo.current = false
+    }
   }
 
   const notificar = (tipo, texto) => { setAviso({ tipo, texto }); setTimeout(() => setAviso(null), 4000) }
@@ -850,9 +880,12 @@ function Comprobante({ b, entregaId, roster, onGuardar, onLigar, onDescartar, de
                 </a>
               )}
             </div>
-            <div style={{ color: 'var(--w32)', fontSize: 10.5, marginTop: 3, lineHeight: 1.45 }}>
-              {fechaCorta(b.creado_en)} · {b.resumen?.slice(0, 74)}
-            </div>
+            <EtiquetasComprobante b={b} />
+            {b.resumen && (
+              <div style={{ color: 'var(--w32)', fontSize: 10, marginTop: 4, lineHeight: 1.4 }}>
+                {b.resumen.slice(0, 74)}
+              </div>
+            )}
             {b.en_esta_entrega && b.saldo_en_esta_entrega != null && (
               <div style={{ color: ESTADO.liquidado.tono, fontSize: 10.5, marginTop: 4, fontWeight: 600 }}>
                 Debe {fmt(b.saldo_en_esta_entrega)} en esta entrega
@@ -925,6 +958,49 @@ function Comprobante({ b, entregaId, roster, onGuardar, onLigar, onDescartar, de
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+// Etiquetas chicas de color para revisar una transferencia sin abrir la foto
+// (Lalo, 29 dic 2026): fecha del comprobante, quién la recibió (Andrea o
+// Eduardo, cada quien con su color), el banco donde llegó (con el color del
+// banco) y la cantidad. Si quién recibió o el banco no se alcanzan a leer, no
+// se inventa: sale "ver foto" en su lugar, que abre el comprobante.
+function EtiquetasComprobante({ b }) {
+  const { persona, banco } = leerDestino(b.detalle)
+  const cantidad = Number(b.monto) || 0
+  const base = {
+    display: 'inline-flex', alignItems: 'center', gap: 4, height: 20, padding: '0 8px',
+    borderRadius: 999, fontSize: 10.5, fontWeight: 700, whiteSpace: 'nowrap', lineHeight: 1,
+  }
+  const solido = (color) => ({ ...base, background: color, color: '#fff', border: `1px solid ${color}` })
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
+      <span style={{ ...base, background: 'var(--w06)', color: 'var(--tinta)', border: '1px solid var(--w10)' }}
+        title="Fecha del comprobante">
+        📅 {fechaCorta(b.creado_en)}
+      </span>
+      {persona && (
+        <span style={solido(persona.color)} title={`Lo recibió ${persona.nombre}`}>
+          👤 {persona.corto}
+        </span>
+      )}
+      {banco && (
+        <span style={solido(banco.color)} title={`Llegó a ${banco.nombre}`}>
+          🏦 {banco.nombre}
+        </span>
+      )}
+      {cantidad > 0 && (
+        <span style={solido('#0F8A63')} title="Cantidad">{fmt(cantidad)}</span>
+      )}
+      {(!persona || !banco) && b.imagen_url && (
+        <a href={b.imagen_url} target="_blank" rel="noreferrer"
+          title={!persona && !banco ? 'No se alcanzó a leer quién recibió ni el banco' : !persona ? 'No se alcanzó a leer quién recibió' : 'No se alcanzó a leer el banco'}
+          style={{ ...base, background: 'transparent', color: 'var(--w45)', border: '1px dashed var(--w20)', textDecoration: 'none', fontWeight: 600 }}>
+          ver foto
+        </a>
+      )}
     </div>
   )
 }

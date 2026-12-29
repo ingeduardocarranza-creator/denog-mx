@@ -880,12 +880,9 @@ function Comprobante({ b, entregaId, roster, onGuardar, onLigar, onDescartar, de
                 </a>
               )}
             </div>
+            {/* Sin la leyenda gris del resumen: repetía lo que ya dicen las
+                etiquetas (Lalo, 29 dic 2026: "para tenerlo lo más limpio"). */}
             <EtiquetasComprobante b={b} />
-            {b.resumen && (
-              <div style={{ color: 'var(--w32)', fontSize: 10, marginTop: 4, lineHeight: 1.4 }}>
-                {b.resumen.slice(0, 74)}
-              </div>
-            )}
             {b.en_esta_entrega && b.saldo_en_esta_entrega != null && (
               <div style={{ color: ESTADO.liquidado.tono, fontSize: 10.5, marginTop: 4, fontWeight: 600 }}>
                 Debe {fmt(b.saldo_en_esta_entrega)} en esta entrega

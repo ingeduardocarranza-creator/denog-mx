@@ -27,7 +27,10 @@ function copiar(marco) {
   // El fondo difuminado es caro de mover en pedazos: en la copia se quita.
   copia.querySelectorAll('[data-fondo]').forEach((n) => n.remove());
   copia.querySelectorAll('video').forEach((v) => { try { v.pause(); } catch {} });
-  Object.assign(copia.style, { position: 'absolute', left: '0', top: '0', margin: '0' });
+  // Con la pantalla partida (video abajo) el marco no tiene alto propio: la
+  // copia toma sus medidas, si no se encoge y la foto desaparece a media
+  // transición.
+  Object.assign(copia.style, { position: 'absolute', left: '0', top: '0', margin: '0', width: `${marco.offsetWidth}px`, height: `${marco.offsetHeight}px` });
   return copia;
 }
 

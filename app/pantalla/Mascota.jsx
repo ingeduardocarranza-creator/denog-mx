@@ -58,7 +58,9 @@ function conEstilo(a) {
   return n ? { ...a, clip: n.webm, tresD: estiloPerrito() === '3d' } : a;
 }
 
-export default function Mascota({ accion, marcoRef, precioRef, onFin }) {
+// escala: con la pantalla partida (video abajo) sale más chico, para no tapar
+// toda la foto.
+export default function Mascota({ accion, marcoRef, precioRef, onFin, escala = 1 }) {
   const [lugar, setLugar] = useState(null);
   const [saliendo, setSaliendo] = useState(false);
   const videoRef = useRef(null);
@@ -74,10 +76,10 @@ export default function Mascota({ accion, marcoRef, precioRef, onFin }) {
     const p = precioRef?.current?.getBoundingClientRect();
     // La etiqueta del precio cuelga 6cqw por debajo de la foto.
     const piso = p ? p.bottom - m.top - m.width * 0.06 : m.height * 0.66;
-    const ancho = m.width * accion.ancho;
+    const ancho = m.width * accion.ancho * escala;
     const alto = ancho / (accion.aspecto || 1);
     setLugar({ left: m.width * accion.x - ancho / 2, top: piso - alto * PATAS, ancho, alto });
-  }, [accion, marcoRef, precioRef]);
+  }, [accion, marcoRef, precioRef, escala]);
 
   // Se va con un brinquito al terminar el clip (o a los 20 s, por si algo falla).
   const terminar = () => {

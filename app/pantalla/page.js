@@ -564,7 +564,7 @@ export default function PantallaTienda({ conVideo = false }) {
 
         {/* La mascota, suelta por toda la pantalla */}
         {mascota && (
-          <Mascota key={mascota.clave} accion={mascota} marcoRef={marcoRef} precioRef={precioRef} qrRef={qrRef} onFin={() => setMascota(null)} />
+          <Mascota key={mascota.clave} accion={mascota} marcoRef={marcoRef} precioRef={precioRef} qrRef={qrRef} escala={youtube ? 0.75 : 1} onFin={() => setMascota(null)} />
         )}
 
         {/* Precarga de las fotos del siguiente producto */}

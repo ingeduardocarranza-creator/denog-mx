@@ -51,7 +51,7 @@ export default function VideoYoutube() {
         )}
       </div>
       <p style={{ fontSize: 14, color: 'var(--w70)', margin: '4px 0 10px', lineHeight: 1.45 }}>
-        Pega el enlace de una playlist o de un video. La pantalla se parte: publicidad arriba y el video abajo, repitiéndose solo.
+        Pega el enlace de una playlist o de un video. Sale en <b>denog.mx/pantalla/video</b>: publicidad arriba y el video abajo, repitiéndose solo. <b>denog.mx/pantalla</b> sigue a pantalla completa.
       </p>
       <form onSubmit={(e) => { e.preventDefault(); guardar({}) }} style={{ display: 'flex', gap: 8 }}>
         <input style={campo} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.youtube.com/playlist?list=…" inputMode="url" />

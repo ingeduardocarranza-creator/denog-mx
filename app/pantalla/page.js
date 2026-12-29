@@ -96,7 +96,9 @@ function Logo({ ancho }) {
   return <img src="/assets/wordmark-v2.png" alt="Denog" style={{ width: ancho, height: 'auto', display: 'block' }} />;
 }
 
-export default function PantallaTienda() {
+// conVideo: la versión partida de /pantalla/video (publicidad arriba, YouTube
+// abajo). /pantalla sola sigue a pantalla completa aunque haya video en el panel.
+export default function PantallaTienda({ conVideo = false }) {
   const [productos, setProductos] = useState([]);
   const [cargado, setCargado] = useState(false);
   const [idxActual, setIdxActual] = useState(0);
@@ -140,6 +142,7 @@ export default function PantallaTienda() {
   // Video de YouTube abajo (Admin → Pantalla). null = la publicidad ocupa todo.
   const [yt, setYt] = useState(null); // { datos, sonido, clave }
   useEffect(() => {
+    if (!conVideo) return;
     let vivo = true;
     const cargar = async () => {
       try {
@@ -153,7 +156,7 @@ export default function PantallaTienda() {
     cargar();
     const t = setInterval(cargar, MINUTOS_REFRESCO_ANUNCIOS * 60 * 1000);
     return () => { vivo = false; clearInterval(t); };
-  }, []);
+  }, [conVideo]);
 
   // Sonido: el navegador no deja que un video arranque sonando solo. Si Chrome
   // ya lo permite para denog.mx, suena de una vez; si no, sale el botón

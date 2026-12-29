@@ -12,8 +12,8 @@ export async function GET() {
     process.env.SUPABASE_SERVICE_ROLE_KEY,
     { auth: { persistSession: false } }
   )
-  const { data, error } = await supabase.from('pantalla_config').select('youtube_url, youtube_activo').eq('id', 1).maybeSingle()
+  const { data, error } = await supabase.from('pantalla_config').select('youtube_url, youtube_activo, youtube_sonido').eq('id', 1).maybeSingle()
   if (error) return NextResponse.json({ ok: false }, { status: 500 })
   const youtube = data?.youtube_activo ? leerYoutube(data.youtube_url) : null
-  return NextResponse.json({ ok: true, youtube })
+  return NextResponse.json({ ok: true, youtube, sonido: !!data?.youtube_sonido })
 }

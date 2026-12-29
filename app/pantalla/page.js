@@ -138,7 +138,7 @@ export default function PantallaTienda() {
   }, []);
 
   // Video de YouTube abajo (Admin → Pantalla). null = la publicidad ocupa todo.
-  const [youtube, setYoutube] = useState(null);
+  const [yt, setYt] = useState(null); // { datos, sonido, clave }
   useEffect(() => {
     let vivo = true;
     const cargar = async () => {
@@ -146,14 +146,41 @@ export default function PantallaTienda() {
         const res = await fetch('/api/pantalla/config', { cache: 'no-store' });
         const d = await res.json();
         if (!vivo || !d.ok) return;
-        const src = d.youtube ? embedYoutube(d.youtube) : null;
-        setYoutube((antes) => (antes === src ? antes : src));
+        const clave = d.youtube ? JSON.stringify([d.youtube, !!d.sonido]) : null;
+        setYt((antes) => ((antes?.clave || null) === clave ? antes : clave && { datos: d.youtube, sonido: !!d.sonido, clave }));
       } catch {}
     };
     cargar();
     const t = setInterval(cargar, MINUTOS_REFRESCO_ANUNCIOS * 60 * 1000);
     return () => { vivo = false; clearInterval(t); };
   }, []);
+
+  // Sonido: el navegador no deja que un video arranque sonando solo. Si Chrome
+  // ya lo permite para denog.mx, suena de una vez; si no, sale el botón
+  // "Activar sonido" y basta un clic (o cualquier tecla) en cualquier parte.
+  // Desde ahí sigue sonando entre canción y canción.
+  const [sonidoActivo, setSonidoActivo] = useState(false);
+  const quiereSonido = !!yt?.sonido;
+  useEffect(() => {
+    if (!quiereSonido || sonidoActivo) return;
+    let vivo = true;
+    const activar = () => { if (vivo) setSonidoActivo(true); };
+    // Prueba con un audio en silencio: si suena sin que nadie toque, ya se puede.
+    try {
+      const n = 800, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+      const w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+      w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+      v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true);
+      v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+      const url = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+      const prueba = new Audio(url);
+      prueba.play().then(activar, () => {}).finally(() => URL.revokeObjectURL(url));
+    } catch {}
+    window.addEventListener('pointerdown', activar);
+    window.addEventListener('keydown', activar);
+    return () => { vivo = false; window.removeEventListener('pointerdown', activar); window.removeEventListener('keydown', activar); };
+  }, [quiereSonido, sonidoActivo]);
+  const youtube = useMemo(() => (yt ? embedYoutube(yt.datos, quiereSonido && sonidoActivo) : null), [yt, quiereSonido, sonidoActivo]);
 
   // Lee el catálogo ahora y cada pocos minutos.
   useEffect(() => {
@@ -524,6 +551,14 @@ export default function PantallaTienda() {
             referrerPolicy="strict-origin-when-cross-origin"
             style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0, pointerEvents: 'none' }}
           />
+          {quiereSonido && !sonidoActivo && (
+            <div style={{ position: 'absolute', left: 0, right: 0, bottom: '8%', display: 'flex', justifyContent: 'center' }}>
+            <button type="button" onClick={() => setSonidoActivo(true)}
+              style={{ background: C.vino, color: C.blanco, border: `0.4vh solid ${C.blanco}`, borderRadius: '99px', padding: '1.4vh 3.2vh', fontSize: '2.4vh', fontWeight: 800, fontFamily: 'var(--font-baloo2), var(--font-poppins), sans-serif', cursor: 'pointer', boxShadow: '0 1vh 3vh rgba(0,0,0,0.35)', animation: 'pn-pulso 1.6s ease-in-out infinite' }}>
+              🔊 Activar sonido
+            </button>
+            </div>
+          )}
         </div>
       )}
       </div>

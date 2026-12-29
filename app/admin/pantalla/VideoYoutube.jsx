@@ -26,7 +26,7 @@ export default function VideoYoutube() {
     try {
       const res = await fetch('/api/admin/pantalla/config', {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ youtube_url: url, youtube_activo: config?.youtube_activo !== false, ...cambios }),
+        body: JSON.stringify({ youtube_url: url, youtube_activo: config?.youtube_activo !== false, youtube_sonido: !!config?.youtube_sonido, ...cambios }),
       })
       const d = await res.json()
       if (!d.ok) return setAviso({ error: true, texto: d.mensaje })
@@ -51,12 +51,18 @@ export default function VideoYoutube() {
         )}
       </div>
       <p style={{ fontSize: 14, color: 'var(--w70)', margin: '4px 0 10px', lineHeight: 1.45 }}>
-        Pega el enlace de una playlist o de un video. La pantalla se parte: publicidad arriba y el video abajo, sin sonido y repitiéndose solo.
+        Pega el enlace de una playlist o de un video. La pantalla se parte: publicidad arriba y el video abajo, repitiéndose solo.
       </p>
       <form onSubmit={(e) => { e.preventDefault(); guardar({}) }} style={{ display: 'flex', gap: 8 }}>
         <input style={campo} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.youtube.com/playlist?list=…" inputMode="url" />
         <button type="submit" style={boton} disabled={ocupado}>{ocupado ? 'Guardando…' : 'Guardar'}</button>
       </form>
+      {config?.youtube_url && (
+        <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, fontSize: 15, cursor: 'pointer' }}>
+          <input type="checkbox" checked={!!config?.youtube_sonido} disabled={ocupado} onChange={(e) => guardar({ youtube_sonido: e.target.checked })} style={{ width: 20, height: 20 }} />
+          <span><b>Con sonido.</b> Al prender la TV sale un botón “Activar sonido”: tócalo una vez (o cualquier tecla) y ya suena entre canción y canción.</span>
+        </label>
+      )}
       {aviso && <div role="status" style={{ marginTop: 8, fontSize: 14, fontWeight: 600, color: aviso.error ? 'var(--rojo-t)' : 'var(--verde-t)' }}>{aviso.texto}</div>}
     </div>
   )

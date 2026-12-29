@@ -13,3 +13,7 @@ insert into public.pantalla_config (id) values (1) on conflict (id) do nothing;
 -- Solo se lee y escribe desde el servidor.
 alter table public.pantalla_config enable row level security;
 grant select, insert, update on public.pantalla_config to service_role;
+
+-- Sonido del video de abajo (Admin → Pantalla). El navegador no deja arrancar
+-- con sonido solo: la TV muestra un botón "Activar sonido" la primera vez.
+alter table public.pantalla_config add column if not exists youtube_sonido boolean not null default false;

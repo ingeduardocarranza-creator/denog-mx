@@ -59,6 +59,24 @@ const supabase = createClient(
 // oscurecido que ya usa el ticket para el texto.
 const C = { blanco: '#ffffff', crema: '#f9eae5', rosa: '#fcc3c3', rosaFuerte: '#ef8faf', vino: '#ad4d72', cielo: '#bdecff', azul: '#8aacdd', marino: '#466d9b', tinta: '#16283b' };
 
+// Pantalla con video ("Vidrio de noche"): fondo azul noche con brillos de la marca.
+const NOCHE = [
+  'radial-gradient(60% 40% at 8% 12%, rgba(70,109,155,0.75), transparent 70%)',
+  'radial-gradient(45% 35% at 95% 4%, rgba(138,172,221,0.35), transparent 70%)',
+  'radial-gradient(55% 40% at 98% 52%, rgba(173,77,114,0.55), transparent 70%)',
+  'radial-gradient(55% 40% at 8% 92%, rgba(173,77,114,0.55), transparent 70%)',
+  'linear-gradient(180deg, #16283b 0%, #223953 100%)',
+].join(', ');
+const VINO_HONDO = '#78405f'; // el vino hacia el azul noche, solo para el degradado del precio
+const vidrio = (ligera) => ({
+  background: 'linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.06))',
+  border: '0.15cqw solid rgba(255,255,255,0.24)',
+  boxShadow: 'inset 0 0.15cqw 0 rgba(255,255,255,0.22), 0 1.5cqw 4cqw rgba(0,0,0,0.18)',
+  ...(ligera ? null : { backdropFilter: 'blur(2.6cqw)', WebkitBackdropFilter: 'blur(2.6cqw)' }),
+});
+const tarjetaVidrio = (ligera) => ({ flex: 1, display: 'flex', alignItems: 'center', gap: '2.2cqw', borderRadius: '3.6cqw', padding: '1.8cqw', ...vidrio(ligera) });
+const cuadroQR = { width: '12.4cqw', height: '12.4cqw', flex: 'none', padding: '0.7cqw', background: '#fff', borderRadius: '2cqw', boxSizing: 'border-box' };
+
 const precioTexto = (n) => {
   const v = Number(n) || 0;
   return '$' + v.toLocaleString('es-MX', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 });
@@ -184,6 +202,22 @@ export default function PantallaTienda({ conVideo = false }) {
     return () => { vivo = false; window.removeEventListener('pointerdown', activar); window.removeEventListener('keydown', activar); };
   }, [quiereSonido, sonidoActivo]);
   const youtube = useMemo(() => (yt ? embedYoutube(yt.datos, typeof window !== 'undefined' ? window.location.origin : '') : null), [yt]);
+
+  // Hora de Hermosillo para la cápsula de vidrio de la pantalla con video.
+  const [hora, setHora] = useState(null);
+  useEffect(() => {
+    if (!youtube) return;
+    const fmt = new Intl.DateTimeFormat('es-MX', { timeZone: 'America/Hermosillo', hour: 'numeric', minute: '2-digit', hour12: true });
+    const poner = () => {
+      const partes = fmt.formatToParts(new Date());
+      const de = (t) => partes.find((x) => x.type === t)?.value || '';
+      setHora({ hm: `${de('hour')}:${de('minute')}`, ampm: de('dayPeriod') });
+    };
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    poner();
+    const t = setInterval(poner, 20000);
+    return () => clearInterval(t);
+  }, [youtube]);
   // Prende el sonido en el mismo reproductor (sin recargar el video). Se manda
   // varias veces porque el reproductor tarda en estar listo.
   const ytRef = useRef(null);
@@ -408,34 +442,55 @@ export default function PantallaTienda({ conVideo = false }) {
         @keyframes pn-flota { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.2cqw); } }
         @keyframes pn-mascota-entra { 0% { opacity: 0; transform: translateY(12%) scale(0.5, 0.3); } 60% { opacity: 1; transform: translateY(-4%) scale(0.95, 1.12); } 100% { opacity: 1; transform: none; } }
         @keyframes pn-mascota-sale { 0% { transform: none; } 35% { transform: scale(1.1, 0.85); } 100% { opacity: 0; transform: translateY(10%) scale(0.4, 0.2); } }
+        @keyframes pn-gira { from { transform: translate(-50%, -50%) rotate(0deg); } to { transform: translate(-50%, -50%) rotate(360deg); } }
+        @keyframes pn-vivo { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
         .pn-marco { container-type: inline-size; }
         .pn-copia, .pn-copia * { animation-delay: -60s !important; animation-play-state: paused !important; transition: none !important; }
       `}</style>
 
       {/* Con video de YouTube la pantalla se parte: publicidad arriba, video abajo */}
-      <div style={youtube ? { ...giro, flex: 'none', height: alto, width: ancho, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: C.blanco } : { display: 'contents' }}>
+      <div style={youtube ? { ...giro, flex: 'none', height: alto, width: ancho, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: C.tinta } : { display: 'contents' }}>
       <div
         className="pn-marco"
         ref={marcoRef}
         style={{
           ...(youtube ? { position: 'relative', flex: 1, minHeight: 0, width: '100%' } : { ...giro, flex: 'none', height: alto, width: ancho }),
           overflow: 'hidden',
-          background: `linear-gradient(180deg, ${C.blanco} 0%, ${C.crema} 100%)`,
+          background: youtube ? NOCHE : `linear-gradient(180deg, ${C.blanco} 0%, ${C.crema} 100%)`,
           fontFamily: 'var(--font-baloo2), var(--font-poppins), sans-serif',
-          color: C.tinta, display: 'flex', flexDirection: 'column',
+          color: youtube ? C.blanco : C.tinta, display: 'flex', flexDirection: 'column',
         }}
       >
         {/* Fondo: la misma foto del producto, difuminada — cada producto pinta la pantalla de su color */}
-        {fondo && !modo.ligera && (
+        {fondo && !modo.ligera && !youtube && (
           // eslint-disable-next-line @next/next/no-img-element
           <img key={fondo} data-fondo="" src={fondo} alt="" style={{ position: 'absolute', inset: '-10%', width: '120%', height: '120%', objectFit: 'cover', filter: 'blur(9cqw) saturate(1.2)', opacity: 0.3, transition: 'opacity 1s', animation: 'pn-entra 1.2s ease-out both' }} />
         )}
-        <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, rgba(255,255,255,0.35) 0%, rgba(255,255,255,0.55) 55%, rgba(249,234,229,0.92) 100%)` }} />
+        {!youtube && <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, rgba(255,255,255,0.35) 0%, rgba(255,255,255,0.55) 55%, rgba(249,234,229,0.92) 100%)` }} />}
 
-        {/* Encabezado: logo grande sobre blanco */}
+        {youtube ? (
+          /* Encabezado con video: cápsula de vidrio con el logo flotando, la hora y "en tienda" */
+          <div style={{ position: 'relative', margin: '3.4cqw 3.7cqw 0', padding: '1.4cqw 4.6cqw 1.4cqw 4cqw', borderRadius: '99cqw', display: 'flex', alignItems: 'center', justifyContent: 'space-between', ...vidrio(modo.ligera) }}>
+            <div style={{ animation: 'pn-flota 6s ease-in-out infinite' }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/assets/wordmark-v2.png" alt="Denog" style={{ height: '11cqw', width: 'auto', display: 'block', filter: 'brightness(0) invert(1) drop-shadow(0 0.6cqw 1.6cqw rgba(0,0,0,0.25))' }} />
+            </div>
+            <div style={{ textAlign: 'right', fontFamily: 'var(--font-poppins), sans-serif', lineHeight: 1 }}>
+              <div style={{ fontSize: '4.6cqw', fontWeight: 600, letterSpacing: '-0.05cqw' }}>
+                {hora?.hm || ''}<span style={{ fontSize: '2cqw', fontWeight: 500, marginLeft: '0.8cqw', opacity: 0.75 }}>{hora?.ampm || ''}</span>
+              </div>
+              <div style={{ marginTop: '1.3cqw', fontSize: '1.75cqw', fontWeight: 600, letterSpacing: '0.26cqw', opacity: 0.75, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '1.4cqw' }}>
+                <span style={{ width: '1.4cqw', height: '1.4cqw', borderRadius: '50%', background: C.rosa, boxShadow: `0 0 1.6cqw ${C.rosaFuerte}`, animation: 'pn-vivo 2.4s ease-in-out infinite' }} />
+                EN TIENDA · HERMOSILLO
+              </div>
+            </div>
+          </div>
+        ) : (
+        /* Encabezado: logo grande sobre blanco */
         <div style={{ position: 'relative', background: C.blanco, borderRadius: '0 0 6cqw 6cqw', padding: '2cqw 0 1.6cqw', display: 'flex', justifyContent: 'center', boxShadow: '0 1.5cqw 5cqw rgba(70,109,155,0.18)', borderBottom: `0.6cqw solid ${C.rosa}` }}>
           <div style={{ animation: 'pn-flota 6s ease-in-out infinite' }}><Logo ancho="21cqw" /></div>
         </div>
+        )}
 
         {esAnuncio ? (
           <div style={{ position: 'absolute', inset: 0, zIndex: 15 }}>
@@ -444,13 +499,13 @@ export default function PantallaTienda({ conVideo = false }) {
         ) : !slide ? (
           <div style={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '4cqw', textAlign: 'center' }}>
             <div style={{ fontSize: '7cqw', fontWeight: 700 }}>{cargado ? 'Pronto, nuevos productos' : 'Cargando…'}</div>
-            <div style={{ fontSize: '4.5cqw', color: C.marino }}>denog.mx</div>
+            <div style={{ fontSize: '4.5cqw', color: youtube ? C.cielo : C.marino }}>denog.mx</div>
           </div>
         ) : slide.tipo === 'lamina' ? (
           /* Lámina: únete al grupo de WhatsApp */
           <div key={slide.id} style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '3cqw', padding: '3cqw 6cqw 0', textAlign: 'center', animation: 'pn-entra 0.9s ease-out both' }}>
-            <div style={{ fontSize: '8.6cqw', fontWeight: 800, lineHeight: 1.05 }}>Únete a nuestro<br />grupo de <span style={{ color: C.vino }}>WhatsApp</span></div>
-            <div style={{ fontSize: '4.6cqw', color: C.marino }}>Novedades y ofertas antes que nadie</div>
+            <div style={{ fontSize: '8.6cqw', fontWeight: 800, lineHeight: 1.05 }}>Únete a nuestro<br />grupo de <span style={{ color: youtube ? C.rosaFuerte : C.vino }}>WhatsApp</span></div>
+            <div style={{ fontSize: '4.6cqw', color: youtube ? C.cielo : C.marino }}>Novedades y ofertas antes que nadie</div>
             <div style={{ width: youtube ? '40cqw' : '56cqw', height: youtube ? '40cqw' : '56cqw', padding: '3cqw', background: '#fff', borderRadius: '6cqw', boxShadow: `0 0 0 1.5cqw ${C.rosaFuerte}`, animation: 'pn-pulso 2.4s ease-in-out infinite' }}>
               <QR texto={LINK_GRUPO_WHATSAPP} />
             </div>
@@ -460,8 +515,13 @@ export default function PantallaTienda({ conVideo = false }) {
         ) : (
           <div key={slide.id} style={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
             {/* Foto(s) o video */}
-            <div style={{ flex: 1, margin: '4cqw 4cqw 0', position: 'relative', minHeight: 0, animation: 'pn-entra 0.9s ease-out both' }}>
-              <div style={{ position: 'absolute', inset: 0, borderRadius: '6cqw', overflow: 'hidden', background: C.blanco, boxShadow: '0 2cqw 7cqw rgba(70,109,155,0.22)' }}>
+            <div style={{ flex: 1, margin: youtube ? '3.2cqw 3.7cqw 0' : '4cqw 4cqw 0', position: 'relative', minHeight: 0, animation: 'pn-entra 0.9s ease-out both' }}>
+              {youtube && (
+                <div style={{ position: 'absolute', inset: 0, borderRadius: '5.5cqw', overflow: 'hidden', boxShadow: '0 0 4cqw rgba(239,143,175,0.30), 0 0 7cqw rgba(138,172,221,0.22)' }}>
+                  <div style={{ position: 'absolute', left: '50%', top: '50%', width: '170%', aspectRatio: '1 / 1', transform: 'translate(-50%, -50%)', background: `conic-gradient(from 0deg, ${C.cielo}, ${C.azul}, ${C.rosaFuerte}, ${C.rosa}, ${C.cielo})`, animation: modo.ligera ? 'none' : 'pn-gira 14s linear infinite' }} />
+                </div>
+              )}
+              <div style={{ position: 'absolute', inset: youtube ? '0.35cqw' : 0, borderRadius: youtube ? '5.2cqw' : '6cqw', overflow: 'hidden', background: C.blanco, boxShadow: youtube ? 'none' : '0 2cqw 7cqw rgba(70,109,155,0.22)' }}>
                 {video ? (
                   <video
                     key={video}
@@ -505,7 +565,7 @@ export default function PantallaTienda({ conVideo = false }) {
               {youtube ? (
                 <>
                   <div ref={precioRef} style={{ position: 'absolute', right: 0, bottom: '-6cqw', width: 0, height: 0 }} />
-                  <div style={{ position: 'absolute', right: '3cqw', bottom: '3cqw', overflow: 'hidden', background: C.vino, color: C.blanco, borderRadius: '3.5cqw', padding: '1.4cqw 4.5cqw 0.6cqw', boxShadow: '0 1.5cqw 4cqw rgba(173,77,114,0.30)', border: `0.6cqw solid ${C.blanco}`, textAlign: 'center', animation: 'pn-sello 0.8s 0.35s cubic-bezier(.2,.9,.3,1.3) both' }}>
+                  <div style={{ position: 'absolute', right: '3.4cqw', bottom: '3.4cqw', overflow: 'hidden', background: `linear-gradient(135deg, ${C.vino}, ${VINO_HONDO})`, color: C.blanco, borderRadius: '3.7cqw', padding: '1.4cqw 4.5cqw 0.6cqw', boxShadow: '0 1.5cqw 4cqw rgba(22,40,59,0.35)', border: `0.6cqw solid ${C.blanco}`, textAlign: 'center', animation: 'pn-sello 0.8s 0.35s cubic-bezier(.2,.9,.3,1.3) both' }}>
                     {slide.precioVaria && <div style={{ fontSize: '3.2cqw', fontWeight: 600, lineHeight: 1, color: C.rosa }}>desde</div>}
                     <div style={{ fontSize: '11cqw', fontWeight: 800, lineHeight: 1 }}>{precioTexto(slide.precio_venta)}</div>
                     <span style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: '35%', background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent)', animation: 'pn-brillo 3.2s ease-in-out infinite' }} />
@@ -536,23 +596,29 @@ export default function PantallaTienda({ conVideo = false }) {
         )}
 
         {/* QRs fijos: grupo de WhatsApp y sitio web (en la lámina ya está el grande) */}
-        {slide?.tipo !== 'lamina' && !esAnuncio && <div ref={qrRef} style={{ position: 'relative', display: 'flex', gap: '4cqw', padding: youtube ? '3cqw 6cqw 2.5cqw' : '4cqw 6cqw 3.5cqw' }}>
+        {slide?.tipo !== 'lamina' && !esAnuncio && <div ref={qrRef} style={{ position: 'relative', display: 'flex', gap: youtube ? '1.9cqw' : '4cqw', padding: youtube ? '2.8cqw 3.7cqw 2.6cqw' : '4cqw 6cqw 3.5cqw' }}>
           {LINK_GRUPO_WHATSAPP && (
-            <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '3cqw', background: C.blanco, border: `0.5cqw solid ${C.cielo}`, borderRadius: '4cqw', padding: '2.5cqw' }}>
-              <div style={{ width: youtube ? '12cqw' : '16cqw', height: youtube ? '12cqw' : '16cqw', flex: 'none' }}><QR texto={LINK_GRUPO_WHATSAPP} /></div>
-              <div style={{ fontSize: '3.5cqw', lineHeight: 1.2 }}><b style={{ color: C.vino }}>Únete al grupo</b><br />de WhatsApp</div>
+            <div style={youtube ? tarjetaVidrio(modo.ligera) : { flex: 1, display: 'flex', alignItems: 'center', gap: '3cqw', background: C.blanco, border: `0.5cqw solid ${C.cielo}`, borderRadius: '4cqw', padding: '2.5cqw' }}>
+              <div style={youtube ? cuadroQR : { width: '16cqw', height: '16cqw', flex: 'none' }}><QR texto={LINK_GRUPO_WHATSAPP} /></div>
+              {youtube
+                ? <div style={{ lineHeight: 1.25 }}><div style={{ fontSize: '3.4cqw', fontWeight: 700 }}>Únete al grupo</div><div style={{ fontSize: '2.4cqw', opacity: 0.72, fontFamily: 'var(--font-poppins), sans-serif' }}>de WhatsApp</div></div>
+                : <div style={{ fontSize: '3.5cqw', lineHeight: 1.2 }}><b style={{ color: C.vino }}>Únete al grupo</b><br />de WhatsApp</div>}
             </div>
           )}
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '3cqw', background: C.blanco, border: `0.5cqw solid ${C.cielo}`, borderRadius: '4cqw', padding: '2.5cqw' }}>
-            <div style={{ width: youtube ? '12cqw' : '16cqw', height: youtube ? '12cqw' : '16cqw', flex: 'none' }}><QR texto={LINK_SITIO} /></div>
-            <div style={{ fontSize: '3.5cqw', lineHeight: 1.2 }}><b style={{ color: C.marino }}>Compra en línea</b><br />denog.mx</div>
+          <div style={youtube ? tarjetaVidrio(modo.ligera) : { flex: 1, display: 'flex', alignItems: 'center', gap: '3cqw', background: C.blanco, border: `0.5cqw solid ${C.cielo}`, borderRadius: '4cqw', padding: '2.5cqw' }}>
+            <div style={youtube ? cuadroQR : { width: '16cqw', height: '16cqw', flex: 'none' }}><QR texto={LINK_SITIO} /></div>
+            {youtube
+              ? <div style={{ lineHeight: 1.25 }}><div style={{ fontSize: '3.4cqw', fontWeight: 700 }}>Compra en línea</div><div style={{ fontSize: '2.4cqw', opacity: 0.72, fontFamily: 'var(--font-poppins), sans-serif' }}>denog.mx</div></div>
+              : <div style={{ fontSize: '3.5cqw', lineHeight: 1.2 }}><b style={{ color: C.marino }}>Compra en línea</b><br />denog.mx</div>}
           </div>
         </div>}
 
         {/* Cinta corriendo */}
-        <div style={{ position: 'relative', background: C.marino, padding: '1.8cqw 0', overflow: 'hidden', whiteSpace: 'nowrap' }}>
-          <div style={{ display: 'inline-block', animation: 'pn-cinta 28s linear infinite', fontSize: '4cqw', fontWeight: 700, color: C.blanco }}>
-            <span>{cinta}</span><span>{cinta}</span>
+        <div style={{ position: 'relative', background: youtube ? 'rgba(0,0,0,0.28)' : C.marino, borderTop: youtube ? '0.15cqw solid rgba(255,255,255,0.14)' : 'none', padding: '1.8cqw 0', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+          <div style={{ display: 'inline-block', animation: 'pn-cinta 28s linear infinite', fontSize: youtube ? '3.1cqw' : '4cqw', fontWeight: youtube ? 600 : 700, color: C.blanco }}>
+            {youtube
+              ? [0, 1].map((k) => <span key={k}>{FRASES_CINTA.map((f, i) => <span key={i}>{f}<span style={{ color: C.rosaFuerte, margin: '0 2.6cqw' }}>•</span></span>)}</span>)
+              : <><span>{cinta}</span><span>{cinta}</span></>}
           </div>
         </div>
 
@@ -574,7 +640,7 @@ export default function PantallaTienda({ conVideo = false }) {
         ))}
       </div>
       {youtube && (
-        <div style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', flex: 'none', background: C.tinta, borderTop: `0.5vh solid ${C.rosa}` }}>
+        <div style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', flex: 'none', background: '#000' }}>
           <iframe
             ref={ytRef}
             key={youtube}

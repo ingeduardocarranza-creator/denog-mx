@@ -183,7 +183,22 @@ export default function PantallaTienda({ conVideo = false }) {
     window.addEventListener('keydown', activar);
     return () => { vivo = false; window.removeEventListener('pointerdown', activar); window.removeEventListener('keydown', activar); };
   }, [quiereSonido, sonidoActivo]);
-  const youtube = useMemo(() => (yt ? embedYoutube(yt.datos, quiereSonido && sonidoActivo) : null), [yt, quiereSonido, sonidoActivo]);
+  const youtube = useMemo(() => (yt ? embedYoutube(yt.datos, typeof window !== 'undefined' ? window.location.origin : '') : null), [yt]);
+  // Prende el sonido en el mismo reproductor (sin recargar el video). Se manda
+  // varias veces porque el reproductor tarda en estar listo.
+  const ytRef = useRef(null);
+  const subirVolumen = useCallback(() => {
+    const w = ytRef.current?.contentWindow;
+    if (!w) return;
+    for (const [func, args] of [['unMute', []], ['setVolume', [100]], ['playVideo', []]]) {
+      w.postMessage(JSON.stringify({ event: 'command', func, args }), 'https://www.youtube.com');
+    }
+  }, []);
+  useEffect(() => {
+    if (!quiereSonido || !sonidoActivo) return;
+    const ts = [0, 800, 2500, 6000].map((ms) => setTimeout(subirVolumen, ms));
+    return () => ts.forEach(clearTimeout);
+  }, [quiereSonido, sonidoActivo, youtube, subirVolumen]);
 
   // Lee el catálogo ahora y cada pocos minutos.
   useEffect(() => {
@@ -547,12 +562,15 @@ export default function PantallaTienda({ conVideo = false }) {
       {youtube && (
         <div style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', flex: 'none', background: C.tinta, borderTop: `0.5vh solid ${C.rosa}` }}>
           <iframe
+            ref={ytRef}
             key={youtube}
             src={youtube}
+            onLoad={() => { if (quiereSonido && sonidoActivo) [500, 2000].forEach((ms) => setTimeout(subirVolumen, ms)); }}
             title="Video"
-            allow="autoplay; encrypted-media; picture-in-picture"
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowFullScreen
             referrerPolicy="strict-origin-when-cross-origin"
-            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0, pointerEvents: 'none' }}
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }}
           />
           {quiereSonido && !sonidoActivo && (
             <div style={{ position: 'absolute', left: 0, right: 0, bottom: '8%', display: 'flex', justifyContent: 'center' }}>

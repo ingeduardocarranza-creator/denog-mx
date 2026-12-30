@@ -1,13 +1,24 @@
 'use client';
 
 import './vidrio.css';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Package, Store, Wallet } from 'lucide-react';
 
 const SECCIONES = {
   modo1: { nombre: 'Encargos', Icono: Package, desc: 'Compras que llegaron de USA' },
   modo2: { nombre: 'Tienda', Icono: Store, desc: 'Venta en el mostrador' },
 };
+
+// Hora de la tienda. Se revisa cada segundo, pero solo repinta al cambiar el minuto.
+const leerHora = () => new Date().toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'America/Hermosillo' });
+const cadaSegundo = (avisar) => {
+  const t = setInterval(avisar, 1000);
+  return () => clearInterval(t);
+};
+export function Hora() {
+  const hora = useSyncExternalStore(cadaSegundo, leerHora, () => '');
+  return <div className="tabular-nums" aria-label="Hora" style={{ fontSize: 16, fontWeight: 800, whiteSpace: 'nowrap', minHeight: 22 }}>{hora}</div>;
+}
 
 // El contenido de la sección entra desde el lado de la pestaña que se tocó.
 export function SeccionPos({ modo, children }) {
@@ -66,6 +77,7 @@ export default function EncabezadoPos({ modo, modos, onModo, quien, detalle, onS
         <div>
           <div style={{ fontWeight: 700 }}>{quien}</div>
           <div style={{ color: '#0b6e4f', fontWeight: 700 }}>{detalle}</div>
+          <Hora />
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button type="button" className="pv-claro" onClick={() => { window.location.href = '/pos/caja' }}>

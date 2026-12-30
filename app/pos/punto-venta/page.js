@@ -578,7 +578,7 @@ export default function PuntoDeVenta() {
         <div className="pv">
           <div className="pv-marco">
             <EncabezadoPos modo={modo} modos={['modo1', 'modo2']} onModo={cambiarDeModoLimpiandoTodo}
-              quien={`${colaborador?.nombre?.split(' ')[0] || 'Colaborador'} · ${horaActual}`}
+              quien={colaborador?.nombre?.split(' ')[0] || 'Colaborador'}
               detalle={`Turno abierto ${getTiempoTurno()}`}
               onSalir={async () => { await fetch('/api/auth/logout', { method: 'POST' }); localStorage.removeItem('cliente'); window.location.href = '/' }} />
 

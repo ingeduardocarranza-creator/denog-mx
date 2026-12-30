@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { AlertTriangle, ArrowLeft, Banknote, Check, CreditCard, Landmark, Lock, RefreshCw } from 'lucide-react'
-import '../../components/pos/vidrio.css'
+import { Hora } from '../../components/pos/EncabezadoPos'
 import ConteoEfectivo from '../../components/pos/ConteoEfectivo'
 
 const fmt = (n) => `$${(n || 0).toLocaleString('es-MX', { minimumFractionDigits: Number.isInteger(n || 0) ? 0 : 2, maximumFractionDigits: 2 })}`
@@ -388,7 +388,10 @@ export default function CajaPage() {
             </div>
           </div>
           <div className="pv-cab-turno" style={{ flexWrap: 'wrap' }}>
-            <div style={{ fontWeight: 700 }}>{colaborador?.nombre || 'Colaborador'}</div>
+            <div>
+              <div style={{ fontWeight: 700 }}>{colaborador?.nombre || 'Colaborador'}</div>
+              <Hora />
+            </div>
             <div style={{ display: 'flex', gap: 8 }}>
               <button type="button" className="pv-claro" onClick={irAlPuntoDeVenta}><ArrowLeft size={18} aria-hidden /> Punto de venta</button>
               <button type="button" className="pv-claro" style={{ padding: '0 14px' }} onClick={salir}>Salir</button>

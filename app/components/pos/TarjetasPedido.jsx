@@ -12,8 +12,8 @@ export const BOLSAS = {
   grande: { label: 'Grande', sub: 'Bolsa TJ Maxx', color: '#a8402a', alto: 76 },
 };
 
-function Bolsa({ tipo, activa }) {
-  const { color, alto } = BOLSAS[tipo];
+export function Bolsa({ tipo, activa = true, alto = BOLSAS[tipo].alto }) {
+  const { color } = BOLSAS[tipo];
   const trazo = activa ? color : '#b9aa9b';
   return (
     <svg viewBox="0 0 60 72" height={alto} width={alto * 60 / 72} aria-hidden style={{ opacity: activa ? 1 : 0.55, filter: activa ? 'drop-shadow(0 7px 9px rgba(80,50,30,0.24))' : 'none' }}>
@@ -25,7 +25,7 @@ function Bolsa({ tipo, activa }) {
 }
 
 export function TarjetaBolsa({ tipos }) {
-  const nombres = tipos.map((t) => BOLSAS[t].label).join(' y ');
+  const nombres = new Intl.ListFormat('es').format(tipos.map((t) => BOLSAS[t].label));
   return (
     <section className="pv-vidrio pv-tarjeta" style={{ '--c': BOLSAS[tipos[0]].color }}>
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, height: 78 }}>

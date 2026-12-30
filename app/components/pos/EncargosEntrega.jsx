@@ -2,21 +2,16 @@
 
 import { useMemo, useState } from 'react';
 import FotoPedido from '../FotoPedido';
-import { BOLSAS, TarjetaBolsa, TarjetaFragil, TarjetaPiezas, VentanaFragil } from './TarjetasPedido';
+import { BOLSAS, Bolsa, TarjetaBolsa, TarjetaFragil, TarjetaPiezas, VentanaFragil } from './TarjetasPedido';
 import { crearLineaCatalogo, crearLineaMonto, calcularTotalesCarrito } from '../../../lib/pos/tiendaUtils';
 import Foto, { FotoGrande } from './ProductoFoto';
 import DescuentoForm from './DescuentoForm';
-import { AlertTriangle, Banknote, Check, Lock, Minus, MoreVertical, Plus, QrCode, Search } from 'lucide-react';
+import { AlertTriangle, Banknote, Check, Lock, Minus, MoreVertical, Plus, QrCode, Search, ShoppingBag, Store } from 'lucide-react';
 import { calcularCuentaEntrega, indicePrimerBloqueCobrable } from '../../../lib/pos/cuentaEntrega';
 
 const money = (n) => (Number(n) || 0).toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 const MESES = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
-const formatearFecha = (fecha) => {
-  if (!fecha) return '';
-  const d = new Date(fecha + 'T12:00:00');
-  return `${d.getDate()} ${MESES[d.getMonth()]} ${d.getFullYear()}`;
-};
 const formatearFechaCorta = (fecha) => {
   if (!fecha) return '';
   const d = new Date(fecha);
@@ -32,6 +27,37 @@ const Renglon = ({ a, b, color }) => (
     <span className="tabular-nums" style={{ whiteSpace: 'nowrap' }}>{b}</span>
   </div>
 );
+
+// Encabezado de cada entrega: la fecha es el dato con el que se busca la bolsa,
+// así que va como hoja de calendario. `estado`: 'lista' | 'atrasada' | 'camino'.
+function CabezaEntrega({ entrega, estado, orden, piezas, fragiles, tipos, monto }) {
+  const d = new Date(`${entrega.fecha_entrega}T12:00:00`);
+  const parte = (o) => d.toLocaleDateString('es-MX', o).replace('.', '');
+  const anio = d.getFullYear() !== new Date().getFullYear() ? ` de ${d.getFullYear()}` : '';
+  return (
+    <header className="pv-entrega" data-estado={estado}>
+      <div className="pv-dia" aria-hidden>
+        <span>{parte({ month: 'short' })}</span>
+        <strong className="tabular-nums">{d.getDate()}</strong>
+        <span>{parte({ weekday: 'short' })}</span>
+      </div>
+      <div style={{ flex: '1 1 210px', minWidth: 0 }}>
+        {orden && <div className="pv-suave" style={{ fontSize: 13, fontWeight: 700 }}>{orden}</div>}
+        <h3 style={{ fontSize: 20, fontWeight: 800, letterSpacing: -0.4, lineHeight: 1.2 }}>Entrega del {d.getDate()} de {parte({ month: 'long' })}{anio}</h3>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+          <span className="pv-pildora pv-estado">{estado === 'camino' ? <><Lock size={14} aria-hidden /> Aún no llega</> : estado === 'atrasada' ? 'Atrasada, ya está en tienda' : 'En tienda'}</span>
+          <span className="pv-pildora pv-dato">{piezas} {piezas === 1 ? 'pieza' : 'piezas'}</span>
+          {tipos.map((t) => <span key={t} className="pv-pildora pv-dato"><Bolsa tipo={t} alto={18} /> {BOLSAS[t].label}</span>)}
+          {fragiles > 0 && <span className="pv-pildora pv-alerta"><AlertTriangle size={14} aria-hidden /> {fragiles} {fragiles === 1 ? 'frágil' : 'frágiles'}</span>}
+        </div>
+      </div>
+      <div style={{ marginLeft: 'auto', textAlign: 'right' }}>
+        <div className="pv-suave" style={{ fontSize: 13, fontWeight: 600 }}>{estado === 'camino' ? 'Todavía no se cobra' : 'Esta entrega'}</div>
+        <div className="tabular-nums" style={{ fontSize: 24, fontWeight: 800, letterSpacing: -0.6 }}>${money(monto)}</div>
+      </div>
+    </header>
+  );
+}
 
 export default function EncargosEntrega({
   clienteSeleccionado,
@@ -376,134 +402,128 @@ export default function EncargosEntrega({
           </section>
         )}
 
-        {bloquesEntregas.length > 0 && (
-          <section className="pv-vidrio" style={{ overflow: 'hidden' }}>
-            {bloquesEntregas.map((bloque, idx) => {
-              // Una entrega que todavía no llega a tienda se muestra —para que
-              // el colaborador sepa que el encargo existe— pero no se puede
-              // tocar ni sumar. El servidor rechaza el cobro de todos modos;
-              // esto evita que alguien llegue siquiera a intentarlo.
-              const bloqueada = bloque.bloqueada;
-              const cuenta = cuentas[idx];
-              // Una entrega bloqueada no se cobra: solo se muestran, de
-              // referencia, los anticipos que ya recibió.
-              const anticiposDeEsteBloque = bloqueada
-                ? listaAnticipos.filter((ant) => ant.entrega_id === bloque.entrega.id)
-                : [];
-              const empaque = BOLSAS[bloque.pedidos.find((p) => p.tipo_empaque)?.tipo_empaque];
+        {/* Una tarjeta por entrega: quien trae varias se busca entrega por entrega. */}
+        {bloquesEntregas.map((bloque, idx) => {
+          // Una entrega que todavía no llega a tienda se muestra —para que
+          // el colaborador sepa que el encargo existe— pero no se puede
+          // tocar ni sumar. El servidor rechaza el cobro de todos modos;
+          // esto evita que alguien llegue siquiera a intentarlo.
+          const bloqueada = bloque.bloqueada;
+          const cuenta = cuentas[idx];
+          // Una entrega bloqueada no se cobra: solo se muestran, de
+          // referencia, los anticipos que ya recibió.
+          const anticiposDeEsteBloque = bloqueada
+            ? listaAnticipos.filter((ant) => ant.entrega_id === bloque.entrega.id)
+            : [];
+          const contar = (lista) => lista.reduce((n, p) => n + (Number(p.cantidad) || 1), 0);
 
-              return (
-                <div key={bloque.entrega.id} style={idx > 0 ? { borderTop: '6px solid rgba(193,85,58,0.08)' } : undefined}>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '14px 20px 6px' }}>
-                    <h3 style={{ fontSize: 15, fontWeight: 800, color: bloqueada ? 'var(--ambar-t)' : bloque.atrasada ? 'var(--rojo-t)' : 'var(--tinta)' }}>
-                      Entrega del {formatearFecha(bloque.entrega.fecha_entrega).toLowerCase()}
-                    </h3>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                      {empaque && bloquesEntregas.length > 1 && <span className="pv-pildora">{empaque.label}</span>}
-                      {bloqueada && <span className="pv-pildora pv-alerta"><Lock size={15} aria-hidden /> Aún no está en tienda</span>}
-                      {bloque.atrasada && !bloqueada && <span className="pv-pildora" style={{ background: 'var(--rojo)', color: '#fff' }}>Atrasada</span>}
-                    </div>
-                  </div>
+          return (
+            <section key={bloque.entrega.id} className="pv-vidrio" style={{ overflow: 'hidden' }}>
+              <CabezaEntrega
+                entrega={bloque.entrega}
+                estado={bloqueada ? 'camino' : bloque.atrasada ? 'atrasada' : 'lista'}
+                orden={bloquesEntregas.length > 1 ? `Entrega ${idx + 1} de ${bloquesEntregas.length}` : null}
+                piezas={contar(bloque.pedidos)}
+                fragiles={contar(bloque.pedidos.filter((p) => p.apartado_fragil))}
+                tipos={Object.keys(BOLSAS).filter((t) => bloque.pedidos.some((p) => p.tipo_empaque === t))}
+                monto={bloqueada ? bloque.pedidos.reduce((acc, p) => acc + (Number(p.precio_venta) || 0), 0) : cuenta.neto}
+              />
 
-                  {bloqueada && (
-                    <div style={{ padding: '4px 20px 10px', fontSize: 13.5, color: 'var(--ambar-t)', lineHeight: 1.5 }}>
-                      Esta entrega está <strong>en proceso</strong>: la mercancía todavía no llega.
-                      No se puede cobrar hasta que se marque como <strong>En tienda</strong> en Encargos → Entregas.
-                    </div>
-                  )}
-
-                  <div style={bloqueada ? { opacity: 0.78, pointerEvents: 'none' } : undefined}>
-                    {bloque.pedidos.map((p) => {
-                      const checked = !bloqueada && !!productosSeleccionados[p.id];
-                      // En un bloque bloqueado la tarjeta entera ya va atenuada;
-                      // si además tachamos cada renglón por "no palomeado", el
-                      // texto se vuelve ilegible y el colaborador no puede
-                      // decirle al cliente qué trae en camino.
-                      const legible = bloqueada || checked;
-                      const cant = Number(p.cantidad) || 1;
-                      return (
-                        <div key={p.id} className="pv-linea" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '12px 20px' }}>
-                          <button
-                            type="button"
-                            className="pv-casilla"
-                            aria-pressed={checked}
-                            aria-label={`Entregar ${p.descripcion}`}
-                            disabled={bloqueada}
-                            onClick={() => setProductosSeleccionados({ ...productosSeleccionados, [p.id]: !checked })}
-                          >
-                            {checked && <Check size={18} strokeWidth={3} aria-hidden />}
-                          </button>
-                          <FotoPedido
-                            url={p.imagen_url_firmada}
-                            descripcion={p.descripcion}
-                            tam={56}
-                            style={{ borderRadius: 16, border: p.apartado_fragil ? '2px solid var(--ambar)' : '1px solid var(--w10)', background: 'rgba(255,255,255,0.7)', opacity: legible ? 1 : 0.4 }}
-                            onAmpliar={p.imagen_url_firmada ? () => setFotoModal({ url: p.imagen_url_firmada, descripcion: p.descripcion }) : null}
-                          />
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.3, opacity: legible ? 1 : 0.55, textDecoration: legible ? 'none' : 'line-through' }}>
-                              {p.descripcion}
-                            </div>
-                            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 4 }}>
-                              {/* Más de una pieza resalta: es donde se cuenta mal. */}
-                              <span className={cant > 1 ? 'pv-pildora' : 'pv-suave'} style={cant > 1 ? { padding: '3px 10px', background: 'rgba(193,85,58,0.14)', color: '#98391f', fontWeight: 800 } : { fontSize: 13.5, fontWeight: 600 }}>
-                                {cant} {cant === 1 ? 'pieza' : 'piezas'}
-                              </span>
-                              {p.apartado_fragil && (
-                                <span className="pv-pildora pv-alerta" style={{ padding: '3px 10px' }}>
-                                  <AlertTriangle size={14} aria-hidden /> Frágil, está en apartados
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                          <div className="tabular-nums" style={{ fontSize: 17, fontWeight: 800, color: legible ? 'var(--tinta)' : 'var(--w50)', whiteSpace: 'nowrap' }}>
-                            ${money(p.precio_venta)}
-                          </div>
-                        </div>
-                      );
-                    })}
-                    {!bloqueada && cuenta.descuentoAhora > 0 && (
-                      <div className="pv-linea" style={{ display: 'flex', justifyContent: 'space-between', padding: '11px 20px', fontSize: 14.5, fontWeight: 700, color: '#0b6e4f' }}>
-                        <span>Anticipos y abonos aplicados</span>
-                        <span className="tabular-nums">−${money(Math.round(cuenta.descuentoAhora))}</span>
-                      </div>
-                    )}
-                    {!bloqueada && cuenta.descuentoAhora === 0 && cuenta.yaEntregado > 0 && (
-                      <div className="pv-linea pv-suave" style={{ padding: '11px 20px', fontSize: 13.5 }}>
-                        Lo que se entregó antes (${money(cuenta.yaEntregado)}) ya está pagado; esto es una segunda vuelta de la misma entrega.
-                      </div>
-                    )}
-                    {anticiposDeEsteBloque.map((anticipo, aIdx) => (
-                      <div key={anticipo.id || aIdx} className="pv-linea" style={{ display: 'flex', justifyContent: 'space-between', padding: '11px 20px', fontSize: 14, fontWeight: 600, color: '#0b6e4f' }}>
-                        <span>Anticipo vinculado ({anticipo.creado_en ? formatearFechaCorta(anticipo.creado_en) : 'Fecha reciente'})</span>
-                        <span className="tabular-nums">−${money(anticipo.monto)}</span>
-                      </div>
-                    ))}
-                  </div>
-
-                  {(bloqueada || bloquesEntregas.length > 1) && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px 20px', fontSize: 15, fontWeight: 700 }}>
-                      <span>{bloqueada ? 'Valor del encargo (no cobrable todavía)' : 'Monto de esta entrega'}</span>
-                      <span className="tabular-nums" style={{ fontSize: 18, fontWeight: 800, color: bloqueada ? 'var(--pv-suave)' : '#98391f' }}>
-                        ${money(bloqueada ? bloque.pedidos.reduce((a, p) => a + (Number(p.precio_venta) || 0), 0) : cuenta.neto)}
-                      </span>
-                    </div>
-                  )}
+              {bloqueada && (
+                <div style={{ padding: '12px 20px', fontSize: 14, color: 'var(--ambar-t)', lineHeight: 1.5 }}>
+                  Esta entrega está <strong>en proceso</strong>: la mercancía todavía no llega.
+                  No se puede cobrar hasta que se marque como <strong>En tienda</strong> en Encargos → Entregas.
                 </div>
-              );
-            })}
-          </section>
-        )}
+              )}
+
+              <div style={bloqueada ? { opacity: 0.78, pointerEvents: 'none' } : undefined}>
+                {bloque.pedidos.map((p) => {
+                  const checked = !bloqueada && !!productosSeleccionados[p.id];
+                  // En un bloque bloqueado la tarjeta entera ya va atenuada;
+                  // si además tachamos cada renglón por "no palomeado", el
+                  // texto se vuelve ilegible y el colaborador no puede
+                  // decirle al cliente qué trae en camino.
+                  const legible = bloqueada || checked;
+                  const cant = Number(p.cantidad) || 1;
+                  return (
+                    <div key={p.id} className="pv-linea" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '12px 20px' }}>
+                      <button
+                        type="button"
+                        className="pv-casilla"
+                        aria-pressed={checked}
+                        aria-label={`Entregar ${p.descripcion}`}
+                        disabled={bloqueada}
+                        onClick={() => setProductosSeleccionados({ ...productosSeleccionados, [p.id]: !checked })}
+                      >
+                        {checked && <Check size={18} strokeWidth={3} aria-hidden />}
+                      </button>
+                      <FotoPedido
+                        url={p.imagen_url_firmada}
+                        descripcion={p.descripcion}
+                        tam={56}
+                        style={{ borderRadius: 16, border: p.apartado_fragil ? '2px solid var(--ambar)' : '1px solid var(--w10)', background: 'rgba(255,255,255,0.7)', opacity: legible ? 1 : 0.4 }}
+                        onAmpliar={p.imagen_url_firmada ? () => setFotoModal({ url: p.imagen_url_firmada, descripcion: p.descripcion }) : null}
+                      />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.3, opacity: legible ? 1 : 0.55, textDecoration: legible ? 'none' : 'line-through' }}>
+                          {p.descripcion}
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 4 }}>
+                          {/* Más de una pieza resalta: es donde se cuenta mal. */}
+                          <span className={cant > 1 ? 'pv-pildora' : 'pv-suave'} style={cant > 1 ? { padding: '3px 10px', background: 'rgba(193,85,58,0.14)', color: '#98391f', fontWeight: 800 } : { fontSize: 13.5, fontWeight: 600 }}>
+                            {cant} {cant === 1 ? 'pieza' : 'piezas'}
+                          </span>
+                          {p.apartado_fragil && (
+                            <span className="pv-pildora pv-alerta" style={{ padding: '3px 10px' }}>
+                              <AlertTriangle size={14} aria-hidden /> Frágil, está en apartados
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="tabular-nums" style={{ fontSize: 17, fontWeight: 800, color: legible ? 'var(--tinta)' : 'var(--w50)', whiteSpace: 'nowrap' }}>
+                        ${money(p.precio_venta)}
+                      </div>
+                    </div>
+                  );
+                })}
+                {!bloqueada && cuenta.descuentoAhora > 0 && (
+                  <div className="pv-linea" style={{ display: 'flex', justifyContent: 'space-between', padding: '11px 20px', fontSize: 14.5, fontWeight: 700, color: '#0b6e4f' }}>
+                    <span>Anticipos y abonos aplicados</span>
+                    <span className="tabular-nums">−${money(Math.round(cuenta.descuentoAhora))}</span>
+                  </div>
+                )}
+                {!bloqueada && cuenta.descuentoAhora === 0 && cuenta.yaEntregado > 0 && (
+                  <div className="pv-linea pv-suave" style={{ padding: '11px 20px', fontSize: 13.5 }}>
+                    Lo que se entregó antes (${money(cuenta.yaEntregado)}) ya está pagado; esto es una segunda vuelta de la misma entrega.
+                  </div>
+                )}
+                {anticiposDeEsteBloque.map((anticipo, aIdx) => (
+                  <div key={anticipo.id || aIdx} className="pv-linea" style={{ display: 'flex', justifyContent: 'space-between', padding: '11px 20px', fontSize: 14, fontWeight: 600, color: '#0b6e4f' }}>
+                    <span>Anticipo vinculado ({anticipo.creado_en ? formatearFechaCorta(anticipo.creado_en) : 'Fecha reciente'})</span>
+                    <span className="tabular-nums">−${money(anticipo.monto)}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          );
+        })}
 
         {/* Pedidos de Mercadito y apartados de tienda pendientes de este cliente.
             Los apartados llegan en la misma lista (tipo 'apartado'), pero se
             muestran en su propia tarjeta. */}
         {[
-          { clave: 'mercadito', titulo: 'Su Mercadito, pendiente de recoger', lista: pedidosMercadito.filter((pm) => pm.tipo !== 'apartado') },
-          { clave: 'apartados', titulo: 'Sus apartados de tienda, pendientes de recoger', lista: pedidosMercadito.filter((pm) => pm.tipo === 'apartado') },
+          { clave: 'mercadito', titulo: 'Su Mercadito', lista: pedidosMercadito.filter((pm) => pm.tipo !== 'apartado') },
+          { clave: 'apartados', titulo: 'Apartados de tienda', lista: pedidosMercadito.filter((pm) => pm.tipo === 'apartado') },
         ].filter((sec) => sec.lista.length > 0).map((sec) => (
           <section key={sec.clave} className="pv-vidrio" style={{ overflow: 'hidden' }}>
-            <h3 className="pv-linea" style={{ padding: '14px 20px', fontSize: 16, fontWeight: 800 }}>{sec.titulo}</h3>
+            <header className="pv-entrega" data-estado="tienda">
+              <div className="pv-dia" aria-hidden>{sec.clave === 'apartados' ? <Store size={30} /> : <ShoppingBag size={30} />}</div>
+              <div style={{ flex: '1 1 210px', minWidth: 0 }}>
+                <h3 style={{ fontSize: 20, fontWeight: 800, letterSpacing: -0.4, lineHeight: 1.2 }}>{sec.titulo}</h3>
+                <div className="pv-suave" style={{ fontSize: 14, marginTop: 3 }}>Pendiente de recoger</div>
+              </div>
+              <div className="tabular-nums" style={{ marginLeft: 'auto', fontSize: 24, fontWeight: 800, letterSpacing: -0.6 }}>${money(sec.lista.reduce((n, pm) => n + (Number(pm.saldo) || 0), 0))}</div>
+            </header>
             {sec.lista.map((pm) => {
               const checked = !!mercaditoSeleccionado[pm.id];
               const cubierto = pm.saldo <= 0;

@@ -151,6 +151,22 @@
 .pv-cambio.sobra { background: rgba(244,196,92,0.32); color: #7a4a05; }
 .pv-cambio.falta { background: rgba(179,38,30,0.10); color: #a3241b; }
 
+/* Encargos: cada entrega es su tarjeta, y se reconoce por la fecha y el color */
+.pv-entrega { --e: #98391f; --e2: #c1553a; --ef: rgba(193,85,58,0.13); display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 18px 20px;
+  background: linear-gradient(100deg, var(--ef), rgba(255,255,255,0.2) 78%); border-bottom: 1px solid rgba(42,33,24,0.10); }
+.pv-entrega[data-estado='atrasada'] { --e: #a01818; --e2: #cf3a34; --ef: rgba(200,40,40,0.13); }
+.pv-entrega[data-estado='camino'] { --e: #7a4a05; --e2: #a8700f; --ef: rgba(244,196,92,0.34); }
+.pv-entrega[data-estado='tienda'] { --e: #2f4f78; --e2: #4a74a8; --ef: rgba(74,116,168,0.15); }
+.pv-entrega h3 { color: var(--e); }
+.pv-dia { flex: none; width: 82px; height: 92px; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff;
+  font-size: 13px; font-weight: 700; line-height: 1.15; text-transform: capitalize; background: linear-gradient(165deg, var(--e2), var(--e)); box-shadow: 0 10px 22px rgba(80,40,20,0.22), inset 0 1.5px 0 rgba(255,255,255,0.5); }
+.pv-dia strong { font-size: 38px; line-height: 1.02; font-weight: 800; letter-spacing: -1.5px; }
+.pv-entrega[data-estado='tienda'] .pv-dia { height: 64px; width: 64px; border-radius: 20px; }
+.pv-entrega .pv-pildora { padding: 5px 11px; }
+.pv-entrega .pv-estado { background: var(--e); color: #fff; }
+.pv-entrega[data-estado='lista'] .pv-estado { background: #0b6e4f; }
+.pv-entrega .pv-dato { background: rgba(255,255,255,0.8); color: var(--tinta); }
+
 /* Encargos: primero el código QR del cliente */
 .pv-qr { width: 100%; display: flex; align-items: center; gap: 26px; padding: 8px 4px; }
 .pv-qr-icono { flex: none; width: 148px; height: 148px; border-radius: 32px; display: flex; align-items: center; justify-content: center; color: #fff;

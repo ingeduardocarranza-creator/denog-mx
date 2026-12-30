@@ -30,23 +30,25 @@ const Renglon = ({ a, b, color }) => (
 
 // Encabezado de cada entrega: la fecha es el dato con el que se busca la bolsa,
 // así que va como hoja de calendario. `estado`: 'lista' | 'atrasada' | 'camino'.
-function CabezaEntrega({ entrega, estado, orden, piezas, fragiles, tipos, monto }) {
+function CabezaEntrega({ entrega, estado, orden, piezas, llevan, fragiles, tipos, monto }) {
   const d = new Date(`${entrega.fecha_entrega}T12:00:00`);
   const parte = (o) => d.toLocaleDateString('es-MX', o).replace('.', '');
   const anio = d.getFullYear() !== new Date().getFullYear() ? ` de ${d.getFullYear()}` : '';
   return (
     <header className="pv-entrega" data-estado={estado}>
       <div className="pv-dia" aria-hidden>
-        <span>{parte({ month: 'short' })}</span>
-        <strong className="tabular-nums">{d.getDate()}</strong>
-        <span>{parte({ weekday: 'short' })}</span>
+        {entrega.fecha_entrega ? <>
+          <span>{parte({ month: 'short' })}</span>
+          <strong className="tabular-nums">{d.getDate()}</strong>
+          <span>{parte({ weekday: 'short' })}</span>
+        </> : <ShoppingBag size={30} />}
       </div>
       <div style={{ flex: '1 1 210px', minWidth: 0 }}>
         {orden && <div className="pv-suave" style={{ fontSize: 13, fontWeight: 700 }}>{orden}</div>}
-        <h3 style={{ fontSize: 20, fontWeight: 800, letterSpacing: -0.4, lineHeight: 1.2 }}>Entrega del {d.getDate()} de {parte({ month: 'long' })}{anio}</h3>
+        <h3 style={{ fontSize: 20, fontWeight: 800, letterSpacing: -0.4, lineHeight: 1.2 }}>{entrega.fecha_entrega ? `Entrega del ${d.getDate()} de ${parte({ month: 'long' })}${anio}` : 'Entrega sin fecha'}</h3>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
           <span className="pv-pildora pv-estado">{estado === 'camino' ? <><Lock size={14} aria-hidden /> Aún no llega</> : estado === 'atrasada' ? 'Atrasada, ya está en tienda' : 'En tienda'}</span>
-          <span className="pv-pildora pv-dato">{piezas} {piezas === 1 ? 'pieza' : 'piezas'}</span>
+          <span className="pv-pildora pv-dato">{llevan < piezas ? `Lleva ${llevan} de ${piezas}` : piezas} {piezas === 1 ? 'pieza' : 'piezas'}</span>
           {tipos.map((t) => <span key={t} className="pv-pildora pv-dato"><Bolsa tipo={t} alto={18} /> {BOLSAS[t].label}</span>)}
           {fragiles > 0 && <span className="pv-pildora pv-alerta"><AlertTriangle size={14} aria-hidden /> {fragiles} {fragiles === 1 ? 'frágil' : 'frágiles'}</span>}
         </div>
@@ -424,6 +426,7 @@ export default function EncargosEntrega({
                 estado={bloqueada ? 'camino' : bloque.atrasada ? 'atrasada' : 'lista'}
                 orden={bloquesEntregas.length > 1 ? `Entrega ${idx + 1} de ${bloquesEntregas.length}` : null}
                 piezas={contar(bloque.pedidos)}
+                llevan={contar(bloqueada ? bloque.pedidos : bloque.pedidos.filter((p) => productosSeleccionados[p.id]))}
                 fragiles={contar(bloque.pedidos.filter((p) => p.apartado_fragil))}
                 tipos={Object.keys(BOLSAS).filter((t) => bloque.pedidos.some((p) => p.tipo_empaque === t))}
                 monto={bloqueada ? bloque.pedidos.reduce((acc, p) => acc + (Number(p.precio_venta) || 0), 0) : cuenta.neto}
@@ -522,7 +525,7 @@ export default function EncargosEntrega({
                 <h3 style={{ fontSize: 20, fontWeight: 800, letterSpacing: -0.4, lineHeight: 1.2 }}>{sec.titulo}</h3>
                 <div className="pv-suave" style={{ fontSize: 14, marginTop: 3 }}>Pendiente de recoger</div>
               </div>
-              <div className="tabular-nums" style={{ marginLeft: 'auto', fontSize: 24, fontWeight: 800, letterSpacing: -0.6 }}>${money(sec.lista.reduce((n, pm) => n + (Number(pm.saldo) || 0), 0))}</div>
+              <div className="tabular-nums" style={{ marginLeft: 'auto', fontSize: 24, fontWeight: 800, letterSpacing: -0.6 }}>${money(sec.lista.filter((pm) => mercaditoSeleccionado[pm.id]).reduce((n, pm) => n + (Number(pm.saldo) || 0), 0))}</div>
             </header>
             {sec.lista.map((pm) => {
               const checked = !!mercaditoSeleccionado[pm.id];

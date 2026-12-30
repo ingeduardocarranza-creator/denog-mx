@@ -58,19 +58,25 @@ function Metodos({ opciones = NOMBRES, valor, onElegir }) {
   );
 }
 
+// Números con un solo punto y hasta dos decimales: "849.50" no debe leerse 84950.
+const soloMonto = (texto) => {
+  const [enteros, ...resto] = texto.replace(/[^0-9.]/g, '').split('.');
+  return resto.length ? `${enteros}.${resto.join('').slice(0, 2)}` : enteros;
+};
+
 function CampoDinero({ etiqueta, valor, onCambio, placeholder = '0' }) {
   return (
     <label className="pv-campo" style={{ minHeight: 58 }}>
       <span style={{ fontSize: 22, fontWeight: 800, color: 'var(--tinta)' }}>$</span>
       <input
         type="text"
-        inputMode="numeric"
+        inputMode="decimal"
         aria-label={etiqueta}
         value={valor}
         placeholder={placeholder}
         // Que el campo no quede tapado por el pie fijo de la ventana.
         onFocus={(e) => e.target.closest('label').scrollIntoView({ block: 'center' })}
-        onChange={(e) => onCambio(e.target.value.replace(/[^0-9]/g, ''))}
+        onChange={(e) => onCambio(soloMonto(e.target.value))}
         className="tabular-nums"
         style={{ fontSize: 22, fontWeight: 800 }}
       />
@@ -117,7 +123,7 @@ export default function VentanaCobro({ sobre, nombre, total, descuento, autoriza
 
   const recibido = Number(recibidoTxt) || 0;
   const monto1 = Math.min(Number(montoEscrito) || 0, total);
-  const resto = total - monto1;
+  const resto = Math.round((total - monto1) * 100) / 100;
   // Cuánto del cobro va en efectivo; null si nada.
   const enEfectivo = !dividido
     ? (metodo1 === 'Efectivo' ? total : null)

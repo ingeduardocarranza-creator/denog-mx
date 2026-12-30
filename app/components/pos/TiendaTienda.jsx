@@ -423,7 +423,6 @@ export default function TiendaTienda({
       {/* DERECHA: carrito + comisión */}
       <div className="pv-col pv-lado">
       <section className="pv-vidrio pv-caja">
-        <img className="pv-asoma" src="/assets/chapo/chapo-parado.webp" alt="" />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
           <h2 style={{ fontSize: 18, fontWeight: 800 }}>
             Carrito{!carritoVacio && ` · ${piezas} ${piezas === 1 ? 'pieza' : 'piezas'}`}

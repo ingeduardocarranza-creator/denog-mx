@@ -374,7 +374,6 @@ export default function CajaPage() {
     </div>
   )
   const avisoError = error && <div role="alert" className="pv-cambio falta" style={{ fontSize: 14, fontWeight: 700 }}>{error}</div>
-  const chapo = <img className="pv-asoma" src="/assets/chapo/chapo-parado.webp" alt="" />
 
   return (
     <div className="pv">
@@ -406,7 +405,6 @@ export default function CajaPage() {
             {conteo}
             <div className="pv-lado">
               <section className="pv-vidrio pv-caja">
-                {chapo}
                 {ultimoCorte ? (
                   <div>
                     <Renglon a="Debe haber" b={fmt(fondoEsperado)} />
@@ -454,7 +452,6 @@ export default function CajaPage() {
             </div>
             <div className="pv-lado">
               <section className="pv-vidrio pv-caja">
-                {chapo}
                 {esperadoDelTurno}
                 <div style={{ borderTop: '1px solid var(--w10)', paddingTop: 12 }}>
                   <div className="pv-suave" style={{ fontSize: 14.5, fontWeight: 700 }}>Debe haber en caja</div>
@@ -478,7 +475,6 @@ export default function CajaPage() {
             {conteo}
             <div className="pv-lado">
               <section className="pv-vidrio pv-caja">
-                {chapo}
                 {resumenListo ? (
                   <>
                     {esperadoDelTurno}
@@ -519,8 +515,7 @@ export default function CajaPage() {
 
         {/* CORTE HECHO */}
         {paso === 'corte_hecho' && (
-          <section className="pv-vidrio pv-caja" style={{ maxWidth: 480, margin: '74px auto 0' }}>
-            {chapo}
+          <section className="pv-vidrio pv-caja" style={{ maxWidth: 480, margin: '24px auto 0' }}>
             <h2 style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 22, fontWeight: 800 }}>
               <span style={{ width: 36, height: 36, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0b6e4f', color: '#fff' }}><Check size={21} strokeWidth={3} aria-hidden /></span>
               Corte registrado

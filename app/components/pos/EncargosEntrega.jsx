@@ -492,7 +492,6 @@ export default function EncargosEntrega({
       {/* DERECHA: el total arriba, siempre a la vista */}
       <div className="pv-col pv-lado">
         <section className="pv-vidrio pv-caja">
-          <img className="pv-asoma" src="/assets/chapo/chapo-parado.webp" alt="" />
           {bloquesCobrables.length > 0 && bloquesEntregas.map((b, idx) => {
             const c = cuentas[idx];
             const deAntes = c.neto - c.ahora;

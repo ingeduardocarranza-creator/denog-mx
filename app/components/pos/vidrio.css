@@ -97,8 +97,7 @@
 .pv-total { font-size: 50px; line-height: 1.1; font-weight: 800; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
 
 /* La tarjeta del total, con Chapo parado encima. */
-.pv-caja { position: relative; margin-top: 74px; padding: 22px; border-radius: 28px; display: flex; flex-direction: column; gap: 12px; }
-.pv-asoma { position: absolute; right: 26px; bottom: calc(100% - 7px); height: 88px; width: auto; pointer-events: none; }
+.pv-caja { padding: 22px; border-radius: 28px; display: flex; flex-direction: column; gap: 12px; }
 
 /* Ventanas: cobro, precio, descuento. */
 .pv-velo { background: rgba(120,84,60,0.26) !important; -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); }

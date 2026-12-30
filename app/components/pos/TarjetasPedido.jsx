@@ -51,13 +51,15 @@ export function TarjetaPiezas({ total, titulo }) {
   );
 }
 
-export function TarjetaFragil({ articulos, total }) {
+const ampliar = (a, abrir) => (a.url ? () => abrir({ url: a.url, descripcion: a.nombre }) : undefined);
+
+export function TarjetaFragil({ articulos, total, onAmpliar }) {
   const fotos = articulos.slice(0, 3);
   return (
     <section className="pv-vidrio pv-tarjeta pv-fragil">
       <div style={{ display: 'flex', alignItems: 'flex-end', height: 78 }}>
         {fotos.map((a, i) => (
-          <FotoPedido key={a.id} url={a.url} descripcion={a.nombre} tam={66}
+          <FotoPedido key={a.id} url={a.url} descripcion={a.nombre} tam={66} onAmpliar={ampliar(a, onAmpliar)}
             style={{ borderRadius: 16, border: '3px solid #fff', marginLeft: i ? -20 : 0, background: '#fff', boxShadow: '0 6px 14px rgba(90,55,5,0.22)' }} />
         ))}
         {articulos.length > 3 && <span style={{ marginLeft: 8, alignSelf: 'center', fontWeight: 800 }}>+{articulos.length - 3}</span>}
@@ -73,14 +75,14 @@ export function TarjetaFragil({ articulos, total }) {
 
 // Se atraviesa entre "Cobrar" y el cobro: lo frágil se guarda aparte de la
 // bolsa y es lo que se olvida.
-export function VentanaFragil({ articulos, total, cliente, siguiente, onAceptar, onCerrar }) {
+export function VentanaFragil({ articulos, total, cliente, siguiente, onAmpliar, onAceptar, onCerrar }) {
   return (
     <Ventana etiqueta="Revisar lo frágil" ancho={500} onCerrar={onCerrar}>
-      <CabezaCobro sobre={cliente} nombre="¿Ya pusiste lo frágil?" detalle={`Trae ${total === 1 ? 'la pieza' : `las ${total} piezas`} de apartados antes de seguir.`} onCerrar={onCerrar} />
+      <CabezaCobro sobre={cliente} nombre="¿Ya pusiste lo frágil?" detalle={`Trae ${total === 1 ? 'la pieza' : `las ${total} piezas`} de apartados antes de seguir. Toca una foto para verla en grande.`} onCerrar={onCerrar} />
       <div className="scrollpane" style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: '48vh', overflowY: 'auto', padding: 2 }}>
         {articulos.map((a) => (
           <div key={a.id} className="pv-item" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <FotoPedido url={a.url} descripcion={a.nombre} tam={92} style={{ borderRadius: 18, background: '#fff', border: '1px solid var(--w10)' }} />
+            <FotoPedido url={a.url} descripcion={a.nombre} tam={92} onAmpliar={ampliar(a, onAmpliar)} style={{ borderRadius: 18, background: '#fff', border: '1px solid var(--w10)' }} />
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 16.5, fontWeight: 700, lineHeight: 1.3 }}>{a.nombre}</div>
               {/* Una pieza en ámbar; varias en terracota, que es donde se cuenta mal. */}

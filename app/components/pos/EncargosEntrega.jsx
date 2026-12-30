@@ -288,7 +288,7 @@ export default function EncargosEntrega({
           <div className="pv-tarjetas">
             {totalPiezas > 0 && <TarjetaPiezas total={totalPiezas} titulo={`${totalPiezas === 1 ? 'pieza' : 'piezas'} ${pedidosMercadito.length > 0 ? 'de su encargo' : 'a entregar'}`} />}
             {bolsas.length > 0 && <TarjetaBolsa tipos={bolsas} />}
-            {totalPiezasFragil > 0 && <TarjetaFragil articulos={fragiles} total={totalPiezasFragil} />}
+            {totalPiezasFragil > 0 && <TarjetaFragil articulos={fragiles} total={totalPiezasFragil} onAmpliar={setFotoModal} />}
           </div>
         )}
 
@@ -636,6 +636,7 @@ export default function EncargosEntrega({
 
       {revisando && revisando === clienteSeleccionado?.id && totalPiezasFragil > 0 && (
         <VentanaFragil
+          onAmpliar={setFotoModal}
           articulos={fragiles}
           total={totalPiezasFragil}
           cliente={clienteSeleccionado.nombre}

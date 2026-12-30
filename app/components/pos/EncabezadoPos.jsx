@@ -2,13 +2,12 @@
 
 import './vidrio.css';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Package, Store, Truck, Wallet } from 'lucide-react';
+import { Package, Store, Wallet } from 'lucide-react';
 import Chapo from './Chapo';
 
 const SECCIONES = {
   modo1: { nombre: 'Encargos', Icono: Package, desc: 'Compras que llegaron de USA' },
   modo2: { nombre: 'Tienda', Icono: Store, desc: 'Venta en el mostrador' },
-  modo3: { nombre: 'Domicilio', Icono: Truck, desc: 'Pedidos a casa del cliente' },
 };
 
 // El contenido de la sección entra desde el lado de la pestaña que se tocó.
@@ -24,12 +23,11 @@ export function SeccionPos({ modo, children }) {
 
 // Encabezado del punto de venta, el mismo para admin y colaboradores. El
 // "estás en" se queda porque sirve para saber en qué sección se está cobrando.
-// `badges` = { modo3: 2 } pinta un contador junto al nombre de la pestaña.
-export default function EncabezadoPos({ modo, modos, onModo, quien, detalle, badges = {}, onSalir }) {
+export default function EncabezadoPos({ modo, modos, onModo, quien, detalle, onSalir }) {
   const { nombre, desc } = SECCIONES[modo];
 
   // La gota terracota que se desliza de una pestaña a otra. Se mide porque cada
-  // pestaña tiene su ancho, y cambia con el contador y el tamaño de pantalla.
+  // pestaña tiene su ancho, y cambia con el tamaño de pantalla.
   const tabs = useRef(null);
   const gota = useRef(null);
   useLayoutEffect(() => {
@@ -61,11 +59,6 @@ export default function EncabezadoPos({ modo, modos, onModo, quien, detalle, bad
           return (
             <button key={m} type="button" className="pv-tab" aria-pressed={modo === m} onClick={() => onModo(m)}>
               <Icono size={19} aria-hidden /> {n}
-              {badges[m] > 0 && (
-                <span style={{ background: '#b3261e', color: '#fff', borderRadius: 999, padding: '2px 8px', fontSize: 12, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
-                  {badges[m] > 99 ? '99+' : badges[m]}
-                </span>
-              )}
             </button>
           );
         })}

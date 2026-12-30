@@ -226,7 +226,7 @@ export default function PuntoDeVenta() {
   useLectorCliente({
     clientes: todosClientes,
     texto: busquedaCliente,
-    activo: turnoEstado === 'activo' && !mostrarModalCobro && !loading && modo !== 'modo3',
+    activo: turnoEstado === 'activo' && !mostrarModalCobro && !loading,
     onCliente: (cliente) => {
       if (modo === 'modo2') { setClienteTienda(cliente); return; }
       // Volver a escanear al mismo cliente no debe borrar lo que ya lleva.

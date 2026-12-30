@@ -39,7 +39,7 @@ export function CabezaCobro({ sobre, nombre, detalle, total, onCerrar }) {
   );
 }
 
-export function Metodos({ opciones = NOMBRES, valor, onElegir }) {
+function Metodos({ opciones = NOMBRES, valor, onElegir }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
       {opciones.map((m) => {
@@ -54,19 +54,19 @@ export function Metodos({ opciones = NOMBRES, valor, onElegir }) {
   );
 }
 
-export function CampoDinero({ etiqueta, valor, onCambio, placeholder = '0', decimal }) {
+function CampoDinero({ etiqueta, valor, onCambio, placeholder = '0' }) {
   return (
     <label className="pv-campo" style={{ minHeight: 58 }}>
       <span style={{ fontSize: 22, fontWeight: 800, color: 'var(--tinta)' }}>$</span>
       <input
         type="text"
-        inputMode={decimal ? 'decimal' : 'numeric'}
+        inputMode="numeric"
         aria-label={etiqueta}
         value={valor}
         placeholder={placeholder}
         // Que el campo no quede tapado por el pie fijo de la ventana.
         onFocus={(e) => e.target.closest('label').scrollIntoView({ block: 'center' })}
-        onChange={(e) => onCambio(e.target.value.replace(decimal ? /[^0-9.]/g : /[^0-9]/g, ''))}
+        onChange={(e) => onCambio(e.target.value.replace(/[^0-9]/g, ''))}
         className="tabular-nums"
         style={{ fontSize: 22, fontWeight: 800 }}
       />
@@ -74,13 +74,13 @@ export function CampoDinero({ etiqueta, valor, onCambio, placeholder = '0', deci
   );
 }
 
-export function Cambio({ recibido, debe, formato = money }) {
+function Cambio({ recibido, debe }) {
   const cambio = recibido - debe;
   const falta = recibido > 0 && cambio < 0;
   return (
     <div className={`pv-cambio${falta ? ' falta' : recibido > 0 ? ' listo' : ''}`}>
       <span style={{ fontSize: 15, fontWeight: 700 }}>{falta ? 'Falta dinero' : 'Cambio a entregar'}</span>
-      <span className="tabular-nums" style={{ fontSize: 34, fontWeight: 800, letterSpacing: -1, lineHeight: 1.1 }}>{recibido > 0 ? formato(Math.abs(cambio)) : '—'}</span>
+      <span className="tabular-nums" style={{ fontSize: 34, fontWeight: 800, letterSpacing: -1, lineHeight: 1.1 }}>{recibido > 0 ? money(Math.abs(cambio)) : '—'}</span>
     </div>
   );
 }

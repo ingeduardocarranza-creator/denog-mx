@@ -1,5 +1,8 @@
 'use client';
 
+import { useState } from 'react';
+import { X } from 'lucide-react';
+
 const PALETA_CATEGORIAS = ['#38bdf8', '#818cf8', '#34d399', '#f472b6', '#facc15', '#fb7185', '#a78bfa', '#f59e0b'];
 
 export const colorParaCategoria = (categoria) => {
@@ -9,20 +12,44 @@ export const colorParaCategoria = (categoria) => {
   return PALETA_CATEGORIAS[hash % PALETA_CATEGORIAS.length];
 };
 
-export default function ProductoFoto({ imagenUrl, categoria, size = 46 }) {
+// Con `onAmpliar`, tocar la foto la abre en grande.
+export default function ProductoFoto({ imagenUrl, categoria, nombre = '', size = 46, onAmpliar }) {
+  const [fallo, setFallo] = useState(false);
   const color = colorParaCategoria(categoria);
-  if (imagenUrl) {
-    return (
+  if (imagenUrl && !fallo) {
+    const foto = (
       <img
         src={imagenUrl}
         alt=""
-        style={{ flex: 'none', width: size, height: size, borderRadius: 10, objectFit: 'cover', border: `1px solid ${color}55` }}
+        // El catálogo es largo: solo se bajan las fotos que se alcanzan a ver.
+        loading="lazy"
+        decoding="async"
+        onError={() => setFallo(true)}
+        style={{ flex: 'none', width: size, height: size, borderRadius: Math.round(size * 0.24), objectFit: 'cover', background: '#fff', border: `1px solid ${color}55` }}
       />
     );
+    if (!onAmpliar) return foto;
+    return <button type="button" aria-label={`Ver foto de ${nombre}`} onClick={() => onAmpliar({ url: imagenUrl, descripcion: nombre })} style={{ flex: 'none', cursor: 'zoom-in' }}>{foto}</button>;
   }
   return (
-    <div style={{ flex: 'none', width: size, height: size, borderRadius: 10, background: color + '22', border: `1px solid ${color}55`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: size * 0.45 }}>
+    <div style={{ flex: 'none', width: size, height: size, borderRadius: Math.round(size * 0.24), background: color + '22', border: `1px solid ${color}55`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: size * 0.45 }}>
       📦
+    </div>
+  );
+}
+
+// La foto en grande, encima de todo. `foto` = { url, descripcion }.
+export function FotoGrande({ foto, onCerrar }) {
+  return (
+    <div className="pv-velo" role="dialog" aria-modal="true" aria-label={foto.descripcion} onClick={onCerrar}
+      style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, cursor: 'zoom-out' }}>
+      <div className="pv-ventana" onClick={(e) => e.stopPropagation()} style={{ padding: 14, width: 'min(600px, 100%)', cursor: 'default' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, padding: '0 4px 12px 6px' }}>
+          <div style={{ fontSize: 17, fontWeight: 800, lineHeight: 1.3 }}>{foto.descripcion}</div>
+          <button type="button" className="pv-claro pv-cant" aria-label="Cerrar" autoFocus onClick={onCerrar}><X size={19} aria-hidden /></button>
+        </div>
+        <img src={foto.url} alt={foto.descripcion} style={{ display: 'block', width: '100%', maxHeight: '74vh', objectFit: 'contain', borderRadius: 18 }} />
+      </div>
     </div>
   );
 }

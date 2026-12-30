@@ -8,10 +8,11 @@ import {
   calcularLineaEfectiva,
   calcularTotalesCarrito,
 } from '../../../lib/pos/tiendaUtils';
-import Foto from './ProductoFoto';
+import Foto, { FotoGrande } from './ProductoFoto';
 import DescuentoForm from './DescuentoForm';
+import { ArrowLeft, Banknote, Minus, MoreVertical, Plus, Search, Tag, Truck, User } from 'lucide-react';
 
-const money = (n) => (Number(n) || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n) => (Number(n) || 0).toLocaleString('es-MX', { minimumFractionDigits: Number.isInteger(Number(n)) ? 0 : 2, maximumFractionDigits: 2 });
 
 // Bloque "¿Es venta con comisión?": 3 opciones simples. Quien recibe la comisión
 // se guarda como vendedor de la venta (vendedorTienda).
@@ -23,49 +24,35 @@ function BloqueComision({ esAdmin, quien, setQuien, ventaPropia, setVentaPropia,
     if (q === 'mio') { setVentaPropia(true); setVendedor(colaborador); }
     if (q === 'otro') { setVentaPropia(true); setVendedor(null); }
   };
-  const opcion = (q, icono, titulo, sub) => {
-    const act = quien === q;
-    return (
-      <button key={q} type="button" onClick={() => elegir(q)}
-        style={{ flex: 1, minWidth: 0, textAlign: 'center', cursor: 'pointer', borderRadius: 12, padding: '10px 6px',
-          background: act ? 'var(--verde-suave)' : 'var(--w03)', border: `2px solid ${act ? 'var(--verde)' : 'var(--w08)'}` }}>
-        <div style={{ fontSize: 22 }}>{icono}</div>
-        <div style={{ fontWeight: 800, fontSize: 12, marginTop: 2 }}>{titulo}</div>
-        <div style={{ fontSize: 10, opacity: .6, marginTop: 1 }}>{sub}</div>
-      </button>
-    );
-  };
+  const opcion = (activo, titulo, alTocar, clave) => (
+    <button key={clave} type="button" aria-pressed={activo} onClick={alTocar}
+      style={{ flex: '1 1 84px', minHeight: 48, borderRadius: 14, fontSize: 14, fontWeight: 700, cursor: 'pointer',
+        color: activo ? '#98391f' : 'var(--tinta)', background: activo ? '#fff' : 'transparent',
+        boxShadow: activo ? '0 4px 12px rgba(120,80,50,0.18)' : 'none' }}>
+      {titulo}
+    </button>
+  );
+  const nombreCorto = vendedor?.nombre?.split(' ')[0];
+  const nota = quien === 'mio' ? 'La comisión será tuya.'
+    : quien === 'otro' && vendedor ? `La comisión será de ${nombreCorto}.`
+    : quien === 'otro' ? '' : 'Venta de la tienda, sin comisión.';
   return (
-    <div style={{ background: 'var(--w05)', border: '1px solid var(--w10)', borderRadius: 16, padding: 14 }}>
-      <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 2 }}>🤝 ¿De quién es el cliente?</div>
-      <div style={{ fontSize: 11, opacity: .6, marginBottom: 10 }}>Si fue venta con comisión, se aprueba después en Chapo → Comisiones.</div>
-      <div style={{ display: 'flex', gap: 8 }}>
-        {opcion('normal', '🏬', 'De la tienda', 'Sin comisión')}
-        {!esAdmin && opcion('mio', '🙋', 'Es mío', 'Comisión para mí')}
-        {opcion('otro', '👥', 'De otro colaborador', 'Elijo a quién')}
+    <section className="pv-vidrio" style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <h2 style={{ fontSize: 15, fontWeight: 800 }}>¿De quién es el cliente?</h2>
+      <div style={{ display: 'flex', gap: 4, padding: 4, borderRadius: 18, background: 'rgba(193,85,58,0.12)' }}>
+        {opcion(quien === 'normal', 'Tienda', () => elegir('normal'), 'normal')}
+        {!esAdmin && opcion(quien === 'mio', 'Mío', () => elegir('mio'), 'mio')}
+        {opcion(quien === 'otro', 'De otro', () => elegir('otro'), 'otro')}
       </div>
       {quien === 'otro' && (
-        <div style={{ marginTop: 10 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, marginBottom: 6 }}>¿De cuál colaborador?</div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {otros.map((v) => {
-              const act = vendedor?.id === v.id;
-              return (
-                <button key={v.id} type="button" onClick={() => setVendedor(v)}
-                  style={{ padding: '8px 12px', borderRadius: 10, cursor: 'pointer', fontWeight: 700, fontSize: 12,
-                    background: act ? 'var(--verde-suave)' : 'var(--w03)', border: `2px solid ${act ? 'var(--verde)' : 'var(--w08)'}` }}>
-                  {v.nombre.split(' ')[0]}
-                </button>
-              );
-            })}
-            {otros.length === 0 && <div style={{ fontSize: 12, opacity: .6 }}>No hay otros colaboradores.</div>}
-          </div>
-          {!vendedor && <div style={{ fontSize: 11, color: 'var(--marca)', marginTop: 6, fontWeight: 700 }}>⚠️ Elige al colaborador para poder cobrar.</div>}
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', padding: 4, borderRadius: 18, background: 'rgba(193,85,58,0.07)' }}>
+          {otros.map((v) => opcion(vendedor?.id === v.id, v.nombre.split(' ')[0], () => setVendedor(v), v.id))}
+          {otros.length === 0 && <div className="pv-suave" style={{ fontSize: 13.5, padding: 8 }}>No hay otros colaboradores.</div>}
         </div>
       )}
-      {quien === 'mio' && <div style={{ fontSize: 11, marginTop: 8, color: 'var(--verde)', fontWeight: 700 }}>✓ La comisión será tuya.</div>}
-      {quien === 'otro' && vendedor && <div style={{ fontSize: 11, marginTop: 8, color: 'var(--verde)', fontWeight: 700 }}>✓ La comisión será de {vendedor.nombre.split(' ')[0]}.</div>}
-    </div>
+      {quien === 'otro' && !vendedor && <div style={{ fontSize: 13.5, color: '#98391f', fontWeight: 700 }}>Elige al colaborador para poder cobrar.</div>}
+      {nota && <div className="pv-suave" style={{ fontSize: 13 }}>{nota}{quien !== 'normal' && ' Se aprueba después en Chapo → Comisiones.'}</div>}
+    </section>
   );
 }
 
@@ -94,6 +81,7 @@ export default function TiendaTienda({
   const esAdminPos = colaborador?.rol === 'admin';
   const faltaColaborador = esVendedor && quien === 'otro' && !vendedorTienda;
   const [subtab, setSubtab] = useState('productos');
+  const [fotoGrande, setFotoGrande] = useState(null);
   // Captura el monto como si fuera una caja registradora: se escriben puros
   // dígitos y los 2 últimos siempre son los centavos, sin necesidad de
   // teclear el punto decimal (evita cobros confusos por un punto olvidado).
@@ -323,73 +311,46 @@ export default function TiendaTienda({
 
   const montoValido = montoNumero > 0;
   const carritoVacio = cart.length === 0;
+  const piezas = cart.reduce((a, l) => a + l.cantidad, 0);
 
   return (
-    <div className="grid gap-5" style={{ gridTemplateColumns: '1fr 400px', alignItems: 'start' }}>
+    <div className="pv-dos">
       {/* IZQUIERDA: entrada */}
-      <div style={{ background: 'var(--w05)', border: '1px solid var(--w10)', borderRadius: 16, overflow: 'hidden' }}>
-        <div style={{ display: 'flex', gap: 4, padding: 6, borderBottom: '1px solid var(--w08)' }}>
-          <button
-            type="button"
-            onClick={() => setSubtab('monto')}
-            style={{ flex: 1, background: subtab === 'monto' ? 'rgba(193,85,58,0.16)' : 'transparent', color: subtab === 'monto' ? 'var(--marca)' : 'var(--w55)', border: 'none', borderRadius: 11, padding: 13, fontSize: 15, fontWeight: subtab === 'monto' ? 800 : 700, cursor: 'pointer' }}
-          >
-            💵 Monto
-          </button>
-          <button
-            type="button"
-            onClick={() => setSubtab('productos')}
-            style={{ flex: 1, background: subtab === 'productos' ? 'rgba(193,85,58,0.16)' : 'transparent', color: subtab === 'productos' ? 'var(--marca)' : 'var(--w55)', border: 'none', borderRadius: 11, padding: 13, fontSize: 15, fontWeight: subtab === 'productos' ? 800 : 700, cursor: 'pointer' }}
-          >
-            🔎 Productos
-          </button>
-        </div>
-
+      <section className="pv-vidrio" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
         {subtab === 'monto' ? (
-          <div style={{ padding: '34px 28px 30px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ fontSize: 40, fontWeight: 400, color: 'var(--w55)' }}>$</span>
-              <input
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                value={montoFormateado}
-                onChange={onMontoInput}
-                style={{ width: 260, background: 'transparent', border: 'none', outline: 'none', color: 'var(--tinta)', fontSize: 64, fontWeight: 800, textAlign: 'left' }}
-              />
-            </div>
-            {montoCentavos && (
-              <button
-                type="button"
-                onClick={() => setMontoCentavos('')}
-                style={{ marginTop: -12, background: 'transparent', border: 'none', color: 'var(--w40)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
-              >
-                ✕ Borrar monto
-              </button>
-            )}
-            <input
-              type="text"
-              value={montoDesc}
-              onChange={(e) => setMontoDesc(e.target.value)}
-              placeholder="✏️ Agregar descripción (ej. Producto sin código)"
-              style={{ width: '100%', maxWidth: 420, background: 'var(--w05)', border: '1px solid var(--w14)', borderRadius: 12, padding: '13px 16px', color: 'var(--tinta)', fontSize: 15, outline: 'none', textAlign: 'center' }}
-            />
-            <button
-              type="button"
-              onClick={agregarMonto}
-              disabled={!montoValido}
-              style={{ width: '100%', maxWidth: 420, border: 'none', borderRadius: 12, padding: 15, fontSize: 16, fontWeight: 800, cursor: montoValido ? 'pointer' : 'not-allowed', background: montoValido ? 'var(--marca)' : 'rgba(193,85,58,0.25)', color: montoValido ? 'var(--tinta)' : 'var(--w50)' }}
-            >
-              ＋ Agregar a la venta
-            </button>
-          </div>
-        ) : (
-          <div style={{ padding: '20px 22px 24px' }}>
-            <div style={{ display: 'flex', gap: 10, marginBottom: 14 }}>
-              <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 10, background: 'var(--w05)', border: '1px solid var(--marca)', borderRadius: 12, padding: '12px 16px' }}>
-                <span style={{ fontSize: 16, opacity: 0.7 }}>🔍</span>
+          <>
+            <div><button type="button" className="pv-claro" onClick={() => setSubtab('productos')}><ArrowLeft size={18} aria-hidden /> Volver a productos</button></div>
+            <div style={{ padding: '14px 8px 18px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18 }}>
+              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%' }}>
+                <span className="pv-suave" style={{ fontSize: 40 }}>$</span>
                 <input
                   type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  aria-label="Monto"
+                  autoFocus
+                  value={montoFormateado}
+                  onChange={onMontoInput}
+                  style={{ width: 280, minWidth: 0, background: 'transparent', border: 'none', outline: 'none', color: 'var(--tinta)', fontSize: 64, fontWeight: 800, letterSpacing: -2 }}
+                />
+              </label>
+              {montoCentavos && (
+                <button type="button" className="pv-claro" onClick={() => setMontoCentavos('')}>Borrar monto</button>
+              )}
+              <label className="pv-campo" style={{ width: '100%', maxWidth: 440 }}>
+                <input type="text" aria-label="Descripción" value={montoDesc} onChange={(e) => setMontoDesc(e.target.value)} placeholder="Descripción (ej. Producto sin código)" />
+              </label>
+              <button type="button" className="pv-btn pv-cobrar" style={{ maxWidth: 440 }} onClick={agregarMonto} disabled={!montoValido}>Agregar a la venta</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+              <label className="pv-campo" style={{ flex: '1 1 260px' }}>
+                <Search size={20} aria-hidden />
+                <input
+                  type="text"
+                  aria-label="Buscar producto"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={(e) => {
@@ -399,63 +360,41 @@ export default function TiendaTienda({
                     if (productosFiltrados.length === 1) { agregarProducto(productosFiltrados[0]); setQuery(''); }
                   }}
                   placeholder="Buscar producto o escanear código de barras…"
-                  style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--tinta)', fontSize: 15 }}
                 />
-              </div>
+              </label>
+              <button type="button" className="pv-claro" style={{ minHeight: 50 }} onClick={() => setSubtab('monto')}><Banknote size={19} aria-hidden /> Cobrar por monto</button>
             </div>
 
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
-              {categorias.map((cat) => {
-                const activo = cat === activeCat;
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setActiveCat(cat)}
-                    style={{
-                      background: activo ? 'rgba(193,85,58,0.18)' : 'var(--w05)',
-                      color: activo ? 'var(--marca)' : 'var(--w70)',
-                      border: `1px solid ${activo ? 'rgba(193,85,58,0.5)' : 'var(--w12)'}`,
-                      borderRadius: 999,
-                      padding: '8px 16px',
-                      fontSize: 13,
-                      fontWeight: activo ? 700 : 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {cat}
-                  </button>
-                );
-              })}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {categorias.map((cat) => (
+                <button key={cat} type="button" className="pv-claro" aria-pressed={cat === activeCat} onClick={() => setActiveCat(cat)}
+                  style={cat === activeCat ? { background: 'rgba(193,85,58,0.16)', boxShadow: 'none' } : { color: 'var(--tinta)', boxShadow: 'none' }}>
+                  {cat}
+                </button>
+              ))}
             </div>
 
-            <div className="scrollpane" style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 440, overflowY: 'auto', paddingRight: 4 }}>
+            <div className="scrollpane pv-productos" style={{ maxHeight: 'max(440px, calc(100vh - 330px))', overflowY: 'auto', padding: 2 }}>
               {productosFiltrados.length === 0 && (
-                <div style={{ textAlign: 'center', padding: '30px 16px', color: 'var(--w40)', fontSize: 13 }}>Sin resultados.</div>
+                <div className="pv-suave" style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '30px 16px', fontSize: 15 }}>Sin resultados.</div>
               )}
               {productosFiltrados.map((p) => (
-                <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 14, background: 'var(--w04)', border: '1px solid var(--w08)', borderRadius: 12, padding: '10px 12px' }}>
-                  <Foto imagenUrl={p.imagen_url} categoria={p.categoria} />
+                <div key={p.id} className="pv-item" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <Foto imagenUrl={p.imagen_url} categoria={p.categoria} nombre={p.nombre} size={72} onAmpliar={setFotoGrande} />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.25 }}>{p.nombre}</div>
-                    <div style={{ fontSize: 13, color: 'var(--w50)', marginTop: 2 }}>{p.categoria || 'Sin categoría'} · Stock {p.stock}</div>
+                    <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.25 }}>{p.nombre}</div>
+                    <div className="pv-suave" style={{ fontSize: 13, margin: '2px 0' }}>{p.categoria || 'Sin categoría'} · quedan {p.stock}</div>
+                    <div className="tabular-nums" style={{ fontSize: 17, fontWeight: 800 }}>${money(p.precio_venta)}</div>
                   </div>
-                  <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--ambar-t)', whiteSpace: 'nowrap' }}>$ {money(p.precio_venta)}</div>
-                  <button
-                    type="button"
-                    onClick={() => agregarProducto(p)}
-                    style={{ flex: 'none', width: 38, height: 38, borderRadius: 10, background: 'var(--marca)', color: '#ffffff', border: 'none', fontSize: 20, fontWeight: 700, cursor: 'pointer', lineHeight: 1 }}
-                  >
-                    ＋
-                  </button>
+                  <button type="button" className="pv-btn pv-mas" aria-label={`Agregar ${p.nombre}`} onClick={() => agregarProducto(p)}><Plus size={22} aria-hidden /></button>
                 </div>
               ))}
             </div>
-          </div>
+          </>
         )}
 
         {vendedores && vendedores.length > 1 && !esVendedor && (
-          <div style={{ margin: '0 22px 20px', background: 'var(--w03)', border: '1px solid var(--w07)', borderRadius: 12, padding: 12 }}>
+          <div style={{ background: 'rgba(255,255,255,0.5)', border: '1px solid var(--w07)', borderRadius: 12, padding: 12 }}>
             <div style={{ color: 'var(--w40)', fontSize: 10, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>👤 ¿Quién realizó esta venta?</div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {vendedores.map((v) => {
@@ -479,142 +418,120 @@ export default function TiendaTienda({
             </div>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* DERECHA: comisión + carrito */}
-      <div style={{ position: 'sticky', top: 14, display: 'flex', flexDirection: 'column', gap: 12, alignSelf: 'start' }}>
+      {/* DERECHA: carrito + comisión */}
+      <div className="pv-col pv-lado">
+      <section className="pv-vidrio pv-caja">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <h2 style={{ fontSize: 18, fontWeight: 800 }}>
+            Carrito{!carritoVacio && ` · ${piezas} ${piezas === 1 ? 'pieza' : 'piezas'}`}
+          </h2>
+          {!carritoVacio && <button type="button" className="pv-suave" onClick={() => setCart([])} style={{ minHeight: 40, padding: '0 8px', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Vaciar</button>}
+        </div>
+
+        {carritoVacio ? (
+          <div className="pv-suave" style={{ padding: '18px 0', fontSize: 15 }}>Está vacío. Agrega un producto o un monto.</div>
+        ) : (
+          <div className="scrollpane" style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: '38vh', overflowY: 'auto', padding: 2 }}>
+            {lineas.map(({ linea, subtotal, baseSubtotal, tieneDescuento }) => (
+              <div key={linea.id} className="pv-item">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <Foto imagenUrl={linea.imagenUrl} categoria={linea.categoria} nombre={linea.nombre} onAmpliar={setFotoGrande} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{linea.nombre}</div>
+                    <div className="pv-suave" style={{ fontSize: 13, marginTop: 2 }}>
+                      ${money(linea.precioUnitario)} c/u{linea.descuentoValor > 0 ? ` · ${linea.descuentoTipo === 'amount' ? `−$${money(linea.descuentoValor)}` : `−${linea.descuentoValor}%`}` : ''}
+                    </div>
+                  </div>
+                  <button type="button" className="pv-claro pv-cant" aria-label={`Opciones de ${linea.nombre}`} aria-expanded={menuId === linea.id} onClick={() => setMenuId((m) => (m === linea.id ? null : linea.id))}><MoreVertical size={18} aria-hidden /></button>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <button type="button" className="pv-claro pv-cant" aria-label="Quitar una" onClick={() => cambiarCantidad(linea.id, -1)}><Minus size={17} aria-hidden /></button>
+                    <span className="tabular-nums" style={{ minWidth: 26, textAlign: 'center', fontSize: 16, fontWeight: 800 }}>{linea.cantidad}</span>
+                    <button type="button" className="pv-claro pv-cant" aria-label="Agregar una" onClick={() => cambiarCantidad(linea.id, 1)}><Plus size={17} aria-hidden /></button>
+                  </div>
+                  <div className="tabular-nums">
+                    {tieneDescuento && <span className="pv-suave" style={{ fontSize: 13, textDecoration: 'line-through', marginRight: 6 }}>${money(baseSubtotal)}</span>}
+                    <span style={{ fontSize: 17, fontWeight: 800 }}>${money(subtotal)}</span>
+                  </div>
+                </div>
+                {menuId === linea.id && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+                    <button type="button" className="pv-claro" style={{ flex: 1, padding: '0 10px' }} onClick={() => abrirEditarPrecio(linea)}>Precio</button>
+                    <button type="button" className="pv-claro" style={{ flex: 1, padding: '0 10px' }} onClick={() => abrirEditarDescuento(linea)}>Descuento</button>
+                    <button type="button" className="pv-claro" style={{ flex: 1, padding: '0 10px', color: 'var(--rojo-t)' }} onClick={() => quitarLinea(linea.id)}>Quitar</button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div style={{ borderTop: '1px solid var(--w10)', paddingTop: 12 }}>
+          <div className="pv-suave" style={{ fontSize: 14.5, fontWeight: 700 }}>Total a cobrar</div>
+          <div className="pv-total">${money(total)}</div>
+        </div>
+
+        <button type="button" className="pv-btn pv-cobrar" onClick={onCobrar} disabled={loading || carritoVacio || faltaColaborador}>
+          {loading ? 'Procesando…' : faltaColaborador ? 'Falta elegir al colaborador' : `Cobrar $${money(total)}`}
+        </button>
+
+        {clienteTienda && (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 15, fontWeight: 700 }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><User size={18} aria-hidden /> {clienteTienda.nombre}</span>
+            <button type="button" onClick={() => setClienteTienda(null)} style={{ minHeight: 40, padding: '0 8px', color: 'var(--rojo-t)', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Quitar</button>
+          </div>
+        )}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {!clienteTienda && (
+            <button type="button" className="pv-claro" style={{ flex: 1 }} aria-expanded={clientePickerOpen} onClick={() => setClientePickerOpen((o) => !o)}><User size={17} aria-hidden /> Cliente</button>
+          )}
+          <button
+            type="button"
+            className="pv-claro"
+            style={{ flex: 1 }}
+            onClick={() => { setVentaDiscountType(descuentoVenta?.tipo || 'percent'); setVentaDiscountDraft(descuentoVenta?.valor ? String(descuentoVenta.valor) : ''); setVentaDiscountOpen(true); }}
+          >
+            <Tag size={17} aria-hidden /> Descuento{descuentoVenta?.valor > 0 ? ` ${descuentoVenta.tipo === 'amount' ? `−$${money(descuentoVenta.valor)}` : `−${descuentoVenta.valor}%`}` : ''}
+          </button>
+        </div>
+        {clientePickerOpen && !clienteTienda && (
+          <div className="pv-item">
+            <label className="pv-campo">
+              <Search size={18} aria-hidden />
+              <input type="text" aria-label="Buscar cliente" autoFocus value={clienteQuery} onChange={(e) => setClienteQuery(e.target.value)} placeholder="Nombre o teléfono…" />
+            </label>
+            {clientesFiltrados.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                className="pv-linea"
+                onClick={() => { setClienteTienda(c); setClientePickerOpen(false); setClienteQuery(''); }}
+                style={{ width: '100%', padding: '11px 8px', fontSize: 14.5, fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}
+              >
+                {c.nombre} <span className="pv-suave" style={{ fontSize: 13 }}>{c.telefono}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {!carritoVacio && (
+          <button type="button" className="pv-claro" onClick={() => setModalDom(true)}><Truck size={18} aria-hidden /> Agendar a domicilio</button>
+        )}
+      </section>
       {esVendedor && (
         <BloqueComision esAdmin={esAdminPos} quien={quien} setQuien={setQuien} ventaPropia={ventaPropia} setVentaPropia={setVentaPropia}
           colaborador={colaborador} vendedor={vendedorTienda} setVendedor={setVendedorTienda} vendedores={vendedores} />
       )}
-      <div style={{ background: 'var(--w05)', border: '1px solid var(--w10)', borderRadius: 16, overflow: 'hidden' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '18px 20px', borderBottom: '1px solid var(--w08)' }}>
-          <div style={{ fontSize: 18, fontWeight: 800 }}>🛒 Carrito</div>
-          <button type="button" onClick={() => setCart([])} style={{ background: 'transparent', border: 'none', color: 'var(--w45)', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
-            🗑 Vaciar
-          </button>
-        </div>
-
-        <div className="scrollpane" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10, maxHeight: '62vh', overflowY: 'auto' }}>
-          {carritoVacio && (
-            <div style={{ textAlign: 'center', padding: '44px 16px', color: 'var(--w40)', fontSize: 14 }}>
-              Carrito vacío.
-              <br />
-              Agrega un monto o un producto.
-            </div>
-          )}
-          {lineas.map(({ linea, subtotal, baseSubtotal, tieneDescuento }) => (
-            <div key={linea.id} style={{ background: 'var(--w04)', border: '1px solid var(--w08)', borderRadius: 12, padding: 12 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <Foto imagenUrl={linea.imagenUrl} categoria={linea.categoria} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{linea.nombre}</div>
-                  <div style={{ fontSize: 12, color: 'var(--w50)', marginTop: 2 }}>
-                    $ {money(linea.precioUnitario)} c/u{linea.descuentoValor > 0 ? ` · ${linea.descuentoTipo === 'amount' ? `−$${money(linea.descuentoValor)}` : `−${linea.descuentoValor}%`}` : ''}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setMenuId((m) => (m === linea.id ? null : linea.id))}
-                  style={{ flex: 'none', width: 32, height: 32, borderRadius: 8, background: menuId === linea.id ? 'rgba(193,85,58,0.2)' : 'var(--w06)', color: menuId === linea.id ? 'var(--marca)' : 'var(--w70)', border: 'none', fontSize: 18, cursor: 'pointer', lineHeight: 1 }}
-                >
-                  ⋮
-                </button>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 12 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <button type="button" onClick={() => cambiarCantidad(linea.id, -1)} style={{ width: 30, height: 30, borderRadius: 8, background: 'var(--w08)', color: 'var(--tinta)', border: 'none', fontSize: 16, cursor: 'pointer', lineHeight: 1 }}>−</button>
-                  <span style={{ minWidth: 24, textAlign: 'center', fontSize: 14, fontWeight: 700 }}>{linea.cantidad}</span>
-                  <button type="button" onClick={() => cambiarCantidad(linea.id, 1)} style={{ width: 30, height: 30, borderRadius: 8, background: 'var(--w08)', color: 'var(--tinta)', border: 'none', fontSize: 16, cursor: 'pointer', lineHeight: 1 }}>＋</button>
-                </div>
-                <div style={{ textAlign: 'right' }}>
-                  {tieneDescuento && <span style={{ fontSize: 12, color: 'var(--w40)', textDecoration: 'line-through', marginRight: 6 }}>$ {money(baseSubtotal)}</span>}
-                  <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--ambar-t)' }}>$ {money(subtotal)}</span>
-                </div>
-              </div>
-              {menuId === linea.id && (
-                <div style={{ display: 'flex', gap: 8, marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--w08)' }}>
-                  <button type="button" onClick={() => abrirEditarPrecio(linea)} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, background: 'rgba(193,85,58,0.14)', border: '1px solid rgba(193,85,58,0.4)', color: 'var(--marca)', fontSize: 12.5, fontWeight: 700, padding: '9px 6px', borderRadius: 9, cursor: 'pointer' }}>✏️ Precio</button>
-                  <button type="button" onClick={() => abrirEditarDescuento(linea)} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, background: 'rgba(52,211,153,0.14)', border: '1px solid rgba(52,211,153,0.4)', color: 'var(--verde)', fontSize: 12.5, fontWeight: 700, padding: '9px 6px', borderRadius: 9, cursor: 'pointer' }}>🏷 Descuento</button>
-                  <button type="button" onClick={() => quitarLinea(linea.id)} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, background: 'rgba(239,68,68,0.14)', border: '1px solid rgba(239,68,68,0.4)', color: 'var(--rojo-t)', fontSize: 12.5, fontWeight: 700, padding: '9px 6px', borderRadius: 9, cursor: 'pointer' }}>🗑 Quitar</button>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-
-        <div style={{ padding: '14px 20px 20px', borderTop: '1px solid var(--w08)' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginBottom: 14 }}>
-            {clienteTienda ? (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <span style={{ fontSize: 14, color: 'var(--w70)' }}>👤 {clienteTienda.nombre}</span>
-                <button type="button" onClick={() => setClienteTienda(null)} style={{ background: 'transparent', border: 'none', color: 'var(--rojo-t)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Quitar</button>
-              </div>
-            ) : (
-              <button type="button" onClick={() => setClientePickerOpen((o) => !o)} style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'transparent', border: 'none', color: 'var(--marca)', fontSize: 14, fontWeight: 700, cursor: 'pointer', padding: 0 }}>
-                👤 Agregar cliente
-              </button>
-            )}
-            {clientePickerOpen && !clienteTienda && (
-              <div style={{ background: 'var(--w04)', border: '1px solid var(--w10)', borderRadius: 10, padding: 8 }}>
-                <input
-                  type="text"
-                  autoFocus
-                  value={clienteQuery}
-                  onChange={(e) => setClienteQuery(e.target.value)}
-                  placeholder="Buscar por nombre o teléfono…"
-                  style={{ width: '100%', background: 'transparent', border: 'none', outline: 'none', color: 'var(--tinta)', fontSize: 13, padding: '6px 4px' }}
-                />
-                {clientesFiltrados.map((c) => (
-                  <div
-                    key={c.id}
-                    onClick={() => { setClienteTienda(c); setClientePickerOpen(false); setClienteQuery(''); }}
-                    style={{ padding: '8px 6px', fontSize: 13, color: 'var(--w70)', cursor: 'pointer', borderTop: '1px solid var(--w06)' }}
-                  >
-                    {c.nombre} <span style={{ color: 'var(--w40)', fontSize: 11 }}>{c.telefono}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={() => { setVentaDiscountType(descuentoVenta?.tipo || 'percent'); setVentaDiscountDraft(descuentoVenta?.valor ? String(descuentoVenta.valor) : ''); setVentaDiscountOpen(true); }}
-              style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'transparent', border: 'none', color: 'var(--marca)', fontSize: 14, fontWeight: 700, cursor: 'pointer', padding: 0 }}
-            >
-              🏷 Aplicar descuento{descuentoVenta?.valor > 0 ? ` (${descuentoVenta.tipo === 'amount' ? `−$${money(descuentoVenta.valor)}` : `−${descuentoVenta.valor}%`})` : ''}
-            </button>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
-            <span style={{ fontSize: 15, color: 'var(--w60)', fontWeight: 600, whiteSpace: 'nowrap' }}>Total a cobrar</span>
-            <span style={{ fontSize: 30, fontWeight: 900, color: 'var(--tinta)', whiteSpace: 'nowrap' }}>$ {money(total)}</span>
-          </div>
-
-          <button
-            type="button"
-            onClick={onCobrar}
-            disabled={loading || carritoVacio || faltaColaborador}
-            style={{ width: '100%', border: 'none', borderRadius: 12, padding: 16, fontSize: 17, fontWeight: 800, cursor: loading || carritoVacio ? 'not-allowed' : 'pointer', background: !loading && !carritoVacio ? 'var(--marca)' : 'rgba(193,85,58,0.25)', color: !loading && !carritoVacio ? 'var(--tinta)' : 'var(--w50)', boxShadow: !loading && !carritoVacio ? '0 6px 20px rgba(193,85,58,0.4)' : 'none' }}
-          >
-            {loading ? 'Procesando…' : `Cobrar $ ${money(total)}`}
-          </button>
-          {!carritoVacio && (
-            <button
-              type="button"
-              onClick={() => setModalDom(true)}
-              style={{ width: '100%', border: '1px solid rgba(251,191,36,0.4)', borderRadius: 12, padding: 13, fontSize: 14, fontWeight: 700, cursor: 'pointer', background: 'rgba(251,191,36,0.08)', color: 'var(--ambar-t)', marginTop: 8 }}
-            >
-              🚚 Agendar a domicilio
-            </button>
-          )}
-        </div>
       </div>
-      </div>
+
+      {fotoGrande && <FotoGrande foto={fotoGrande} onCerrar={() => setFotoGrande(null)} />}
 
       {/* MODAL: Editar precio */}
       {editLinea && editMode === 'price' && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(8,12,24,0.7)', backdropFilter: 'blur(2px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }} onClick={(e) => { if (e.target === e.currentTarget) cerrarModalLinea(); }}>
-          <div style={{ width: '100%', maxWidth: 460, background: 'var(--sup-2)', border: '1px solid var(--w12)', borderRadius: 18, padding: '26px 26px 24px', boxShadow: '0 24px 60px var(--w55)' }}>
+        <div className="pv-velo" style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(8,12,24,0.7)', backdropFilter: 'blur(2px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }} onClick={(e) => { if (e.target === e.currentTarget) cerrarModalLinea(); }}>
+          <div className="pv-ventana" style={{ width: '100%', maxWidth: 460, background: 'var(--sup-2)', border: '1px solid var(--w12)', borderRadius: 18, padding: '26px 26px 24px', boxShadow: '0 24px 60px var(--w55)' }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
               <div>
                 <div style={{ fontSize: 22, fontWeight: 800 }}>Nuevo precio para el producto</div>
@@ -645,8 +562,8 @@ export default function TiendaTienda({
 
       {/* MODAL: Descuento por línea */}
       {editLinea && editMode === 'discount' && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(8,12,24,0.7)', backdropFilter: 'blur(2px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }} onClick={(e) => { if (e.target === e.currentTarget) cerrarModalLinea(); }}>
-          <div style={{ width: '100%', maxWidth: 480, background: 'var(--sup-2)', border: '1px solid var(--w12)', borderRadius: 18, padding: '26px 26px 24px', boxShadow: '0 24px 60px var(--w55)' }}>
+        <div className="pv-velo" style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(8,12,24,0.7)', backdropFilter: 'blur(2px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }} onClick={(e) => { if (e.target === e.currentTarget) cerrarModalLinea(); }}>
+          <div className="pv-ventana" style={{ width: '100%', maxWidth: 480, background: 'var(--sup-2)', border: '1px solid var(--w12)', borderRadius: 18, padding: '26px 26px 24px', boxShadow: '0 24px 60px var(--w55)' }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
               <div style={{ fontSize: 22, fontWeight: 800 }}>Descuento sobre el producto</div>
               <button type="button" onClick={cerrarModalLinea} style={{ flex: 'none', width: 34, height: 34, borderRadius: 10, background: 'var(--w06)', border: 'none', color: 'var(--w60)', fontSize: 18, cursor: 'pointer', lineHeight: 1 }}>✕</button>
@@ -673,8 +590,8 @@ export default function TiendaTienda({
 
       {/* MODAL: Descuento a nivel venta */}
       {ventaDiscountOpen && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(8,12,24,0.7)', backdropFilter: 'blur(2px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }} onClick={(e) => { if (e.target === e.currentTarget) setVentaDiscountOpen(false); }}>
-          <div style={{ width: '100%', maxWidth: 480, background: 'var(--sup-2)', border: '1px solid var(--w12)', borderRadius: 18, padding: '26px 26px 24px', boxShadow: '0 24px 60px var(--w55)' }}>
+        <div className="pv-velo" style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(8,12,24,0.7)', backdropFilter: 'blur(2px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }} onClick={(e) => { if (e.target === e.currentTarget) setVentaDiscountOpen(false); }}>
+          <div className="pv-ventana" style={{ width: '100%', maxWidth: 480, background: 'var(--sup-2)', border: '1px solid var(--w12)', borderRadius: 18, padding: '26px 26px 24px', boxShadow: '0 24px 60px var(--w55)' }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
               <div>
                 <div style={{ fontSize: 22, fontWeight: 800 }}>Descuento sobre la venta</div>
@@ -699,8 +616,8 @@ export default function TiendaTienda({
       {/* MODAL: Agendar domicilio externo */}
       {modalDom && (
         <div onClick={e => { if (e.target === e.currentTarget) setModalDom(false) }}
-          style={{ position: 'fixed', inset: 0, zIndex: 70, background: 'rgba(8,12,24,0.82)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ width: '100%', maxWidth: 500, background: 'var(--sup-2)', border: '1px solid rgba(251,191,36,0.25)', borderRadius: 20, padding: 24, maxHeight: '92vh', overflowY: 'auto', boxShadow: '0 30px 70px var(--w70)' }}>
+          className="pv-velo" style={{ position: 'fixed', inset: 0, zIndex: 70, background: 'rgba(8,12,24,0.82)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div className="pv-ventana" style={{ width: '100%', maxWidth: 500, background: 'var(--sup-2)', border: '1px solid rgba(251,191,36,0.25)', borderRadius: 20, padding: 24, maxHeight: '92vh', overflowY: 'auto', boxShadow: '0 30px 70px var(--w70)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <div>
                 <div style={{ fontSize: 20, fontWeight: 800 }}>🚚 Agendar a domicilio</div>

@@ -6,6 +6,7 @@
 .pv, .pv-velo { --pv-suave: #63564a; }
 .pv {
   min-height: 100vh;
+  overflow-x: clip;
   padding: 22px 22px 84px;
   color: var(--tinta);
   background:
@@ -40,15 +41,28 @@
 .pv-cab-titulo { display: flex; align-items: center; gap: 14px; }
 .pv-cab-titulo h1 { font-size: 28px; line-height: 1.1; font-weight: 800; letter-spacing: -0.7px; }
 .pv-chapo { height: 80px; width: auto; flex: none; filter: drop-shadow(0 6px 8px rgba(120,80,50,0.22)); }
-.pv-tabs { display: flex; gap: 4px; padding: 5px; border-radius: 999px; }
-.pv-tab { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 16px;
+.pv-tabs { position: relative; display: flex; gap: 4px; padding: 5px; border-radius: 999px; }
+.pv-tab { position: relative; transition: color 0.25s; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 16px;
   border-radius: 999px; font-size: 15px; font-weight: 600; color: var(--tinta); cursor: pointer; white-space: nowrap; }
-.pv-tab:hover { background: rgba(255,255,255,0.7); }
-.pv-tab[aria-pressed='true'], .pv-btn {
+.pv-tab:not([aria-pressed='true']):hover { background: rgba(255,255,255,0.7); }
+.pv-tab[aria-pressed='true'] { color: #fff; font-weight: 800; }
+.pv-gota { position: absolute; left: 0; top: 5px; bottom: 5px; border-radius: 999px; transition: transform 0.45s cubic-bezier(0.3, 1.35, 0.5, 1), width 0.35s ease; }
+.pv-gota, .pv-btn {
   color: #fff; font-weight: 800; background: linear-gradient(180deg, #b04a30, #983c26);
   box-shadow: 0 8px 18px rgba(120,60,40,0.24), inset 0 1.5px 0 rgba(255,255,255,0.45);
 }
 .pv-cab-turno { display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 1.35; }
+
+/* Cambio de sección. Se anima cada tarjeta y no el contenedor: con opacidad en
+   el contenedor el vidrio de adentro pierde el fondo mientras dura. */
+@keyframes pv-entra { from { opacity: 0; transform: translate(calc(var(--lado, 0) * 70px), 12px) scale(0.985); } }
+.pv-entra .pv-vidrio { animation: pv-entra 0.42s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
+.pv-entra .pv-lado .pv-vidrio { animation-delay: 0.07s; }
+.pv-titulo { animation: pv-entra 0.35s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .pv-gota { transition: none; }
+  .pv-entra .pv-vidrio, .pv-titulo { animation: none; }
+}
 
 /* Botones */
 .pv-btn, .pv-claro { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 0 18px;

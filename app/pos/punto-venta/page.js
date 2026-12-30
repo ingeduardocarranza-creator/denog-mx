@@ -9,7 +9,7 @@ import ResumenDomicilio from '../../components/domicilios/ResumenDomicilio'
 import CamposRutaDomicilio from '../../components/domicilios/CamposRutaDomicilio';
 import EncargosEntrega from '../../components/pos/EncargosEntrega';
 import VentanaCobro, { CabezaCobro, Cambio, CampoDinero, Metodos, Ventana } from '../../components/pos/VentanaCobro';
-import EncabezadoPos, { AvisosPos } from '../../components/pos/EncabezadoPos';
+import EncabezadoPos, { AvisosPos, SeccionPos } from '../../components/pos/EncabezadoPos';
 import { calcularCuentaEntrega, indicePrimerBloqueCobrable } from '../../../lib/pos/cuentaEntrega';
 import { calcularTotalesCarrito, evaluarDescuento } from '../../../lib/pos/tiendaUtils';
 import PantallaClienteEnlace from '../../components/pos/PantallaClienteEnlace';
@@ -1043,6 +1043,7 @@ const horariosDelDia = (f) => {
 
             <AvisosPos mensaje={mensaje} ticketListo={ticketListo} envio={envioTicketEstado} onEnviar={enviarWhatsApp} />
 
+            <SeccionPos modo={modo}>
             {modo === 'modo1' && (
               <EncargosEntrega
                 clienteSeleccionado={clienteSeleccionado}
@@ -1346,6 +1347,7 @@ const horariosDelDia = (f) => {
             )}
             </div>
             )}
+            </SeccionPos>
           </div>
         </div>
       )}

@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import TiendaTienda from '../../components/pos/TiendaTienda';
 import EncargosEntrega from '../../components/pos/EncargosEntrega';
 import VentanaCobro from '../../components/pos/VentanaCobro';
-import EncabezadoPos, { AvisosPos } from '../../components/pos/EncabezadoPos';
+import EncabezadoPos, { AvisosPos, SeccionPos } from '../../components/pos/EncabezadoPos';
 import { calcularCuentaEntrega, indicePrimerBloqueCobrable } from '../../../lib/pos/cuentaEntrega';
 import { calcularTotalesCarrito, evaluarDescuento } from '../../../lib/pos/tiendaUtils';
 import TransferenciasPorAplicar from '../../components/cobro/TransferenciasPorAplicar';
@@ -533,6 +533,7 @@ export default function PuntoDeVenta() {
           />
         )}
 
+        <SeccionPos modo={modo}>
         {modo === 'modo1' && (
           <EncargosEntrega
             clienteSeleccionado={clienteSeleccionado}
@@ -590,6 +591,7 @@ export default function PuntoDeVenta() {
             }}
           />
         )}
+        </SeccionPos>
 
       </div>
     </div>

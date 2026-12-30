@@ -1,6 +1,7 @@
 'use client';
 
 import './vidrio.css';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Package, Store, Truck, Wallet } from 'lucide-react';
 import Chapo from './Chapo';
 
@@ -10,23 +11,51 @@ const SECCIONES = {
   modo3: { nombre: 'Domicilio', Icono: Truck, desc: 'Pedidos a casa del cliente' },
 };
 
+// El contenido de la sección entra desde el lado de la pestaña que se tocó.
+export function SeccionPos({ modo, children }) {
+  const [previo, setPrevio] = useState(modo);
+  const [lado, setLado] = useState(0);
+  if (modo !== previo) {
+    setPrevio(modo);
+    setLado(modo > previo ? 1 : -1);
+  }
+  return <div key={modo} className="pv-entra" style={{ '--lado': lado }}>{children}</div>;
+}
+
 // Encabezado del punto de venta, el mismo para admin y colaboradores. El
 // "estás en" se queda porque sirve para saber en qué sección se está cobrando.
 // `badges` = { modo3: 2 } pinta un contador junto al nombre de la pestaña.
 export default function EncabezadoPos({ modo, modos, onModo, quien, detalle, badges = {}, onSalir }) {
   const { nombre, desc } = SECCIONES[modo];
+
+  // La gota terracota que se desliza de una pestaña a otra. Se mide porque cada
+  // pestaña tiene su ancho, y cambia con el contador y el tamaño de pantalla.
+  const tabs = useRef(null);
+  const gota = useRef(null);
+  useLayoutEffect(() => {
+    const colocar = () => {
+      const activa = tabs.current.querySelector('[aria-pressed="true"]');
+      gota.current.style.width = `${activa.offsetWidth}px`;
+      gota.current.style.transform = `translateX(${activa.offsetLeft}px)`;
+    };
+    colocar();
+    const obs = new ResizeObserver(colocar);
+    tabs.current.querySelectorAll('button').forEach((b) => obs.observe(b));
+    return () => obs.disconnect();
+  }, [modo]);
   return (
     <header className="pv-vidrio pv-cab">
       <div className="pv-cab-titulo">
         <Chapo className="pv-chapo" pose="corre" />
-        <div>
+        <div key={modo} className="pv-titulo">
           <div className="pv-suave" style={{ fontSize: 13, fontWeight: 600 }}>Punto de venta · estás en</div>
           <h1>{nombre}</h1>
           <div className="pv-suave" style={{ fontSize: 13, marginTop: 2 }}>{desc}</div>
         </div>
       </div>
 
-      <nav className="pv-vidrio pv-tabs" aria-label="Secciones">
+      <nav className="pv-vidrio pv-tabs" aria-label="Secciones" ref={tabs}>
+        <span className="pv-gota" ref={gota} aria-hidden />
         {modos.map((m) => {
           const { nombre: n, Icono } = SECCIONES[m];
           return (

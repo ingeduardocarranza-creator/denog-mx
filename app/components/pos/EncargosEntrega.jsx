@@ -2,10 +2,11 @@
 
 import { useMemo, useState } from 'react';
 import FotoPedido from '../FotoPedido';
+import { BOLSAS, TarjetaBolsa, TarjetaFragil, TarjetaPiezas, VentanaFragil } from './TarjetasPedido';
 import { crearLineaCatalogo, crearLineaMonto, calcularTotalesCarrito } from '../../../lib/pos/tiendaUtils';
 import Foto from './ProductoFoto';
 import DescuentoForm from './DescuentoForm';
-import { AlertTriangle, Check, Lock, Minus, MoreVertical, Plus, Search, ShoppingBag } from 'lucide-react';
+import { AlertTriangle, Check, Lock, Minus, MoreVertical, Plus, Search } from 'lucide-react';
 import { calcularCuentaEntrega, indicePrimerBloqueCobrable } from '../../../lib/pos/cuentaEntrega';
 
 const money = (n) => (Number(n) || 0).toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -20,12 +21,6 @@ const formatearFechaCorta = (fecha) => {
   if (!fecha) return '';
   const d = new Date(fecha);
   return `${d.getDate()} ${MESES[d.getMonth()]} ${d.getFullYear()}`;
-};
-
-const TIPO_EMPAQUE = {
-  chico:   { label: 'Chico',   sub: 'bolsa blanca o cartón' },
-  mediano: { label: 'Mediano', sub: 'bolsa blanca' },
-  grande:  { label: 'Grande',  sub: 'bolsa TJ Maxx' },
 };
 
 const iniciales = (nombre) =>
@@ -75,29 +70,21 @@ export default function EncargosEntrega({
   const bloquesCobrables = bloquesEntregas.filter((b) => !b.bloqueada);
   const hayBloqueadas = bloquesEntregas.length > bloquesCobrables.length;
 
-  const totalPiezasFragilEncargo = bloquesCobrables.reduce(
-    (sum, b) =>
-      sum +
-      b.pedidos
-        .filter((p) => p.apartado_fragil && productosSeleccionados[p.id])
-        .reduce((s, p) => s + (Number(p.cantidad) || 1), 0),
-    0
-  );
-  const totalPiezasFragilMercadito = pedidosMercadito
-    .filter((pm) => mercaditoSeleccionado[pm.id])
-    .reduce(
-      (sum, pm) =>
-        sum +
-        (pm.items || [])
-          .filter((it) => it.apartado_fragil)
-          .reduce((s, it) => s + (Number(it.cantidad) || 1), 0),
-      0
-    );
-  const totalPiezasFragil = totalPiezasFragilEncargo + totalPiezasFragilMercadito;
+  // Lo frágil que se lleva ahora, de encargos y de Mercadito.
+  const fragiles = [
+    ...bloquesCobrables.flatMap((b) => b.pedidos)
+      .filter((p) => p.apartado_fragil && productosSeleccionados[p.id])
+      .map((p) => ({ id: p.id, nombre: p.descripcion, url: p.imagen_url_firmada, cantidad: Number(p.cantidad) || 1 })),
+    ...pedidosMercadito.filter((pm) => mercaditoSeleccionado[pm.id]).flatMap((pm) => (pm.items || [])
+      .map((it, i) => ({ id: `${pm.id}-${i}`, nombre: it.nombre, url: it.imagen_url, cantidad: Number(it.cantidad) || 1, fragil: it.apartado_fragil }))
+      .filter((it) => it.fragil)),
+  ];
+  const totalPiezasFragil = fragiles.reduce((s, a) => s + a.cantidad, 0);
+  // Cliente al que se le está revisando lo frágil: si el lector cambia de
+  // cliente con la ventana abierta, se cierra sola.
+  const [revisando, setRevisando] = useState(null);
 
-  const tipoEmpaquePrincipal = bloquesCobrables
-    .flatMap((b) => b.pedidos)
-    .find((p) => p.tipo_empaque)?.tipo_empaque || null;
+  const bolsas = Object.keys(BOLSAS).filter((t) => bloquesCobrables.some((b) => b.pedidos.some((p) => p.tipo_empaque === t)));
 
   const totalPiezas = bloquesCobrables.reduce(
     (sum, b) =>
@@ -291,37 +278,23 @@ export default function EncargosEntrega({
                 </div>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-                {tipoEmpaquePrincipal && (
-                  <span className="pv-pildora">
-                    <ShoppingBag size={16} aria-hidden />
-                    {TIPO_EMPAQUE[tipoEmpaquePrincipal].label}, {TIPO_EMPAQUE[tipoEmpaquePrincipal].sub}
-                  </span>
-                )}
                 <button type="button" className="pv-claro" onClick={onCambiarCliente}>Cambiar</button>
               </div>
             </>
           )}
         </section>
 
-        {/* Conteo y entregas, en una sola tarjeta */}
-        {(bloquesEntregas.length > 0 || totalPiezasFragil > 0) && (
-          <section className="pv-vidrio" style={{ overflow: 'hidden' }}>
-            <div className="pv-linea" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '14px 20px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                <div className="tabular-nums" style={{ fontSize: 46, lineHeight: 1, fontWeight: 800, letterSpacing: -2, color: '#98391f' }}>{totalPiezas}</div>
-                <div>
-                  <div style={{ fontSize: 16, fontWeight: 800 }}>{totalPiezas === 1 ? 'pieza' : 'piezas'} {pedidosMercadito.length > 0 ? 'de su encargo' : 'a entregar'}</div>
-                  <div className="pv-suave" style={{ fontSize: 13.5 }}>Cuenta las piezas de la bolsa y confirma que coincidan</div>
-                </div>
-              </div>
-              {totalPiezasFragil > 0 && (
-                <span className="pv-pildora pv-alerta" style={{ fontSize: 14.5, fontWeight: 800, padding: '9px 15px' }}>
-                  <AlertTriangle size={18} aria-hidden />
-                  {totalPiezasFragil} {totalPiezasFragil > 1 ? 'piezas frágiles' : 'pieza frágil'}, con cuidado
-                </span>
-              )}
-            </div>
+        {/* Piezas, bolsa y frágil: lo que se revisa antes de entregar */}
+        {(totalPiezas > 0 || bolsas.length > 0 || totalPiezasFragil > 0) && (
+          <div className="pv-tarjetas">
+            {totalPiezas > 0 && <TarjetaPiezas total={totalPiezas} titulo={`${totalPiezas === 1 ? 'pieza' : 'piezas'} ${pedidosMercadito.length > 0 ? 'de su encargo' : 'a entregar'}`} />}
+            {bolsas.length > 0 && <TarjetaBolsa tipos={bolsas} />}
+            {totalPiezasFragil > 0 && <TarjetaFragil articulos={fragiles} total={totalPiezasFragil} />}
+          </div>
+        )}
 
+        {bloquesEntregas.length > 0 && (
+          <section className="pv-vidrio" style={{ overflow: 'hidden' }}>
             {bloquesEntregas.map((bloque, idx) => {
               // Una entrega que todavía no llega a tienda se muestra —para que
               // el colaborador sepa que el encargo existe— pero no se puede
@@ -334,7 +307,7 @@ export default function EncargosEntrega({
               const anticiposDeEsteBloque = bloqueada
                 ? listaAnticipos.filter((ant) => ant.entrega_id === bloque.entrega.id)
                 : [];
-              const empaque = TIPO_EMPAQUE[bloque.pedidos.find((p) => p.tipo_empaque)?.tipo_empaque];
+              const empaque = BOLSAS[bloque.pedidos.find((p) => p.tipo_empaque)?.tipo_empaque];
 
               return (
                 <div key={bloque.entrega.id} style={idx > 0 ? { borderTop: '6px solid rgba(193,85,58,0.08)' } : undefined}>
@@ -520,7 +493,7 @@ export default function EncargosEntrega({
       {/* DERECHA: el total arriba, siempre a la vista */}
       <div className="pv-col pv-lado">
         <section className="pv-vidrio pv-caja">
-          <img className="pv-asoma" src="/assets/chapo/chapo-habla.webp" alt="" />
+          <img className="pv-asoma" src="/assets/chapo/chapo-parado.webp" alt="" />
           {bloquesCobrables.length > 0 && bloquesEntregas.map((b, idx) => {
             const c = cuentas[idx];
             const deAntes = c.neto - c.ahora;
@@ -550,7 +523,7 @@ export default function EncargosEntrega({
               <div style={{ fontWeight: 600, fontSize: 13.5 }}>Su encargo está en una entrega que aún no llega a tienda.</div>
             </div>
           ) : (
-            <button type="button" className="pv-btn pv-cobrar" onClick={onCobrar} disabled={loading || !clienteSeleccionado}>
+            <button type="button" className="pv-btn pv-cobrar" onClick={() => (totalPiezasFragil > 0 ? setRevisando(clienteSeleccionado.id) : onCobrar())} disabled={loading || !clienteSeleccionado}>
               {loading ? 'Procesando…' : !clienteSeleccionado ? 'Elige un cliente' : total === 0 ? 'Marcar como entregado' : `Cobrar $${money(total)}`}
             </button>
           )}
@@ -637,6 +610,17 @@ export default function EncargosEntrega({
           ))}
         </section>
       </div>
+
+      {revisando && revisando === clienteSeleccionado?.id && totalPiezasFragil > 0 && (
+        <VentanaFragil
+          articulos={fragiles}
+          total={totalPiezasFragil}
+          cliente={clienteSeleccionado.nombre}
+          siguiente={total === 0 ? 'entregar' : 'cobrar'}
+          onAceptar={() => { setRevisando(null); onCobrar(); }}
+          onCerrar={() => setRevisando(null)}
+        />
+      )}
 
       {/* MODAL: Editar precio */}
       {editLinea && editMode === 'price' && (

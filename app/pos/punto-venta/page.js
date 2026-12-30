@@ -8,6 +8,7 @@ import ListaPreparacion from '../../components/domicilios/ListaPreparacion'
 import ResumenDomicilio from '../../components/domicilios/ResumenDomicilio'
 import CamposRutaDomicilio from '../../components/domicilios/CamposRutaDomicilio';
 import EncargosEntrega from '../../components/pos/EncargosEntrega';
+import VentanaCobro, { CabezaCobro, Cambio, CampoDinero, Metodos, Ventana } from '../../components/pos/VentanaCobro';
 import EncabezadoPos, { AvisosPos } from '../../components/pos/EncabezadoPos';
 import { calcularCuentaEntrega, indicePrimerBloqueCobrable } from '../../../lib/pos/cuentaEntrega';
 import { calcularTotalesCarrito, evaluarDescuento } from '../../../lib/pos/tiendaUtils';
@@ -110,12 +111,7 @@ export default function PuntoDeVenta() {
   const [autorizadoDescuentoPor, setAutorizadoDescuentoPor] = useState('');
   const [clienteTienda, setClienteTienda] = useState(null);
   const [mostrarModalCobro, setMostrarModalCobro] = useState(false);
-  const [modalMetodo1, setModalMetodo1] = useState('Efectivo');
-  const [modalMonto1, setModalMonto1] = useState('');
-  const [modalRecibido, setModalRecibido] = useState('');
-  const [modalRecibidoSplit, setModalRecibidoSplit] = useState('');
-  const [modalDosMetodos, setModalDosMetodos] = useState(false);
-  const [modalMetodo2, setModalMetodo2] = useState('Transferencia');
+  const [recibidoCobro, setRecibidoCobro] = useState(0);
 
   useEffect(() => {
     const datos = localStorage.getItem('cliente')
@@ -553,12 +549,6 @@ const horariosDelDia = (f) => {
     setProductosSeleccionados({});
     setCarritoEncargoTienda([]);
     setBusquedaCliente('');
-    setModalMonto1('');
-    setModalDosMetodos(false);
-    setModalMetodo1('Efectivo');
-    setModalMetodo2('Transferencia');
-    setModalRecibido('');
-    setModalRecibidoSplit('');
     setMensaje({ tipo: '', texto: '' });
     setTicketListo(null);
   };
@@ -579,8 +569,6 @@ const horariosDelDia = (f) => {
     setClienteSeleccionado(cliente);
     setBusquedaCliente('');
     setCarritoEncargoTienda([]);
-    setModalMonto1('');
-    setModalDosMetodos(false);
     setTicketListo(null);
 
     const res = await fetch(`/api/punto-venta/cliente?cliente_id=${cliente.id}`).then(r => r.json());
@@ -785,12 +773,6 @@ const horariosDelDia = (f) => {
       setAutorizadoDescuentoPor('');
       setClienteTienda(null);
       setMostrarModalCobro(false);
-      setModalMonto1('');
-      setModalRecibido('');
-      setModalRecibidoSplit('');
-      setModalDosMetodos(false);
-      setModalMetodo1('Efectivo');
-      setModalMetodo2('Transferencia');
     } catch (err) {
       setMensaje({ tipo: 'error', texto: err?.message || 'Error de conexión.' });
     } finally {
@@ -864,197 +846,26 @@ const horariosDelDia = (f) => {
     return n || t;
   }) : [];
 
-  const renderModalCobroPOS = () => {
-    if (!mostrarModalCobro) return null
-    const tipoLabel = modo === 'modo1' ? 'Encargo' : 'Tienda'
-    const nombreCliente = modo === 'modo1' ? clienteSeleccionado?.nombre : 'Tienda'
-    const fmtP = (n) => `$${(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 0 })}`
-    return (
-      <div onClick={e => { if (e.target === e.currentTarget) setMostrarModalCobro(false) }}
-        className="pv-velo" style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-        <div className="pv-ventana" style={{ padding: 24, width: '100%', maxWidth: 420, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 30px 70px var(--w70)' }}>
+  const renderModalCobroPOS = () => mostrarModalCobro && (
+    <VentanaCobro
+      sobre={modo === 'modo1' ? 'Cobro de encargo' : 'Cobro de tienda'}
+      nombre={(modo === 'modo1' ? clienteSeleccionado : clienteTienda)?.nombre || 'Venta de tienda'}
+      total={totalGeneral}
+      descuento={descuentoInfo}
+      autoriza={autorizadoDescuentoPor}
+      setAutoriza={setAutorizadoDescuentoPor}
+      loading={loading}
+      onRecibido={setRecibidoCobro}
+      onCerrar={() => setMostrarModalCobro(false)}
+      onConfirmar={async (pago) => { await procesarCobroFinal(pago); setMostrarModalCobro(false); }}
+    />
+  );
 
-          {/* Header */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 }}>
-            <div>
-              <div style={{ color: 'var(--w40)', fontSize: 10, textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 4 }}>Cobro · {tipoLabel}</div>
-              <div style={{ color: 'var(--tinta)', fontSize: 18, fontWeight: 800 }}>{nombreCliente}</div>
-              <div style={{ color: 'var(--tinta)', fontSize: 44, fontWeight: 900, fontVariantNumeric: 'tabular-nums', lineHeight: 1.1, marginTop: 6 }}>{fmtP(totalGeneral)}</div>
-            </div>
-            <button onClick={() => setMostrarModalCobro(false)}
-              style={{ background: 'var(--w06)', border: '1px solid var(--w10)', borderRadius: 10, width: 36, height: 36, color: 'var(--w50)', fontSize: 18, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 4 }}>
-              ✕
-            </button>
-          </div>
-
-          {/* Toggle un pago / dividido */}
-          <div className="grid grid-cols-2 gap-1.5 bg-gray-950 p-1.5 rounded-2xl border border-gray-800 mb-5">
-            <button type="button" onClick={() => setModalDosMetodos(false)}
-              className={`py-3 rounded-xl text-sm font-bold transition-all ${!modalDosMetodos ? 'sobre-color' : 'text-gray-400'}`} style={!modalDosMetodos ? { background: 'var(--verde)' } : undefined}>💳 Un solo pago</button>
-            <button type="button" onClick={() => setModalDosMetodos(true)}
-              className={`py-3 rounded-xl text-sm font-bold transition-all ${modalDosMetodos ? 'sobre-color' : 'text-gray-400'}`} style={modalDosMetodos ? { background: 'var(--verde)' } : undefined}>✂️ Pago dividido</button>
-          </div>
-
-          {/* ===== UN SOLO PAGO ===== */}
-          {!modalDosMetodos && (
-            <div className="flex flex-col gap-4">
-              <span className="text-[11px] font-bold tracking-widest text-gray-400 uppercase">¿Con qué paga?</span>
-              <div className="grid grid-cols-3 gap-2.5">
-                {['Efectivo','Transferencia','Terminal'].map((m) => (
-                  <button key={m} type="button" onClick={() => setModalMetodo1(m)}
-                    className={`flex flex-col items-center gap-1.5 py-4 rounded-2xl border-2 transition-all ${modalMetodo1 === m ? METODOS[m].ring : 'border-gray-700 bg-gray-900'}`}>
-                    <span className="text-2xl">{METODOS[m].icon}</span>
-                    <span className={`text-[13px] font-bold ${modalMetodo1 === m ? 'text-white' : 'text-gray-400'}`}>{m}</span>
-                  </button>
-                ))}
-              </div>
-
-              {modalMetodo1 === 'Efectivo' ? (
-                <div className="flex flex-col gap-3">
-                  <span className="text-[11px] font-bold tracking-widest text-gray-400 uppercase">¿Con cuánto paga?</span>
-                  <div className="flex items-center gap-3 h-15 px-4 rounded-2xl bg-gray-950 border-2 border-green-500 ring-4 ring-green-500/10">
-                    <span className="text-xl font-bold text-green-500">$</span>
-                    <input type="text" inputMode="numeric" value={modalRecibido}
-                      onChange={(e) => setModalRecibido(e.target.value.replace(/[^0-9]/g,''))}
-                      placeholder="0" className="flex-1 bg-transparent outline-none text-white text-2xl font-bold" />
-                  </div>
-                  <div className="grid grid-cols-4 gap-2">
-                    {chipsDe(total).map((v, i) => (
-                      <button key={v} type="button" onClick={() => setModalRecibido(String(v))}
-                        className={`py-2.5 rounded-xl text-xs font-bold border transition-all ${Number(modalRecibido) === v ? 'border-green-500 bg-green-500/10 text-green-400' : 'border-gray-700 bg-gray-950 text-gray-400'}`}>
-                        {i === 0 ? 'Exacto' : money(v)}
-                      </button>
-                    ))}
-                  </div>
-                  <div className={`flex flex-col gap-0.5 px-5 py-4 rounded-2xl border ${recibido === 0 ? 'border-dashed border-gray-700 bg-gray-950' : cambio >= 0 ? 'border-green-500 bg-green-500/10' : 'border-red-500 bg-red-500/10'}`}>
-                    <span className={`text-[11px] font-bold tracking-widest uppercase ${cambio >= 0 ? 'text-green-400/80' : 'text-red-400/90'}`}>{recibido === 0 ? 'Cambio a entregar' : cambio >= 0 ? 'Cambio a entregar' : 'Falta dinero'}</span>
-                    <span className={`text-3xl font-extrabold ${recibido === 0 ? 'text-gray-600' : cambio >= 0 ? 'text-green-400' : 'text-red-400'}`}>{recibido === 0 ? '—' : money(Math.abs(cambio))}</span>
-                  </div>
-                </div>
-              ) : (
-                <div className={`flex items-center gap-3 px-4 py-4 rounded-2xl border ${METODOS[modalMetodo1].ring}`}>
-                  <span className="text-xl">{METODOS[modalMetodo1].icon}</span>
-                  <span className="text-sm text-gray-200">Se cobra <b className="text-white">{money(total)}</b> por {modalMetodo1}. No hay cambio.</span>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ===== PAGO DIVIDIDO ===== */}
-          {modalDosMetodos && (
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-col gap-2">
-                <span className="text-[11px] font-bold tracking-widest text-gray-400 uppercase">1 · Primer método — escribe cuánto</span>
-                <div className="grid grid-cols-3 gap-2">
-                  {['Efectivo','Transferencia','Terminal'].map((m) => (
-                    <button key={m} type="button" onClick={() => { setModalMetodo1(m); if (modalMetodo2 === m) setModalMetodo2(['Efectivo','Transferencia','Terminal'].find(x => x !== m)); }}
-                      className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl border-2 text-xs font-bold transition-all ${modalMetodo1 === m ? METODOS[m].ring + ' text-white' : 'border-gray-700 bg-gray-900 text-gray-400'}`}>
-                      <span className="text-base">{METODOS[m].icon}</span>{m}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex items-center gap-2.5 h-13 px-4 rounded-xl bg-gray-950 border-2 border-gray-600">
-                  <span className="text-lg font-bold text-gray-300">$</span>
-                  <input type="text" inputMode="numeric" value={modalMonto1}
-                    onChange={(e) => setModalMonto1(e.target.value.replace(/[^0-9]/g,''))}
-                    placeholder="0" className="flex-1 bg-transparent outline-none text-white text-xl font-bold" />
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <span className="text-[11px] font-bold tracking-widest text-gray-400 uppercase">2 · Segundo método — se completa solo</span>
-                <div className="grid grid-cols-3 gap-2">
-                  {['Efectivo','Transferencia','Terminal'].filter(m => m !== modalMetodo1).map((m) => (
-                    <button key={m} type="button" onClick={() => setModalMetodo2(m)}
-                      className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl border-2 text-xs font-bold transition-all ${modalMetodo2 === m ? METODOS[m].ring + ' text-white' : 'border-gray-700 bg-gray-900 text-gray-400'}`}>
-                      <span className="text-base">{METODOS[m].icon}</span>{m}
-                    </button>
-                  ))}
-                </div>
-                <div className={`flex items-center justify-between px-4 py-3.5 rounded-xl border ${METODOS[modalMetodo2]?.ring || 'border-gray-700'}`}>
-                  <span className="text-sm text-gray-200">Va en {modalMetodo2}:</span>
-                  <span className={`text-xl font-bold ${METODOS[modalMetodo2]?.text || 'text-gray-300'}`}>{money(resto)}</span>
-                </div>
-              </div>
-
-              {/* Efectivo dentro del dividido → cambio de esa parte */}
-              {efectivoEnSplit !== null && (
-                <div className="flex flex-col gap-2.5 p-3.5 rounded-2xl bg-green-500/5 border border-green-500/30">
-                  <span className="text-[11px] font-bold tracking-wider text-green-300 uppercase">💵 Efectivo · su parte es {money(efectivoEnSplit)}</span>
-                  <div className="flex items-center gap-2.5 h-13 px-4 rounded-xl bg-gray-950 border-2 border-green-500">
-                    <span className="text-lg font-bold text-green-500">$</span>
-                    <input type="text" inputMode="numeric" value={modalRecibidoSplit}
-                      onChange={(e) => setModalRecibidoSplit(e.target.value.replace(/[^0-9]/g,''))}
-                      placeholder="¿con cuánto paga?" className="flex-1 bg-transparent outline-none text-white text-xl font-bold" />
-                  </div>
-                  <div className="grid grid-cols-4 gap-2">
-                    {chipsDe(efectivoEnSplit).map((v, i) => (
-                      <button key={v} type="button" onClick={() => setModalRecibidoSplit(String(v))}
-                        className={`py-2 rounded-lg text-xs font-bold border transition-all ${Number(modalRecibidoSplit) === v ? 'border-green-500 bg-green-500/10 text-green-400' : 'border-gray-700 bg-gray-950 text-gray-400'}`}>
-                        {i === 0 ? 'Exacto' : money(v)}
-                      </button>
-                    ))}
-                  </div>
-                  <div className={`flex flex-col px-4 py-3 rounded-xl border ${recSplit === 0 ? 'border-dashed border-gray-700 bg-gray-950' : cambioSplit >= 0 ? 'border-green-500 bg-green-500/10' : 'border-red-500 bg-red-500/10'}`}>
-                    <span className={`text-[10px] font-bold tracking-wider uppercase ${cambioSplit >= 0 ? 'text-green-400/80' : 'text-red-400/90'}`}>{cambioSplit >= 0 ? 'Cambio a entregar' : 'Falta en efectivo'}</span>
-                    <span className={`text-2xl font-extrabold ${recSplit === 0 ? 'text-gray-600' : cambioSplit >= 0 ? 'text-green-400' : 'text-red-400'}`}>{recSplit === 0 ? '—' : money(Math.abs(cambioSplit))}</span>
-                  </div>
-                </div>
-              )}
-
-              {/* Barra de cuadre */}
-              <div className="flex flex-col gap-2">
-                <div className="h-3 rounded-full bg-gray-950 border border-gray-800 overflow-hidden flex">
-                  <div style={{ width: `${Math.max(0, Math.min(100, (monto1/total)*100))}%` }} className="bg-green-500 transition-all" />
-                  <div className="flex-1 bg-[#c1553a] transition-all" />
-                </div>
-                <span className={`text-xs font-bold ${puedeConfirmar ? 'text-green-400' : 'text-gray-400'}`}>{puedeConfirmar ? `✓ Suma exacta ${money(total)}` : `Escribe un monto menor a ${money(total)}`}</span>
-              </div>
-            </div>
-          )}
-
-          {/* Descuento grande: pide quién autoriza, no bloquea el resto del
-              cobro — solo hace falta el nombre para poder confirmar. */}
-          {descuentoInfo.esGrande && (
-            <div className="flex flex-col gap-2 mt-4 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30">
-              <span className="text-[11px] font-bold tracking-wider text-amber-300 uppercase">
-                ⚠ Descuento grande ({Math.round(descuentoInfo.descuentoPct * 100)}% · {money(descuentoInfo.descuentoTotal)}) — ¿quién lo autoriza?
-              </span>
-              <input type="text" value={autorizadoDescuentoPor}
-                onChange={e => setAutorizadoDescuentoPor(e.target.value)}
-                placeholder="Nombre de quien autoriza"
-                className="h-11 px-3.5 rounded-xl bg-gray-950 border-2 border-amber-500/50 outline-none text-white text-sm" />
-            </div>
-          )}
-
-          {/* Resumen + confirmar */}
-          <div className="flex flex-col gap-2.5 mt-5">
-            <div className={`px-4 py-2.5 rounded-xl text-center text-[13px] font-semibold border ${puedeConfirmar ? 'bg-green-500/10 text-green-300 border-green-500/30' : 'bg-red-500/5 text-red-300 border-red-500/30'}`}>
-              {puedeConfirmar
-                ? (!modalDosMetodos
-                    ? (modalMetodo1 === 'Efectivo' ? `Recibes ${money(recibido)} · devuelves ${money(cambio)} de cambio.` : `Cobras ${money(total)} por ${modalMetodo1}.`)
-                    : `${money(monto1)} ${modalMetodo1} + ${money(resto)} ${modalMetodo2}${efectivoEnSplit !== null && cambioSplit > 0 ? ` · cambio ${money(cambioSplit)}` : ''}.`)
-                : (motivo || 'Completa los datos para cobrar.')}
-            </div>
-            <button type="button" disabled={!puedeConfirmar || loading}
-              onClick={async () => {
-                await procesarCobroFinal({
-                  metodo1: modalMetodo1,
-                  monto1: modalDosMetodos ? monto1 : total,
-                  metodo2: modalDosMetodos ? modalMetodo2 : null,
-                  monto2: modalDosMetodos ? resto : 0
-                })
-                setMostrarModalCobro(false)
-              }}
-              className={`h-15 rounded-2xl font-extrabold text-lg flex items-center justify-center gap-2.5 transition-all ${puedeConfirmar && !loading ? 'bg-gradient-to-b from-green-500 to-green-600 sobre-color shadow-lg shadow-green-500/30' : 'bg-gray-800 text-gray-500 cursor-not-allowed'}`}>
-              {loading ? 'Procesando...' : `✅ ${puedeConfirmar ? `Confirmar cobro · ${money(total)}` : 'Confirmar cobro'}`}
-            </button>
-          </div>
-
-        </div>
-      </div>
-    )
-  }
+  const renglonDom = (a, b, color, key) => (
+    <div key={key} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 14.5, color, fontWeight: color ? 700 : 500 }}>
+      <span>{a}</span><span className="tabular-nums" style={{ whiteSpace: 'nowrap' }}>{b}</span>
+    </div>
+  )
 
   const renderModalCobroDomicilio = () => {
     if (!cobrandoDomicilio) return null
@@ -1062,174 +873,68 @@ const horariosDelDia = (f) => {
     if (!d) return null
     const totalAPagar = getTotalAPagarDom(d)
     return (
-          <div onClick={e => { if (e.target === e.currentTarget) setCobrandoDomicilio(null) }}
-            className="pv-velo" style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-            <div className="pv-ventana" style={{ padding: 24, width: '100%', maxWidth: 480, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 30px 70px var(--w70)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-                <div>
-                  <div style={{ color: 'var(--w40)', fontSize: 10, textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 4 }}>Cobro · domicilio</div>
-                  <div style={{ color: 'var(--tinta)', fontSize: 20, fontWeight: 800 }}>{d.clientes?.nombre}</div>
-                  <div style={{ color: 'var(--w30)', fontSize: 11, marginTop: 2 }}>📅 {formatearFecha(d.fecha_preferida)} · 🕐 {d.horario}</div>
-                </div>
-                <button onClick={() => setCobrandoDomicilio(null)}
-                  style={{ background: 'var(--w06)', border: '1px solid var(--w10)', borderRadius: 10, width: 36, height: 36, color: 'var(--w50)', fontSize: 18, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  ✕
-                </button>
+      <Ventana etiqueta="Cobro a domicilio" ancho={500} onCerrar={() => setCobrandoDomicilio(null)}>
+        <CabezaCobro sobre="Cobro a domicilio" nombre={d.clientes?.nombre} detalle={`${formatearFecha(d.fecha_preferida)} · ${d.horario}`} total={fmtDom(totalAPagar)} onCerrar={() => setCobrandoDomicilio(null)} />
+        <div className="pv-item" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {(d.entrega_ids || []).map((entrega_id, idx) => {
+            const prodsEnt = (d.productos_detalle || []).filter(p => p.entrega_id === entrega_id)
+            const antEnt   = (d.anticipos_detalle || []).filter(a => a.entrega_id === entrega_id)
+            const subEnt   = prodsEnt.reduce((s, p) => s + (p.precio_venta || 0), 0)
+            const antSum   = antEnt.reduce((s, a) => s + (a.monto || 0), 0)
+            const porPagar = Math.max(0, subEnt - antSum) + (idx === 0 ? (d.costo_envio || 0) : 0)
+            const entInfo  = todasEntregas.find(e => e.id === entrega_id)
+            const fechaEnt = entInfo ? fmtFechaDom(entInfo.fecha_entrega) : String(entrega_id)
+            return (
+              <div key={entrega_id} style={{ display: 'flex', flexDirection: 'column', gap: 5, paddingTop: idx ? 10 : 0, borderTop: idx ? '1px solid var(--w10)' : 'none' }}>
+                <div style={{ fontSize: 14.5, fontWeight: 800 }}>Entrega {fechaEnt}</div>
+                {prodsEnt.map((p, i) => renglonDom(p.descripcion, fmtDom(p.precio_venta), undefined, `p${i}`))}
+                {idx === 0 && renglonDom('Envío', fmtDom(d.costo_envio), '#7a4a05', 'envio')}
+                {antEnt.map((a, i) => renglonDom(`Anticipo ${fmtFechaShortDom(a.creado_en)}`, `−${fmtDom(a.monto)}`, '#0b6e4f', `a${i}`))}
+                {renglonDom('Por pagar', fmtDom(porPagar), '#98391f', 'total')}
               </div>
-              <div style={{ background: totalAPagar === 0 ? 'rgba(74,222,128,0.08)' : 'var(--w04)', border: `1px solid ${totalAPagar === 0 ? 'rgba(74,222,128,0.2)' : 'var(--w08)'}`, borderRadius: 16, padding: '14px 20px', marginBottom: 20, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ color: 'var(--w40)', fontSize: 12 }}>Total a cobrar</div>
-                <div style={{ color: totalAPagar === 0 ? 'var(--verde)' : 'var(--tinta)', fontSize: 40, fontWeight: 900, fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>{fmtDom(totalAPagar)}</div>
-              </div>
-              <div style={{ background: 'var(--w02)', border: '1px solid var(--w05)', borderRadius: 14, padding: 14, marginBottom: 20 }}>
-                {(d.entrega_ids || []).map((entrega_id, idx) => {
-                  const prodsEnt = (d.productos_detalle || []).filter(p => p.entrega_id === entrega_id)
-                  const antEnt   = (d.anticipos_detalle || []).filter(a => a.entrega_id === entrega_id)
-                  const subEnt   = prodsEnt.reduce((s, p) => s + (p.precio_venta || 0), 0)
-                  const antSum   = antEnt.reduce((s, a) => s + (a.monto || 0), 0)
-                  const porPagar = Math.max(0, subEnt - antSum) + (idx === 0 ? (d.costo_envio || 0) : 0)
-                  const entInfo  = todasEntregas.find(e => e.id === entrega_id)
-                  const fechaEnt = entInfo ? fmtFechaDom(entInfo.fecha_entrega) : String(entrega_id)
-                  return (
-                    <div key={entrega_id} style={{ marginBottom: idx < d.entrega_ids.length - 1 ? 12 : 0, paddingBottom: idx < d.entrega_ids.length - 1 ? 12 : 0, borderBottom: idx < d.entrega_ids.length - 1 ? '1px solid var(--w05)' : 'none' }}>
-                      <div style={{ color: 'var(--verde)', fontSize: 10, fontWeight: 600, marginBottom: 6 }}>📦 {fechaEnt}</div>
-                      {prodsEnt.map((p, i) => (<div key={i} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}><span style={{ color: 'var(--w45)', fontSize: 11 }}>• {p.descripcion}</span><span style={{ color: 'var(--w50)', fontSize: 11 }}>{fmtDom(p.precio_venta)}</span></div>))}
-                      {idx === 0 && <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}><span style={{ color: 'rgba(245,158,11,0.7)', fontSize: 11 }}>🚚 Envío</span><span style={{ color: 'var(--ambar-t)', fontSize: 11 }}>{fmtDom(d.costo_envio)}</span></div>}
-                      {antEnt.map((a, i) => (<div key={i} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}><span style={{ color: 'rgba(16,185,129,0.7)', fontSize: 11 }}>✅ Anticipo {fmtFechaShortDom(a.creado_en)}</span><span style={{ color: 'var(--verde)', fontSize: 11, fontWeight: 600 }}>-{fmtDom(a.monto)}</span></div>))}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 5, marginTop: 5, borderTop: '1px solid var(--w04)' }}>
-                        <span style={{ color: 'var(--w30)', fontSize: 10 }}>Por pagar</span>
-                        <span style={{ color: 'var(--rojo-t)', fontSize: 11, fontWeight: 700 }}>{fmtDom(porPagar)}</span>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-              {totalAPagar === 0 ? (
-                <div style={{ background: 'rgba(74,222,128,0.08)', border: '1px solid rgba(74,222,128,0.25)', borderRadius: 14, padding: 16, marginBottom: 20, textAlign: 'center' }}>
-                  <div style={{ color: 'var(--verde)', fontSize: 15, fontWeight: 700 }}>✅ Pagado con anticipos</div>
-                  <div style={{ color: 'rgba(74,222,128,0.6)', fontSize: 12, marginTop: 4 }}>Sin cobro adicional — solo se registrará la entrega</div>
-                </div>
-              ) : (
-                <>
-                  <div style={{ marginBottom: 14 }}>
-                    <div style={{ color: 'var(--w40)', fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10 }}>Método de pago</div>
-                    <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
-                      {['Efectivo','Transferencia','Terminal'].map(m => (
-                        <button key={m} onClick={() => setPagoDomicilio({ ...pagoDomicilio, metodo1: m, recibido1: '' })}
-                          style={{ flex: 1, padding: '12px 8px', borderRadius: 14, border: `2px solid ${pagoDomicilio.metodo1 === m ? 'rgba(74,222,128,0.5)' : 'var(--w08)'}`, background: pagoDomicilio.metodo1 === m ? 'rgba(74,222,128,0.12)' : 'var(--w03)', color: pagoDomicilio.metodo1 === m ? 'var(--verde)' : 'var(--w40)', fontSize: 13, fontWeight: pagoDomicilio.metodo1 === m ? 700 : 400, cursor: 'pointer' }}>
-                          {m}
-                        </button>
-                      ))}
-                    </div>
-                    <input type="number" value={pagoDomicilio.monto1} onChange={e => setPagoDomicilio({ ...pagoDomicilio, monto1: e.target.value })}
-                      placeholder={`Monto en ${pagoDomicilio.metodo1}`}
-                      style={{ width: '100%', background: 'var(--w06)', border: '1px solid var(--w12)', borderRadius: 12, padding: '12px 16px', color: 'var(--tinta)', fontSize: 16, fontWeight: 600, outline: 'none', boxSizing: 'border-box', fontVariantNumeric: 'tabular-nums' }} />
-                    {pagoDomicilio.metodo1 === 'Efectivo' && (
-                      <input type="number" value={pagoDomicilio.recibido1} onChange={e => setPagoDomicilio({ ...pagoDomicilio, recibido1: e.target.value })}
-                        placeholder="Con cuánto pagó"
-                        style={{ width: '100%', background: 'var(--w04)', border: '1px solid var(--w07)', borderRadius: 12, padding: '12px 16px', color: 'var(--tinta)', fontSize: 14, outline: 'none', boxSizing: 'border-box', marginTop: 8, fontVariantNumeric: 'tabular-nums' }} />
-                    )}
-                    {pagoDomicilio.metodo1 === 'Efectivo' && pagoDomicilio.recibido1 && (() => {
-                      const montoEfec = pagoDomicilio.mostrar2 ? (parseFloat(pagoDomicilio.monto1) || 0) : totalAPagar
-                      const recibido = parseFloat(pagoDomicilio.recibido1) || 0
-                      const feria = recibido - montoEfec
-                      return feria !== 0 && (
-                        <div style={{ background: feria > 0 ? 'rgba(74,222,128,0.15)' : 'rgba(239,68,68,0.1)', border: `2px solid ${feria > 0 ? 'rgba(74,222,128,0.5)' : 'rgba(239,68,68,0.4)'}`, borderRadius: 14, padding: 16, marginTop: 10, textAlign: 'center' }}>
-                          {feria > 0
-                            ? <><div style={{ color: 'var(--verde)', fontSize: 11, fontWeight: 600, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 1 }}>💵 Dar de cambio al cliente</div><div style={{ color: 'var(--verde)', fontSize: 40, fontWeight: 900, fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>{fmtDom(feria)}</div></>
-                            : <><div style={{ color: 'var(--rojo-t)', fontSize: 11, fontWeight: 600, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 1 }}>⚠️ Falta cobrar</div><div style={{ color: 'var(--rojo-t)', fontSize: 36, fontWeight: 900, fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>{fmtDom(Math.abs(feria))}</div></>
-                          }
-                        </div>
-                      )
-                    })()}
-                  </div>
-                  {!pagoDomicilio.mostrar2 ? (
-                    <button onClick={() => setPagoDomicilio({ ...pagoDomicilio, mostrar2: true })}
-                      style={{ width: '100%', background: 'transparent', border: '1px dashed var(--w15)', borderRadius: 12, padding: '10px', color: 'var(--w35)', fontSize: 12, cursor: 'pointer', marginBottom: 16 }}>
-                      + Agregar segundo método de pago
-                    </button>
-                  ) : (
-                    <div style={{ marginBottom: 16 }}>
-                      <div style={{ color: 'var(--w40)', fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10 }}>Segundo método</div>
-                      <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
-                        {['Efectivo','Transferencia','Terminal'].filter(m => m !== pagoDomicilio.metodo1).map(m => (
-                          <button key={m} onClick={() => setPagoDomicilio({ ...pagoDomicilio, metodo2: m, recibido2: '' })}
-                            style={{ flex: 1, padding: '12px 8px', borderRadius: 14, border: `2px solid ${pagoDomicilio.metodo2 === m ? 'rgba(193,85,58,0.5)' : 'var(--w08)'}`, background: pagoDomicilio.metodo2 === m ? 'rgba(193,85,58,0.12)' : 'var(--w03)', color: pagoDomicilio.metodo2 === m ? 'var(--marca)' : 'var(--w40)', fontSize: 13, fontWeight: pagoDomicilio.metodo2 === m ? 700 : 400, cursor: 'pointer' }}>
-                            {m}
-                          </button>
-                        ))}
-                      </div>
-                      <div style={{ background: 'rgba(193,85,58,0.08)', border: '1px solid rgba(193,85,58,0.15)', borderRadius: 12, padding: '12px 16px', color: 'var(--marca)', fontSize: 16, fontWeight: 700, fontVariantNumeric: 'tabular-nums', marginBottom: pagoDomicilio.metodo2 === 'Efectivo' ? 8 : 0 }}>
-                        {fmtDom(totalAPagar - (parseFloat(pagoDomicilio.monto1) || 0))} en {pagoDomicilio.metodo2}
-                      </div>
-                      {pagoDomicilio.metodo2 === 'Efectivo' && (
-                        <input type="number" value={pagoDomicilio.recibido2} onChange={e => setPagoDomicilio({ ...pagoDomicilio, recibido2: e.target.value })}
-                          placeholder="Con cuánto pagó (2do método)"
-                          style={{ width: '100%', background: 'var(--w04)', border: '1px solid var(--w07)', borderRadius: 12, padding: '12px 16px', color: 'var(--tinta)', fontSize: 14, outline: 'none', boxSizing: 'border-box', fontVariantNumeric: 'tabular-nums' }} />
-                      )}
-                      {pagoDomicilio.metodo2 === 'Efectivo' && pagoDomicilio.recibido2 && (() => {
-                        const montoM2 = totalAPagar - (parseFloat(pagoDomicilio.monto1) || 0)
-                        const recibido = parseFloat(pagoDomicilio.recibido2) || 0
-                        const feria = recibido - montoM2
-                        return feria !== 0 && (
-                          <div style={{ background: feria > 0 ? 'rgba(74,222,128,0.15)' : 'rgba(239,68,68,0.1)', border: `2px solid ${feria > 0 ? 'rgba(74,222,128,0.5)' : 'rgba(239,68,68,0.4)'}`, borderRadius: 14, padding: 16, marginTop: 8, textAlign: 'center' }}>
-                            {feria > 0
-                              ? <><div style={{ color: 'var(--verde)', fontSize: 11, fontWeight: 600, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 1 }}>💵 Dar de cambio</div><div style={{ color: 'var(--verde)', fontSize: 40, fontWeight: 900, fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>{fmtDom(feria)}</div></>
-                              : <><div style={{ color: 'var(--rojo-t)', fontSize: 11, fontWeight: 600, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 1 }}>⚠️ Falta</div><div style={{ color: 'var(--rojo-t)', fontSize: 36, fontWeight: 900, fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>{fmtDom(Math.abs(feria))}</div></>
-                            }
-                          </div>
-                        )
-                      })()}
-                    </div>
-                  )}
-                </>
-              )}
-              <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
-                <button onClick={() => registrarPagoDomicilio(d)}
-                  style={{ flex: 1, background: 'var(--verde-suave)', border: '1px solid rgba(74,222,128,0.35)', borderRadius: 14, padding: '14px', color: 'var(--verde)', fontSize: 15, fontWeight: 800, cursor: 'pointer' }}>
-                  {totalAPagar === 0 ? '✅ Confirmar entrega' : '✅ Confirmar cobro'}
-                </button>
-                <button onClick={() => setCobrandoDomicilio(null)}
-                  style={{ background: 'var(--w04)', border: '1px solid var(--w08)', borderRadius: 14, padding: '14px 18px', color: 'var(--w40)', fontSize: 15, cursor: 'pointer' }}>
-                  ✕
-                </button>
-              </div>
-            </div>
-          </div>
+            )
+          })}
+        </div>
+        {totalAPagar === 0 ? (
+          <div className="pv-cambio listo" style={{ fontSize: 15, fontWeight: 700 }}>Pagado con anticipos: solo se registra la entrega.</div>
+        ) : (
+          <>
+            <h3>{pagoDomicilio.mostrar2 ? 'Primer pago' : '¿Con qué paga?'}</h3>
+            <Metodos valor={pagoDomicilio.metodo1} onElegir={m => setPagoDomicilio({ ...pagoDomicilio, metodo1: m, recibido1: '' })} />
+            <CampoDinero decimal etiqueta={`Monto en ${pagoDomicilio.metodo1}`} placeholder={`Monto en ${pagoDomicilio.metodo1}`} valor={pagoDomicilio.monto1} onCambio={v => setPagoDomicilio({ ...pagoDomicilio, monto1: v })} />
+            {pagoDomicilio.metodo1 === 'Efectivo' && (
+              <>
+                <h3>¿Con cuánto pagó?</h3>
+                <CampoDinero decimal etiqueta="Con cuánto pagó" valor={pagoDomicilio.recibido1} onCambio={v => setPagoDomicilio({ ...pagoDomicilio, recibido1: v })} />
+              </>
+            )}
+            {!pagoDomicilio.mostrar2 ? (
+              <button type="button" className="pv-claro" onClick={() => setPagoDomicilio({ ...pagoDomicilio, mostrar2: true })}>Agregar otro método de pago</button>
+            ) : (
+              <>
+                <h3>El resto, {fmtDom(totalAPagar - (parseFloat(pagoDomicilio.monto1) || 0))}, en</h3>
+                <Metodos opciones={['Efectivo', 'Transferencia', 'Terminal'].filter(m => m !== pagoDomicilio.metodo1)} valor={pagoDomicilio.metodo2} onElegir={m => setPagoDomicilio({ ...pagoDomicilio, metodo2: m, recibido2: '' })} />
+                {pagoDomicilio.metodo2 === 'Efectivo' && (
+                  <>
+                    <h3>¿Con cuánto pagó?</h3>
+                    <CampoDinero decimal etiqueta="Con cuánto pagó el segundo pago" valor={pagoDomicilio.recibido2} onCambio={v => setPagoDomicilio({ ...pagoDomicilio, recibido2: v })} />
+                  </>
+                )}
+              </>
+            )}
+          </>
+        )}
+        <div className="pv-pie">
+          {totalAPagar > 0 && pagoDomicilio.metodo1 === 'Efectivo' && (
+            <Cambio formato={fmtDom} recibido={parseFloat(pagoDomicilio.recibido1) || 0} debe={pagoDomicilio.mostrar2 ? (parseFloat(pagoDomicilio.monto1) || 0) : totalAPagar} />
+          )}
+          {totalAPagar > 0 && pagoDomicilio.mostrar2 && pagoDomicilio.metodo2 === 'Efectivo' && (
+            <Cambio formato={fmtDom} recibido={parseFloat(pagoDomicilio.recibido2) || 0} debe={totalAPagar - (parseFloat(pagoDomicilio.monto1) || 0)} />
+          )}
+          <button type="button" className="pv-btn pv-cobrar" onClick={() => registrarPagoDomicilio(d)}>{totalAPagar === 0 ? 'Confirmar entrega' : `Confirmar cobro de ${fmtDom(totalAPagar)}`}</button>
+        </div>
+      </Ventana>
     )
-  }
-
-  const METODOS = {
-    Efectivo:      { icon:'💵', ring:'border-green-500 bg-green-500/10 shadow-lg shadow-green-500/30',    text:'text-green-400' },
-    Transferencia: { icon:'🏦', ring:'border-indigo-500 bg-indigo-500/10 shadow-lg shadow-indigo-500/30', text:'text-indigo-400' },
-    Terminal:      { icon:'💳', ring:'border-purple-500 bg-purple-500/10 shadow-lg shadow-purple-500/30', text:'text-purple-400' },
-  };
-  const money = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-US');
-  const chipsDe = (base) => { const c = Math.ceil(base/500)*500; return [...new Set([base, c, c+500, c+1000])].slice(0,4); };
-
-  const total   = totalGeneral;
-  const recibido = Number(modalRecibido) || 0;
-  const cambio   = recibido - total;
-
-  const monto1  = Math.min(Number(modalMonto1) || 0, total);
-  const resto   = total - monto1;
-  const efectivoEnSplit = modalMetodo1 === 'Efectivo' ? monto1 : (modalMetodo2 === 'Efectivo' ? resto : null);
-  const recSplit = Number(modalRecibidoSplit) || 0;
-  const cambioSplit = recSplit - (efectivoEnSplit || 0);
-
-  let puedeConfirmar, motivo = '';
-  if (!modalDosMetodos) {
-    if (modalMetodo1 === 'Efectivo') { puedeConfirmar = recibido >= total; if (!puedeConfirmar) motivo = 'El efectivo no alcanza (mínimo ' + money(total) + ').'; }
-    else puedeConfirmar = true;
-  } else {
-    puedeConfirmar = monto1 > 0 && monto1 < total && modalMetodo1 !== modalMetodo2;
-    if (monto1 <= 0) motivo = 'Escribe el monto del primer método.';
-    else if (monto1 >= total) motivo = 'El primer monto debe ser menor al total.';
-    else if (efectivoEnSplit !== null && recSplit < efectivoEnSplit) { puedeConfirmar = false; motivo = 'El efectivo no alcanza para su parte.'; }
-  }
-  // Descuento grande: no se puede confirmar sin decir quién lo autoriza.
-  if (puedeConfirmar && descuentoInfo.esGrande && !autorizadoDescuentoPor.trim()) {
-    puedeConfirmar = false;
-    motivo = 'Este descuento es grande — escribe quién lo autoriza.';
   }
 
   return (
@@ -1365,9 +1070,6 @@ const horariosDelDia = (f) => {
                     procesarCobroFinal({ metodo1: null, monto1: 0, metodo2: null, monto2: 0 });
                     return;
                   }
-                  setModalRecibido('');
-                  setModalMonto1('');
-                  setModalDosMetodos(false);
                   setMostrarModalCobro(true);
                 }}
               />
@@ -1396,9 +1098,6 @@ const horariosDelDia = (f) => {
                     procesarCobroFinal({ metodo1: null, monto1: 0, metodo2: null, monto2: 0 });
                     return;
                   }
-                  setModalRecibido('');
-                  setModalMonto1('');
-                  setModalDosMetodos(false);
                   setMostrarModalCobro(true);
                 }}
               />
@@ -1660,7 +1359,7 @@ const horariosDelDia = (f) => {
           pedidosMercaditoCliente, mercaditoSeleccionado, carritoEncargoTienda, carritoVentaTienda, descuentoVentaTienda,
           totalGeneral,
           cobrando: mostrarModalCobro,
-          recibido: (mostrarModalCobro && !modalDosMetodos && modalMetodo1 === 'Efectivo') ? (Number(modalRecibido) || 0) : 0,
+          recibido: mostrarModalCobro ? recibidoCobro : 0,
           gracias: mensaje.tipo === 'exito',
         })}
       />

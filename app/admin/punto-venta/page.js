@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import TiendaTienda from '../../components/pos/TiendaTienda';
 import EncargosEntrega from '../../components/pos/EncargosEntrega';
+import VentanaCobro from '../../components/pos/VentanaCobro';
 import EncabezadoPos, { AvisosPos } from '../../components/pos/EncabezadoPos';
 import { calcularCuentaEntrega, indicePrimerBloqueCobrable } from '../../../lib/pos/cuentaEntrega';
 import { calcularTotalesCarrito, evaluarDescuento } from '../../../lib/pos/tiendaUtils';
@@ -70,12 +71,7 @@ export default function PuntoDeVenta() {
   const [clienteTienda, setClienteTienda] = useState(null);
 
   const [mostrarModalCobro, setMostrarModalCobro] = useState(false);
-  const [modalMetodo1, setModalMetodo1] = useState('Efectivo');
-  const [modalMonto1, setModalMonto1] = useState('');
-  const [modalRecibido, setModalRecibido] = useState('');
-  const [modalRecibidoSplit, setModalRecibidoSplit] = useState('');
-  const [modalDosMetodos, setModalDosMetodos] = useState(false);
-  const [modalMetodo2, setModalMetodo2] = useState('Transferencia');
+  const [recibidoCobro, setRecibidoCobro] = useState(0);
 
   const [turnoEstado, setTurnoEstado] = useState('cargando');
   const [turnoOcupado, setTurnoOcupado] = useState(null);
@@ -150,12 +146,6 @@ export default function PuntoDeVenta() {
     setProductosSeleccionados({});
     setCarritoEncargoTienda([]);
     setBusquedaCliente('');
-    setModalMonto1('');
-    setModalDosMetodos(false);
-    setModalMetodo1('Efectivo');
-    setModalMetodo2('Transferencia');
-    setModalRecibido('');
-    setModalRecibidoSplit('');
     setMensaje({ tipo: '', texto: '' });
     setTicketListo(null);
   };
@@ -176,8 +166,6 @@ export default function PuntoDeVenta() {
     setClienteSeleccionado(cliente);
     setBusquedaCliente('');
     setCarritoEncargoTienda([]);
-    setModalMonto1('');
-    setModalDosMetodos(false);
     setTicketListo(null);
 
     const res = await fetch(`/api/punto-venta/cliente?cliente_id=${cliente.id}`).then(r => r.json())
@@ -397,12 +385,6 @@ export default function PuntoDeVenta() {
       setAutorizadoDescuentoPor('');
       setClienteTienda(null);
       setMostrarModalCobro(false);
-      setModalMonto1('');
-      setModalRecibido('');
-      setModalRecibidoSplit('');
-      setModalDosMetodos(false);
-      setModalMetodo1('Efectivo');
-      setModalMetodo2('Transferencia');
     } catch (err) {
       setMensaje({ tipo: 'error', texto: err?.message || 'Error de conexión.' });
     } finally {
@@ -475,231 +457,20 @@ export default function PuntoDeVenta() {
     return n || t;
   }) : [];
 
-  const renderModalCobroPOS = () => {
-    if (!mostrarModalCobro) return null
-    const tipoLabel = modo === 'modo1' ? 'Encargo' : 'Tienda'
-    const nombreCliente = modo === 'modo1' ? clienteSeleccionado?.nombre : 'Tienda'
-    const fmtP = (n) => `$${(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 0 })}`
-    return (
-      <div onClick={e => { if (e.target === e.currentTarget) setMostrarModalCobro(false) }}
-        className="pv-velo" style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-        <div className="pv-ventana" style={{ padding: 24, width: '100%', maxWidth: 420, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 30px 70px var(--w70)' }}>
-
-          {/* Header */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 }}>
-            <div>
-              <div style={{ color: 'var(--w40)', fontSize: 10, textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 4 }}>Cobro · {tipoLabel}</div>
-              <div style={{ color: 'var(--tinta)', fontSize: 18, fontWeight: 800 }}>{nombreCliente}</div>
-              <div style={{ color: 'var(--tinta)', fontSize: 44, fontWeight: 900, fontVariantNumeric: 'tabular-nums', lineHeight: 1.1, marginTop: 6 }}>{fmtP(totalGeneral)}</div>
-            </div>
-            <button onClick={() => setMostrarModalCobro(false)}
-              style={{ background: 'var(--w06)', border: '1px solid var(--w10)', borderRadius: 10, width: 36, height: 36, color: 'var(--w50)', fontSize: 18, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 4 }}>
-              ✕
-            </button>
-          </div>
-
-          {/* Toggle un pago / dividido */}
-          <div className="grid grid-cols-2 gap-1.5 bg-gray-950 p-1.5 rounded-2xl border border-gray-800 mb-5">
-            <button type="button" onClick={() => setModalDosMetodos(false)}
-              className={`py-3 rounded-xl text-sm font-bold transition-all ${!modalDosMetodos ? 'sobre-color' : 'text-gray-400'}`} style={!modalDosMetodos ? { background: 'var(--verde)' } : undefined}>💳 Un solo pago</button>
-            <button type="button" onClick={() => setModalDosMetodos(true)}
-              className={`py-3 rounded-xl text-sm font-bold transition-all ${modalDosMetodos ? 'sobre-color' : 'text-gray-400'}`} style={modalDosMetodos ? { background: 'var(--verde)' } : undefined}>✂️ Pago dividido</button>
-          </div>
-
-          {/* ===== UN SOLO PAGO ===== */}
-          {!modalDosMetodos && (
-            <div className="flex flex-col gap-4">
-              <span className="text-[11px] font-bold tracking-widest text-gray-400 uppercase">¿Con qué paga?</span>
-              <div className="grid grid-cols-3 gap-2.5">
-                {['Efectivo','Transferencia','Terminal'].map((m) => (
-                  <button key={m} type="button" onClick={() => setModalMetodo1(m)}
-                    className={`flex flex-col items-center gap-1.5 py-4 rounded-2xl border-2 transition-all ${modalMetodo1 === m ? METODOS[m].ring : 'border-gray-700 bg-gray-900'}`}>
-                    <span className="text-2xl">{METODOS[m].icon}</span>
-                    <span className={`text-[13px] font-bold ${modalMetodo1 === m ? 'text-white' : 'text-gray-400'}`}>{m}</span>
-                  </button>
-                ))}
-              </div>
-
-              {modalMetodo1 === 'Efectivo' ? (
-                <div className="flex flex-col gap-3">
-                  <span className="text-[11px] font-bold tracking-widest text-gray-400 uppercase">¿Con cuánto paga?</span>
-                  <div className="flex items-center gap-3 h-15 px-4 rounded-2xl bg-gray-950 border-2 border-green-500 ring-4 ring-green-500/10">
-                    <span className="text-xl font-bold text-green-500">$</span>
-                    <input type="text" inputMode="numeric" value={modalRecibido}
-                      onChange={(e) => setModalRecibido(e.target.value.replace(/[^0-9]/g,''))}
-                      placeholder="0" className="flex-1 bg-transparent outline-none text-white text-2xl font-bold" />
-                  </div>
-                  <div className="grid grid-cols-4 gap-2">
-                    {chipsDe(total).map((v, i) => (
-                      <button key={v} type="button" onClick={() => setModalRecibido(String(v))}
-                        className={`py-2.5 rounded-xl text-xs font-bold border transition-all ${Number(modalRecibido) === v ? 'border-green-500 bg-green-500/10 text-green-400' : 'border-gray-700 bg-gray-950 text-gray-400'}`}>
-                        {i === 0 ? 'Exacto' : money(v)}
-                      </button>
-                    ))}
-                  </div>
-                  <div className={`flex flex-col gap-0.5 px-5 py-4 rounded-2xl border ${recibido === 0 ? 'border-dashed border-gray-700 bg-gray-950' : cambio >= 0 ? 'border-green-500 bg-green-500/10' : 'border-red-500 bg-red-500/10'}`}>
-                    <span className={`text-[11px] font-bold tracking-widest uppercase ${cambio >= 0 ? 'text-green-400/80' : 'text-red-400/90'}`}>{recibido === 0 ? 'Cambio a entregar' : cambio >= 0 ? 'Cambio a entregar' : 'Falta dinero'}</span>
-                    <span className={`text-3xl font-extrabold ${recibido === 0 ? 'text-gray-600' : cambio >= 0 ? 'text-green-400' : 'text-red-400'}`}>{recibido === 0 ? '—' : money(Math.abs(cambio))}</span>
-                  </div>
-                </div>
-              ) : (
-                <div className={`flex items-center gap-3 px-4 py-4 rounded-2xl border ${METODOS[modalMetodo1].ring}`}>
-                  <span className="text-xl">{METODOS[modalMetodo1].icon}</span>
-                  <span className="text-sm text-gray-200">Se cobra <b className="text-white">{money(total)}</b> por {modalMetodo1}. No hay cambio.</span>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ===== PAGO DIVIDIDO ===== */}
-          {modalDosMetodos && (
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-col gap-2">
-                <span className="text-[11px] font-bold tracking-widest text-gray-400 uppercase">1 · Primer método — escribe cuánto</span>
-                <div className="grid grid-cols-3 gap-2">
-                  {['Efectivo','Transferencia','Terminal'].map((m) => (
-                    <button key={m} type="button" onClick={() => { setModalMetodo1(m); if (modalMetodo2 === m) setModalMetodo2(['Efectivo','Transferencia','Terminal'].find(x => x !== m)); }}
-                      className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl border-2 text-xs font-bold transition-all ${modalMetodo1 === m ? METODOS[m].ring + ' text-white' : 'border-gray-700 bg-gray-900 text-gray-400'}`}>
-                      <span className="text-base">{METODOS[m].icon}</span>{m}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex items-center gap-2.5 h-13 px-4 rounded-xl bg-gray-950 border-2 border-gray-600">
-                  <span className="text-lg font-bold text-gray-300">$</span>
-                  <input type="text" inputMode="numeric" value={modalMonto1}
-                    onChange={(e) => setModalMonto1(e.target.value.replace(/[^0-9]/g,''))}
-                    placeholder="0" className="flex-1 bg-transparent outline-none text-white text-xl font-bold" />
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <span className="text-[11px] font-bold tracking-widest text-gray-400 uppercase">2 · Segundo método — se completa solo</span>
-                <div className="grid grid-cols-3 gap-2">
-                  {['Efectivo','Transferencia','Terminal'].filter(m => m !== modalMetodo1).map((m) => (
-                    <button key={m} type="button" onClick={() => setModalMetodo2(m)}
-                      className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl border-2 text-xs font-bold transition-all ${modalMetodo2 === m ? METODOS[m].ring + ' text-white' : 'border-gray-700 bg-gray-900 text-gray-400'}`}>
-                      <span className="text-base">{METODOS[m].icon}</span>{m}
-                    </button>
-                  ))}
-                </div>
-                <div className={`flex items-center justify-between px-4 py-3.5 rounded-xl border ${METODOS[modalMetodo2]?.ring || 'border-gray-700'}`}>
-                  <span className="text-sm text-gray-200">Va en {modalMetodo2}:</span>
-                  <span className={`text-xl font-bold ${METODOS[modalMetodo2]?.text || 'text-gray-300'}`}>{money(resto)}</span>
-                </div>
-              </div>
-
-              {/* Efectivo dentro del dividido → cambio de esa parte */}
-              {efectivoEnSplit !== null && (
-                <div className="flex flex-col gap-2.5 p-3.5 rounded-2xl bg-green-500/5 border border-green-500/30">
-                  <span className="text-[11px] font-bold tracking-wider text-green-300 uppercase">💵 Efectivo · su parte es {money(efectivoEnSplit)}</span>
-                  <div className="flex items-center gap-2.5 h-13 px-4 rounded-xl bg-gray-950 border-2 border-green-500">
-                    <span className="text-lg font-bold text-green-500">$</span>
-                    <input type="text" inputMode="numeric" value={modalRecibidoSplit}
-                      onChange={(e) => setModalRecibidoSplit(e.target.value.replace(/[^0-9]/g,''))}
-                      placeholder="¿con cuánto paga?" className="flex-1 bg-transparent outline-none text-white text-xl font-bold" />
-                  </div>
-                  <div className="grid grid-cols-4 gap-2">
-                    {chipsDe(efectivoEnSplit).map((v, i) => (
-                      <button key={v} type="button" onClick={() => setModalRecibidoSplit(String(v))}
-                        className={`py-2 rounded-lg text-xs font-bold border transition-all ${Number(modalRecibidoSplit) === v ? 'border-green-500 bg-green-500/10 text-green-400' : 'border-gray-700 bg-gray-950 text-gray-400'}`}>
-                        {i === 0 ? 'Exacto' : money(v)}
-                      </button>
-                    ))}
-                  </div>
-                  <div className={`flex flex-col px-4 py-3 rounded-xl border ${recSplit === 0 ? 'border-dashed border-gray-700 bg-gray-950' : cambioSplit >= 0 ? 'border-green-500 bg-green-500/10' : 'border-red-500 bg-red-500/10'}`}>
-                    <span className={`text-[10px] font-bold tracking-wider uppercase ${cambioSplit >= 0 ? 'text-green-400/80' : 'text-red-400/90'}`}>{cambioSplit >= 0 ? 'Cambio a entregar' : 'Falta en efectivo'}</span>
-                    <span className={`text-2xl font-extrabold ${recSplit === 0 ? 'text-gray-600' : cambioSplit >= 0 ? 'text-green-400' : 'text-red-400'}`}>{recSplit === 0 ? '—' : money(Math.abs(cambioSplit))}</span>
-                  </div>
-                </div>
-              )}
-
-              {/* Barra de cuadre */}
-              <div className="flex flex-col gap-2">
-                <div className="h-3 rounded-full bg-gray-950 border border-gray-800 overflow-hidden flex">
-                  <div style={{ width: `${Math.max(0, Math.min(100, (monto1/total)*100))}%` }} className="bg-green-500 transition-all" />
-                  <div className="flex-1 bg-[#c1553a] transition-all" />
-                </div>
-                <span className={`text-xs font-bold ${puedeConfirmar ? 'text-green-400' : 'text-gray-400'}`}>{puedeConfirmar ? `✓ Suma exacta ${money(total)}` : `Escribe un monto menor a ${money(total)}`}</span>
-              </div>
-            </div>
-          )}
-
-          {/* Descuento grande: pide quién autoriza, no bloquea el resto del
-              cobro — solo hace falta el nombre para poder confirmar. */}
-          {descuentoInfo.esGrande && (
-            <div className="flex flex-col gap-2 mt-4 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30">
-              <span className="text-[11px] font-bold tracking-wider text-amber-300 uppercase">
-                ⚠ Descuento grande ({Math.round(descuentoInfo.descuentoPct * 100)}% · {money(descuentoInfo.descuentoTotal)}) — ¿quién lo autoriza?
-              </span>
-              <input type="text" value={autorizadoDescuentoPor}
-                onChange={e => setAutorizadoDescuentoPor(e.target.value)}
-                placeholder="Nombre de quien autoriza"
-                className="h-11 px-3.5 rounded-xl bg-gray-950 border-2 border-amber-500/50 outline-none text-white text-sm" />
-            </div>
-          )}
-
-          {/* Resumen + confirmar */}
-          <div className="flex flex-col gap-2.5 mt-5">
-            <div className={`px-4 py-2.5 rounded-xl text-center text-[13px] font-semibold border ${puedeConfirmar ? 'bg-green-500/10 text-green-300 border-green-500/30' : 'bg-red-500/5 text-red-300 border-red-500/30'}`}>
-              {puedeConfirmar
-                ? (!modalDosMetodos
-                    ? (modalMetodo1 === 'Efectivo' ? `Recibes ${money(recibido)} · devuelves ${money(cambio)} de cambio.` : `Cobras ${money(total)} por ${modalMetodo1}.`)
-                    : `${money(monto1)} ${modalMetodo1} + ${money(resto)} ${modalMetodo2}${efectivoEnSplit !== null && cambioSplit > 0 ? ` · cambio ${money(cambioSplit)}` : ''}.`)
-                : (motivo || 'Completa los datos para cobrar.')}
-            </div>
-            <button type="button" disabled={!puedeConfirmar || loading}
-              onClick={async () => {
-                await procesarCobroFinal({
-                  metodo1: modalMetodo1,
-                  monto1: modalDosMetodos ? monto1 : total,
-                  metodo2: modalDosMetodos ? modalMetodo2 : null,
-                  monto2: modalDosMetodos ? resto : 0
-                })
-                setMostrarModalCobro(false)
-              }}
-              className={`h-15 rounded-2xl font-extrabold text-lg flex items-center justify-center gap-2.5 transition-all ${puedeConfirmar && !loading ? 'bg-gradient-to-b from-green-500 to-green-600 sobre-color shadow-lg shadow-green-500/30' : 'bg-gray-800 text-gray-500 cursor-not-allowed'}`}>
-              {loading ? 'Procesando...' : `✅ ${puedeConfirmar ? `Confirmar cobro · ${money(total)}` : 'Confirmar cobro'}`}
-            </button>
-          </div>
-
-        </div>
-      </div>
-    )
-  }
-
-  const METODOS = {
-    Efectivo:      { icon:'💵', ring:'border-green-500 bg-green-500/10 shadow-lg shadow-green-500/30',    text:'text-green-400' },
-    Transferencia: { icon:'🏦', ring:'border-indigo-500 bg-indigo-500/10 shadow-lg shadow-indigo-500/30', text:'text-indigo-400' },
-    Terminal:      { icon:'💳', ring:'border-purple-500 bg-purple-500/10 shadow-lg shadow-purple-500/30', text:'text-purple-400' },
-  };
-  const money = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-US');
-  const chipsDe = (base) => { const c = Math.ceil(base/500)*500; return [...new Set([base, c, c+500, c+1000])].slice(0,4); };
-
-  const total   = totalGeneral;
-  const recibido = Number(modalRecibido) || 0;
-  const cambio   = recibido - total;
-
-  const monto1  = Math.min(Number(modalMonto1) || 0, total);
-  const resto   = total - monto1;
-  const efectivoEnSplit = modalMetodo1 === 'Efectivo' ? monto1 : (modalMetodo2 === 'Efectivo' ? resto : null);
-  const recSplit = Number(modalRecibidoSplit) || 0;
-  const cambioSplit = recSplit - (efectivoEnSplit || 0);
-
-  let puedeConfirmar, motivo = '';
-  if (!modalDosMetodos) {
-    if (modalMetodo1 === 'Efectivo') { puedeConfirmar = recibido >= total; if (!puedeConfirmar) motivo = 'El efectivo no alcanza (mínimo ' + money(total) + ').'; }
-    else puedeConfirmar = true;
-  } else {
-    puedeConfirmar = monto1 > 0 && monto1 < total && modalMetodo1 !== modalMetodo2;
-    if (monto1 <= 0) motivo = 'Escribe el monto del primer método.';
-    else if (monto1 >= total) motivo = 'El primer monto debe ser menor al total.';
-    else if (efectivoEnSplit !== null && recSplit < efectivoEnSplit) { puedeConfirmar = false; motivo = 'El efectivo no alcanza para su parte.'; }
-  }
-  // Descuento grande: no se puede confirmar sin decir quién lo autoriza.
-  if (puedeConfirmar && descuentoInfo.esGrande && !autorizadoDescuentoPor.trim()) {
-    puedeConfirmar = false;
-    motivo = 'Este descuento es grande — escribe quién lo autoriza.';
-  }
+  const renderModalCobroPOS = () => mostrarModalCobro && (
+    <VentanaCobro
+      sobre={modo === 'modo1' ? 'Cobro de encargo' : 'Cobro de tienda'}
+      nombre={(modo === 'modo1' ? clienteSeleccionado : clienteTienda)?.nombre || 'Venta de tienda'}
+      total={totalGeneral}
+      descuento={descuentoInfo}
+      autoriza={autorizadoDescuentoPor}
+      setAutoriza={setAutorizadoDescuentoPor}
+      loading={loading}
+      onRecibido={setRecibidoCobro}
+      onCerrar={() => setMostrarModalCobro(false)}
+      onConfirmar={async (pago) => { await procesarCobroFinal(pago); setMostrarModalCobro(false); }}
+    />
+  );
 
   return (
     <>
@@ -789,9 +560,6 @@ export default function PuntoDeVenta() {
                 procesarCobroFinal({ metodo1: null, monto1: 0, metodo2: null, monto2: 0 });
                 return;
               }
-              setModalRecibido('');
-              setModalMonto1('');
-              setModalDosMetodos(false);
               setMostrarModalCobro(true);
             }}
           />
@@ -818,9 +586,6 @@ export default function PuntoDeVenta() {
                 procesarCobroFinal({ metodo1: null, monto1: 0, metodo2: null, monto2: 0 });
                 return;
               }
-              setModalRecibido('');
-              setModalMonto1('');
-              setModalDosMetodos(false);
               setMostrarModalCobro(true);
             }}
           />
@@ -837,7 +602,7 @@ export default function PuntoDeVenta() {
           pedidosMercaditoCliente, mercaditoSeleccionado, carritoEncargoTienda, carritoVentaTienda, descuentoVentaTienda,
           totalGeneral,
           cobrando: mostrarModalCobro,
-          recibido: (mostrarModalCobro && !modalDosMetodos && modalMetodo1 === 'Efectivo') ? (Number(modalRecibido) || 0) : 0,
+          recibido: mostrarModalCobro ? recibidoCobro : 0,
           gracias: mensaje.tipo === 'exito',
         })}
       />

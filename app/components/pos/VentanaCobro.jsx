@@ -176,7 +176,16 @@ export default function VentanaCobro({ sobre, nombre, total, descuento, autoriza
       <div className="pv-pie">
         {enEfectivo > 0 && <Cambio recibido={recibido} debe={enEfectivo} />}
         <button type="button" className="pv-btn pv-cobrar" disabled={!!motivo || loading}
-          onClick={() => onConfirmar({ metodo1, monto1: dividido ? monto1 : total, metodo2: dividido ? metodo2 : null, monto2: dividido ? resto : 0 })}>
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            onConfirmar({
+              metodo1, monto1: dividido ? monto1 : total, metodo2: dividido ? metodo2 : null, monto2: dividido ? resto : 0,
+              // Para la pantalla de cobro listo; al servidor no viajan.
+              recibido: enEfectivo > 0 ? recibido : 0,
+              cambio: enEfectivo > 0 ? recibido - enEfectivo : 0,
+              desde: { x: r.left + r.width / 2, y: r.top + r.height / 2 },
+            });
+          }}>
           {loading ? 'Procesando…' : <><Check size={21} strokeWidth={2.6} aria-hidden /> Confirmar cobro de {money(total)}</>}
         </button>
         {motivo && <div className="pv-suave" role="status" style={{ textAlign: 'center', fontSize: 13.5, fontWeight: 600, marginTop: 8 }}>{motivo}</div>}

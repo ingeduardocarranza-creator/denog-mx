@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import TiendaTienda from '../../components/pos/TiendaTienda';
 import EncargosEntrega from '../../components/pos/EncargosEntrega';
 import VentanaCobro from '../../components/pos/VentanaCobro';
+import CobroListo, { armarCobroListo } from '../../components/pos/CobroListo';
+import { prepararSonido } from '../../../lib/pos/sonidoCobro';
 import EncabezadoPos, { AvisosPos, SeccionPos } from '../../components/pos/EncabezadoPos';
 import { calcularCuentaEntrega, indicePrimerBloqueCobrable } from '../../../lib/pos/cuentaEntrega';
 import { calcularTotalesCarrito, evaluarDescuento } from '../../../lib/pos/tiendaUtils';
@@ -42,6 +44,7 @@ export default function PuntoDeVenta() {
   const [loading, setLoading] = useState(false);
   const [mensaje, setMensaje] = useState({ tipo: '', texto: '' });
   const [ticketListo, setTicketListo] = useState(null);
+  const [cobroListo, setCobroListo] = useState(null);
   const [envioTicketEstado, setEnvioTicketEstado] = useState(null); // null | 'enviando' | 'ok' | 'error'
   const [todosClientes, setTodosClientes] = useState([]);
   const [todosProductos, setTodosProductos] = useState([]);
@@ -255,6 +258,8 @@ export default function PuntoDeVenta() {
     texto: busquedaCliente,
     activo: turnoEstado === 'activo' && !mostrarModalCobro && !loading,
     onCliente: (cliente) => {
+      // Escanear al siguiente cliente también cierra la pantalla de cobro listo.
+      if (cobroListo) siguienteCliente();
       if (modo === 'modo2') { setClienteTienda(cliente); return; }
       setClienteConCodigo(cliente.id);
       // Volver a escanear al mismo cliente no debe borrar lo que ya lleva.
@@ -300,7 +305,9 @@ export default function PuntoDeVenta() {
     ? evaluarDescuento(carritoEncargoTienda, { tipo: null, valor: 0 })
     : evaluarDescuento(carritoVentaTienda, descuentoVentaTienda);
   const totalGeneral = modo === 'modo1' ? (sumaEncargosTotalNeto + sumaMercaditoSeleccionado + subtotalTienda) : subtotalTienda;
-  const procesarCobroFinal = async ({ metodo1: m1, monto1, metodo2: m2, monto2 }) => {
+  const procesarCobroFinal = async (pago) => {
+    const { metodo1: m1, monto1, metodo2: m2, monto2 } = pago;
+    prepararSonido();
     setLoading(true);
     setMensaje({ tipo: '', texto: '' });
 
@@ -390,9 +397,22 @@ export default function PuntoDeVenta() {
         ticketDeEntrega: !resultado.transaccion_id && entregoPedidos && !!infoTicket.clienteId,
       });
       setEnvioTicketEstado(null);
+      setCobroListo(armarCobroListo({
+        modo,
+        cliente: modo === 'modo1' ? clienteSeleccionado : clienteTienda,
+        total: totalGeneral,
+        pago,
+        bloques: bloquesEntregas,
+        seleccionados: productosSeleccionados,
+        mercadito: pedidosMercaditoCliente,
+        mercaditoSeleccionado,
+        carrito: modo === 'modo1' ? carritoEncargoTienda : carritoVentaTienda,
+      }));
 
-      const prRes = await fetch('/api/productos?stock=true').then(r => r.json());
-      setTodosProductos(prRes.productos || []);
+      // En segundo plano: si falla, el cobro ya quedó y la venta sí se limpia.
+      fetch('/api/productos?stock=true').then(r => r.json())
+        .then(prRes => { if (prRes.productos) setTodosProductos(prRes.productos); })
+        .catch(() => {});
 
       setClienteSeleccionado(null);
       setBusquedaCliente('');
@@ -413,6 +433,13 @@ export default function PuntoDeVenta() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const siguienteCliente = () => {
+    // Si el ticket falló o sigue en camino, el aviso se queda en la pantalla.
+    if (envioTicketEstado === 'ok' || !cobroListo?.nombre) setTicketListo(null);
+    setCobroListo(null);
+    setMensaje({ tipo: '', texto: '' });
   };
 
   // El ticket real (folio + imagen con lo que se llevó y lo que pagó) se manda
@@ -599,7 +626,7 @@ export default function PuntoDeVenta() {
             </div>
           )}
 
-            <AvisosPos mensaje={mensaje} ticketListo={ticketListo} envio={envioTicketEstado} onEnviar={enviarWhatsApp} />
+            {!cobroListo && <AvisosPos mensaje={mensaje} ticketListo={ticketListo} envio={envioTicketEstado} onEnviar={enviarWhatsApp} />}
 
             <SeccionPos modo={modo}>
             {modo === 'modo1' && (
@@ -670,6 +697,9 @@ export default function PuntoDeVenta() {
     </div>
 
     {renderModalCobroPOS()}
+    {cobroListo && (
+      <CobroListo venta={cobroListo} envio={envioTicketEstado} puedeEnviar={!!ticketListo} onEnviar={enviarWhatsApp} onSiguiente={siguienteCliente} />
+    )}
     {turnoEstado === 'activo' && (
       <PantallaClienteEnlace
         estado={armarEstadoPantalla({

@@ -240,3 +240,57 @@
 /* Las flechitas de los campos de número solo estorban. */
 .pv-campo input[type='number'] { appearance: textfield; }
 .pv-campo input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+
+/* Pantalla al completar un cobro: gota de cristal. */
+.pv-listo { position: fixed; inset: 0; z-index: 1100; overflow-y: auto; display: grid; color: var(--tinta); -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: radial-gradient(52% 70% at 0% 100%, #ffb890, transparent 72%), radial-gradient(44% 60% at 30% 0%, #ffdfa6, transparent 72%),
+    radial-gradient(48% 70% at 78% 108%, #f9b9bd, transparent 72%), radial-gradient(46% 70% at 100% 0%, #bcd3f2, transparent 72%), #ffeadb !important;
+  animation: pv-listo-crece 0.75s cubic-bezier(0.45, 0.05, 0.2, 1) backwards; }
+@keyframes pv-listo-crece {
+  from { clip-path: circle(3% at var(--x, 50%) var(--y, 70%)); }
+  to { clip-path: circle(150% at var(--x, 50%) var(--y, 70%)); }
+}
+.pv-listo-marco { width: 100%; max-width: 1120px; margin: auto; padding: 28px 32px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 32px; }
+.pv-listo-sonido { position: absolute; top: 18px; right: 18px; z-index: 1; }
+.pv-listo-arte { position: relative; height: 440px; }
+.pv-listo-gota, .pv-listo-onda { position: absolute; left: 50%; top: 44%; border-radius: 50%; }
+.pv-listo-gota { width: 280px; height: 280px; margin: -140px; display: grid; place-items: center;
+  background: radial-gradient(circle at 32% 24%, #fff, rgba(255,255,255,0.35) 34%, rgba(240,148,108,0.42) 78%, rgba(193,85,58,0.62));
+  box-shadow: 0 30px 60px rgba(180,80,45,0.32), inset 0 3px 2px #fff, inset 0 -20px 40px rgba(193,85,58,0.3); animation: pv-listo-gel 1s 0.3s backwards; }
+@keyframes pv-listo-gel { 0% { opacity: 0; transform: scale(0.1); } 45% { opacity: 1; transform: scale(1.14, 0.9); } 65% { transform: scale(0.93, 1.08); } 82% { transform: scale(1.04, 0.97); } }
+.pv-listo-gota svg { width: 56%; }
+.pv-listo-gota path { stroke-dasharray: 100; animation: pv-listo-trazo 0.4s 0.85s ease-out backwards; }
+@keyframes pv-listo-trazo { from { stroke-dashoffset: 100; } }
+.pv-listo-onda { width: 300px; height: 300px; margin: -150px; opacity: 0; border: 3px solid #fff; animation: pv-listo-onda 1.5s ease-out; }
+.pv-listo-onda.dos { animation-delay: 0.22s; }
+@keyframes pv-listo-onda { from { opacity: 1; transform: scale(0.3); } to { opacity: 0; transform: scale(2.3); } }
+.pv-listo-lema { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-size: 30px; font-weight: 800; letter-spacing: -0.8px; color: #8f3219; animation: pv-listo-sube 0.5s 1.05s backwards; }
+@keyframes pv-listo-sube { from { opacity: 0; transform: translateY(30px); } }
+.pv-listo-tarjeta { padding: 30px; border-radius: 32px; border: 1px solid #fff; background: linear-gradient(155deg, rgba(255,255,255,0.92), rgba(255,255,255,0.62));
+  box-shadow: 0 24px 54px rgba(150,70,40,0.2), inset 0 2px 0 #fff; animation: pv-listo-sube 0.55s 0.5s cubic-bezier(0.2, 1.1, 0.3, 1) backwards; }
+.pv-listo-tarjeta h2 { font-size: 33px; line-height: 1.1; font-weight: 800; letter-spacing: -0.9px; color: #8f3219; }
+.pv-listo-tarjeta > p { margin: 4px 0 18px; font-size: 17px; font-weight: 600; color: var(--pv-suave); }
+.pv-listo-cambio { margin-bottom: 6px; padding: 14px 22px; border-radius: 22px; color: #fff; background: #0b6e4f; box-shadow: 0 12px 26px rgba(11,110,79,0.28); }
+.pv-listo-cambio span { font-size: 16px; font-weight: 700; }
+.pv-listo-cambio b { display: block; font-size: 68px; line-height: 1.05; font-weight: 800; letter-spacing: -3px; }
+.pv-listo-cambio.corto b { font-size: 31px; line-height: 1.25; letter-spacing: -0.9px; }
+.pv-listo-dato { display: flex; justify-content: space-between; gap: 12px; padding-top: 10px; font-size: 16px; }
+.pv-listo-dato span { font-weight: 600; color: var(--pv-suave); }
+.pv-listo-dato strong { font-weight: 800; }
+.pv-listo-ticket { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; min-height: 50px; padding: 12px 0; font-size: 15px; font-weight: 700; color: #0b6e4f; }
+.pv-listo-ticket.falla { color: #a32222; }
+@media (max-width: 760px) {
+  .pv-listo-marco { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 14px; }
+  .pv-listo-arte { height: 230px; }
+  .pv-listo-gota { width: 150px; height: 150px; margin: -75px; }
+  .pv-listo-onda { width: 170px; height: 170px; margin: -85px; }
+  .pv-listo-lema { font-size: 24px; }
+  .pv-listo-tarjeta { padding: 20px; border-radius: 28px; }
+  .pv-listo-tarjeta h2 { font-size: 27px; }
+  .pv-listo-tarjeta > p { margin-bottom: 12px; font-size: 16px; }
+  .pv-listo-cambio b { font-size: 52px; }
+  .pv-listo-cambio.corto b { font-size: 25px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pv-listo, .pv-listo * { animation: none !important; }
+}

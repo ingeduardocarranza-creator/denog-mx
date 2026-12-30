@@ -11,6 +11,7 @@ import {
 import Foto from './ProductoFoto';
 import DescuentoForm from './DescuentoForm';
 import { ArrowLeft, Banknote, Minus, MoreVertical, Plus, Search, Tag, Truck, User } from 'lucide-react';
+import Chapo from './Chapo';
 
 const money = (n) => (Number(n) || 0).toLocaleString('es-MX', { minimumFractionDigits: Number.isInteger(Number(n)) ? 0 : 2, maximumFractionDigits: 2 });
 
@@ -422,7 +423,7 @@ export default function TiendaTienda({
       {/* DERECHA: carrito + comisión */}
       <div className="pv-col pv-lado">
       <section className="pv-vidrio pv-caja">
-        <img className="pv-asoma" src="/assets/chapo/chapo-parado.webp" alt="" />
+        <Chapo className="pv-asoma" pose="parado" />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
           <h2 style={{ fontSize: 18, fontWeight: 800 }}>
             Carrito{!carritoVacio && ` · ${piezas} ${piezas === 1 ? 'pieza' : 'piezas'}`}

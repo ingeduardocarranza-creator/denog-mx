@@ -7,6 +7,7 @@ import { crearLineaCatalogo, crearLineaMonto, calcularTotalesCarrito } from '../
 import Foto from './ProductoFoto';
 import DescuentoForm from './DescuentoForm';
 import { AlertTriangle, Check, Lock, Minus, MoreVertical, Plus, Search } from 'lucide-react';
+import Chapo from './Chapo';
 import { calcularCuentaEntrega, indicePrimerBloqueCobrable } from '../../../lib/pos/cuentaEntrega';
 
 const money = (n) => (Number(n) || 0).toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -493,7 +494,7 @@ export default function EncargosEntrega({
       {/* DERECHA: el total arriba, siempre a la vista */}
       <div className="pv-col pv-lado">
         <section className="pv-vidrio pv-caja">
-          <img className="pv-asoma" src="/assets/chapo/chapo-parado.webp" alt="" />
+          <Chapo className="pv-asoma" pose="parado" />
           {bloquesCobrables.length > 0 && bloquesEntregas.map((b, idx) => {
             const c = cuentas[idx];
             const deAntes = c.neto - c.ahora;

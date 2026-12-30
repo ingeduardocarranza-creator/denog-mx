@@ -44,7 +44,7 @@
 .ap-cab h3 { font-size: 19px; line-height: 1.2; font-weight: 800; letter-spacing: -0.4px; }
 .ap-guardado { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 14px 18px; }
 .ap-guardado + .ap-guardado { border-top: 1px solid rgba(42,33,24,0.08); }
-.ap-guardado > div { flex-basis: 200px !important; }
+.ap-guardado-t { flex: 1 1 200px; min-width: 0; }
 .ap-etqs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
 .ap-etqs .pv-pildora { padding: 5px 11px; }
 .pv .ap-ok { background: rgba(11,110,79,0.13); color: #0b6e4f; }

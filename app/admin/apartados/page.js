@@ -312,7 +312,7 @@ function Guardados({ apartados, cargando, notificar, onFoto, recargar }) {
                 return (
                   <div key={a.id} className="ap-guardado">
                     <ProductoFoto imagenUrl={a.imagen_url} categoria={a.categoria} nombre={a.nombre_producto} size={72} onAmpliar={onFoto} />
-                    <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="ap-guardado-t">
                       <div className="ap-nombre">{a.nombre_producto}{a.cantidad > 1 && <b> ×{a.cantidad}</b>}</div>
                       <div className="ap-etqs">
                         <span className={`pv-pildora ${e === 'pagado' ? 'ap-ok' : ''}`}>{e === 'pagado' ? 'Pagado, listo para entregar' : `Debe ${fmt(a.total - a.anticipado)} de ${fmt(a.total)}`}</span>

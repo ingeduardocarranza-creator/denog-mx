@@ -8,6 +8,7 @@ import ListaPreparacion from '../../components/domicilios/ListaPreparacion'
 import ResumenDomicilio from '../../components/domicilios/ResumenDomicilio'
 import CamposRutaDomicilio from '../../components/domicilios/CamposRutaDomicilio';
 import EncargosEntrega from '../../components/pos/EncargosEntrega';
+import EncabezadoPos, { AvisosPos } from '../../components/pos/EncabezadoPos';
 import { calcularCuentaEntrega, indicePrimerBloqueCobrable } from '../../../lib/pos/cuentaEntrega';
 import { calcularTotalesCarrito, evaluarDescuento } from '../../../lib/pos/tiendaUtils';
 import PantallaClienteEnlace from '../../components/pos/PantallaClienteEnlace';
@@ -870,8 +871,8 @@ const horariosDelDia = (f) => {
     const fmtP = (n) => `$${(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 0 })}`
     return (
       <div onClick={e => { if (e.target === e.currentTarget) setMostrarModalCobro(false) }}
-        style={{ position: 'fixed', inset: 0, background: 'var(--w80)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-        <div style={{ background: 'var(--sup-2)', border: '1px solid var(--w10)', borderRadius: 20, padding: 24, width: '100%', maxWidth: 420, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 30px 70px var(--w70)' }}>
+        className="pv-velo" style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+        <div className="pv-ventana" style={{ padding: 24, width: '100%', maxWidth: 420, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 30px 70px var(--w70)' }}>
 
           {/* Header */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 }}>
@@ -1062,8 +1063,8 @@ const horariosDelDia = (f) => {
     const totalAPagar = getTotalAPagarDom(d)
     return (
           <div onClick={e => { if (e.target === e.currentTarget) setCobrandoDomicilio(null) }}
-            style={{ position: 'fixed', inset: 0, background: 'var(--w80)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-            <div style={{ background: 'var(--sup-2)', border: '1px solid var(--w10)', borderRadius: 24, padding: 24, width: '100%', maxWidth: 480, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 30px 70px var(--w70)' }}>
+            className="pv-velo" style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+            <div className="pv-ventana" style={{ padding: 24, width: '100%', maxWidth: 480, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 30px 70px var(--w70)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
                 <div>
                   <div style={{ color: 'var(--w40)', fontSize: 10, textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 4 }}>Cobro · domicilio</div>
@@ -1197,15 +1198,6 @@ const horariosDelDia = (f) => {
     )
   }
 
-  const MODOS = {
-    modo1: { nombre: 'Encargos',  icono: '📦', desc: 'Entrega de compras que llegaron de USA',
-             activo: 'bg-[#c1553a] sobre-color shadow-lg shadow-[#c1553a]/40',  banner: 'bg-[#c1553a]',  borde: 'border-[#c1553a] ring-4 ring-[#c1553a]/15',  texto: 'text-[#dd8a6c]' },
-    modo2: { nombre: 'Tienda',    icono: '🏬', desc: 'Venta directa en el mostrador de la tienda',
-             activo: 'bg-emerald-600 sobre-color shadow-lg shadow-emerald-600/40', banner: 'bg-emerald-600', borde: 'border-emerald-600 ring-4 ring-emerald-600/15', texto: 'text-emerald-400' },
-    modo3: { nombre: 'Domicilio', icono: '🚚', desc: 'Pedido para enviar a domicilio del cliente',
-             activo: 'bg-amber-500 sobre-color shadow-lg shadow-amber-500/40',    banner: 'bg-amber-500',   borde: 'border-amber-500 ring-4 ring-amber-500/15',   texto: 'text-amber-400' },
-  };
-
   const METODOS = {
     Efectivo:      { icon:'💵', ring:'border-green-500 bg-green-500/10 shadow-lg shadow-green-500/30',    text:'text-green-400' },
     Transferencia: { icon:'🏦', ring:'border-indigo-500 bg-indigo-500/10 shadow-lg shadow-indigo-500/30', text:'text-indigo-400' },
@@ -1245,14 +1237,14 @@ const horariosDelDia = (f) => {
     <div className="min-h-screen bg-gray-950 text-white">
 
       {turnoEstado === 'cargando' && (
-        <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="pv pv-centro">
           <div style={{ color: 'var(--w40)', fontSize: 14 }}>Cargando...</div>
         </div>
       )}
 
       {turnoEstado === 'sin_turno' && (
-        <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-          <div style={{ maxWidth: 440, width: '100%' }}>
+        <div className="pv pv-centro">
+          <div className="pv-vidrio" style={{ maxWidth: 440, width: '100%', padding: 24 }}>
             <div style={{ background: 'var(--w03)', border: '1px solid var(--w07)', borderRadius: 18, padding: '20px 24px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 14 }}>
               <div style={{ width: 44, height: 44, borderRadius: '50%', background: 'rgba(193,85,58,0.2)', border: '2px solid rgba(193,85,58,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, color: 'var(--marca)', fontWeight: 700, flexShrink: 0 }}>{iniciales}</div>
               <div>
@@ -1284,8 +1276,8 @@ const horariosDelDia = (f) => {
       )}
 
       {turnoEstado === 'cerrado' && (
-  <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-    <div style={{ maxWidth: 440, width: '100%', textAlign: 'center' }}>
+  <div className="pv pv-centro">
+    <div className="pv-vidrio" style={{ maxWidth: 440, width: '100%', textAlign: 'center', padding: 32 }}>
       <div style={{ fontSize: 50, marginBottom: 16 }}>✅</div>
       <div style={{ color: 'var(--tinta)', fontSize: 18, fontWeight: 700, marginBottom: 8 }}>Turno cerrado</div>
       <div style={{ color: 'var(--w40)', fontSize: 13, marginBottom: 24 }}>Hasta luego, {colaborador?.nombre?.split(' ')[0]}</div>
@@ -1302,8 +1294,8 @@ const horariosDelDia = (f) => {
 )}
 
       {turnoEstado === 'caja_ocupada' && (
-        <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-          <div style={{ maxWidth: 440, width: '100%', textAlign: 'center' }}>
+        <div className="pv pv-centro">
+          <div className="pv-vidrio" style={{ maxWidth: 440, width: '100%', textAlign: 'center', padding: 32 }}>
             <div style={{ fontSize: 50, marginBottom: 16 }}>🔒</div>
             <div style={{ color: 'var(--tinta)', fontSize: 18, fontWeight: 700, marginBottom: 8 }}>Caja ocupada</div>
             <div style={{ color: 'var(--w50)', fontSize: 14, marginBottom: 24 }}>
@@ -1319,123 +1311,32 @@ const horariosDelDia = (f) => {
       )}
 
       {turnoEstado === 'activo' && (
-        <div className="p-6">
-
-          {/* Header colaborador */}
-          <div style={{ marginBottom: 16, background: 'var(--w03)', border: '1px solid var(--w07)', borderRadius: 14, padding: '10px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'rgba(193,85,58,0.2)', border: '2px solid rgba(193,85,58,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: 'var(--marca)', fontWeight: 700 }}>{iniciales}</div>
-              <div>
-                <div style={{ color: 'var(--tinta)', fontSize: 13, fontWeight: 700 }}>{colaborador?.nombre}</div>
-                <div style={{ color: 'var(--w30)', fontSize: 10 }}>{getDiaSemana()} {getMesActual()} · {horaActual}</div>
-              </div>
-              <div style={{ background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.2)', borderRadius: 20, padding: '3px 10px', display: 'flex', alignItems: 'center', gap: 5 }}>
-                <div style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--verde)' }}></div>
-                <span style={{ color: 'var(--verde)', fontSize: 10, fontWeight: 600 }}>Turno activo · {getTiempoTurno()}</span>
-              </div>
-            </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={() => window.location.href = '/pos/caja'}
-                style={{ background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.2)', borderRadius: 8, padding: '6px 12px', color: 'var(--ambar-t)', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
-                💰 Caja
-              </button>
-              <button onClick={async () => { await fetch('/api/auth/logout', { method: 'POST' }); localStorage.removeItem('cliente'); window.location.href = '/' }}
-                style={{ background: 'var(--w04)', border: '1px solid var(--w08)', borderRadius: 8, padding: '6px 12px', color: 'var(--w40)', fontSize: 11, cursor: 'pointer' }}>
-                Salir
-              </button>
-            </div>
-          </div>
+        <div className="pv">
+          <div className="pv-marco">
+            <EncabezadoPos modo={modo} modos={['modo1', 'modo2', 'modo3']} onModo={cambiarDeModoLimpiandoTodo}
+              badges={{ modo3: domiciliosBadge }}
+              quien={`${colaborador?.nombre?.split(' ')[0] || 'Colaborador'} · ${horaActual}`}
+              detalle={`Turno abierto ${getTiempoTurno()}`}
+              onSalir={async () => { await fetch('/api/auth/logout', { method: 'POST' }); localStorage.removeItem('cliente'); window.location.href = '/' }} />
 
           {/* Retiro pendiente */}
           {retiroPendiente && (
-            <div style={{ marginBottom: 16, background: 'rgba(193,85,58,0.06)', border: '1px solid rgba(193,85,58,0.2)', borderRadius: 12, padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div className="pv-vidrio" style={{ padding: '12px 20px', display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'center' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span style={{ fontSize: 16 }}>📤</span>
                 <div>
-                  <div style={{ color: 'var(--marca)', fontSize: 13, fontWeight: 600 }}>Retiro pendiente de confirmar</div>
-                  <div style={{ color: 'var(--w45)', fontSize: 11 }}>El admin solicitó retirar ${retiroPendiente.monto?.toLocaleString('es-MX')} · {retiroPendiente.motivo}</div>
+                  <div style={{ color: '#98391f', fontSize: 15, fontWeight: 600 }}>Retiro pendiente de confirmar</div>
+                  <div style={{ color: 'var(--pv-suave)', fontSize: 13.5 }}>El admin solicitó retirar ${retiroPendiente.monto?.toLocaleString('es-MX')} · {retiroPendiente.motivo}</div>
                 </div>
               </div>
               <button onClick={confirmarRetiro} disabled={confirmandoRetiro}
-                style={{ background: 'rgba(193,85,58,0.15)', border: '1px solid rgba(193,85,58,0.3)', borderRadius: 10, padding: '8px 14px', color: 'var(--marca)', fontSize: 12, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                className="pv-btn">
                 {confirmandoRetiro ? 'Confirmando...' : 'Confirmar retiro →'}
               </button>
             </div>
           )}
 
-          {/* POS header */}
-          <div className="max-w-4xl mx-auto mb-6 flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4">
-            <div className="flex items-center gap-3.5">
-              <div style={{ flex: 'none', width: 52, height: 52, borderRadius: 14, background: 'linear-gradient(135deg,var(--marca-t),var(--marca))', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24 }}>🛍️</div>
-              <div>
-                {/* La fecha y la hora ya están en la barra de arriba: aquí
-                    sobraban. Se deja sólo quién es y en qué está. */}
-                <h1 style={{ fontSize: 25, fontWeight: 800, letterSpacing: -0.6, color: 'var(--tinta)', lineHeight: 1.1 }}>Punto de venta</h1>
-                <div style={{ fontSize: 12.5, color: 'var(--w40)', marginTop: 3 }}>Colaborador · {colaborador?.nombre}</div>
-              </div>
-            </div>
-            {/* CONTROLES DE PESTAÑAS */}
-            <div className="grid grid-cols-3 gap-1 rounded-xl w-full sm:w-96 h-fit" style={{ background: 'var(--w05)', border: '1px solid var(--w08)', padding: 4 }}>
-              <button type="button" onClick={() => cambiarDeModoLimpiandoTodo('modo1')}
-                className={`flex items-center justify-center gap-1.5 py-3 text-[13.5px] font-bold rounded-lg transition-all ${modo === 'modo1' ? MODOS.modo1.activo : 'text-gray-400 hover:text-white'}`}>
-                📦 Encargos
-              </button>
-              <button type="button" onClick={() => cambiarDeModoLimpiandoTodo('modo2')}
-                className={`flex items-center justify-center gap-1.5 py-3 text-[13.5px] font-bold rounded-lg transition-all ${modo === 'modo2' ? MODOS.modo2.activo : 'text-gray-400 hover:text-white'}`}>
-                🏬 Tienda
-              </button>
-              <button type="button" onClick={() => cambiarDeModoLimpiandoTodo('modo3')}
-                className={`flex items-center justify-center gap-1.5 py-3 text-[13.5px] font-bold rounded-lg transition-all ${modo === 'modo3' ? MODOS.modo3.activo : 'text-gray-400 hover:text-white'}`}>
-                🚚 Domicilio
-                {/* Ahora que Domicilios salió del menú lateral, este contador
-                    es la única señal de que hay entregas esperando. Era un
-                    punto rojo de 8 px en la esquina; pasa a ser una pastilla
-                    legible al lado del nombre, como los badges del menú. */}
-                {domiciliosBadge > 0 && (
-                  <span style={{
-                    background: 'var(--rojo)', color: '#ffffff', fontSize: 11, fontWeight: 800,
-                    borderRadius: 999, minWidth: 20, padding: '2px 7px', lineHeight: 1.35,
-                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                    fontVariantNumeric: 'tabular-nums',
-                  }}>{domiciliosBadge > 99 ? '99+' : domiciliosBadge}</span>
-                )}
-              </button>
-            </div>
-          </div>
-
-          {mensaje.texto && <div className="max-w-4xl mx-auto p-4 rounded-xl mb-6 text-sm font-semibold text-center bg-green-900/40 text-green-400 border border-green-800">{mensaje.texto}</div>}
-
-          {ticketListo && (
-            <div className="max-w-4xl mx-auto p-4 bg-[#4a1b0c]/40 border border-[#6d2a19] rounded-2xl mb-6 flex flex-col sm:flex-row justify-between items-center gap-3">
-              <span className="text-xs text-[#dd8a6c] font-medium">
-                {envioTicketEstado === 'ok' ? '✅ Ticket enviado por WhatsApp automáticamente.'
-                  : envioTicketEstado === 'error' ? '⚠️ No se pudo enviar el ticket solo. Puedes intentar de nuevo.'
-                  : envioTicketEstado === 'enviando' ? 'Enviando el ticket por WhatsApp…'
-                  : (ticketListo.transaccionId || ticketListo.ticketDeEntrega) ? 'El cobro cerró de forma exitosa.'
-                  : 'El cobro cerró de forma exitosa. ¿Quieres enviarle el comprobante al cliente?'}
-              </span>
-              {envioTicketEstado !== 'ok' && (envioTicketEstado === 'error' || (!ticketListo.transaccionId && !ticketListo.ticketDeEntrega)) && (
-                <button
-                  onClick={enviarWhatsApp}
-                  disabled={envioTicketEstado === 'enviando'}
-                  className="bg-green-700 hover:bg-green-800 sobre-color px-5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 shadow-md transition-all disabled:opacity-60"
-                >
-                  {envioTicketEstado === 'enviando' ? 'Enviando…' : envioTicketEstado === 'error' ? '💬 Reintentar' : '💬 Enviar Ticket por WhatsApp'}
-                </button>
-              )}
-            </div>
-          )}
-
-          <div className={(modo === 'modo1' || modo === 'modo2') ? 'max-w-6xl mx-auto grid grid-cols-1 gap-6' : 'max-w-4xl mx-auto grid grid-cols-1 gap-6'}>
-            {/* BANNER: EN QUÉ SECCIÓN ESTOY */}
-            <div className={`flex items-center gap-3 rounded-xl px-4 py-3 mb-6 ${MODOS[modo].banner}`}>
-              <span className="text-2xl">{MODOS[modo].icono}</span>
-              <div className="flex flex-col leading-tight">
-                <span className="text-[10px] font-bold tracking-widest sobre-color-suave uppercase">Estás en</span>
-                <span className="text-lg font-extrabold sobre-color">{MODOS[modo].nombre}</span>
-              </div>
-              <span className="ml-auto text-xs font-medium sobre-color-suave text-right max-w-[240px]">{MODOS[modo].desc}</span>
-            </div>
+            <AvisosPos mensaje={mensaje} ticketListo={ticketListo} envio={envioTicketEstado} onEnviar={enviarWhatsApp} />
 
             {modo === 'modo1' && (
               <EncargosEntrega
@@ -1453,8 +1354,7 @@ const horariosDelDia = (f) => {
                 cart={carritoEncargoTienda}
                 setCart={setCarritoEncargoTienda}
                 sumaEncargosTotalNeto={sumaEncargosTotalNeto}
-                desgloseTicketEncargos={desgloseTicketEncargos}
-                pedidosMercadito={pedidosMercaditoCliente}
+                    pedidosMercadito={pedidosMercaditoCliente}
                 mercaditoSeleccionado={mercaditoSeleccionado}
                 setMercaditoSeleccionado={setMercaditoSeleccionado}
                 sumaMercaditoSeleccionado={sumaMercaditoSeleccionado}
@@ -1516,16 +1416,16 @@ const horariosDelDia = (f) => {
 
             {/* ─── MODO 3: DOMICILIOS ─────────────────────────────── */}
             {modo === 'modo3' && (
-              <div style={{ background: 'var(--w03)', border: '1px solid var(--w07)', borderRadius: 16, padding: 16 }}>
+              <section className="pv-vidrio" style={{ padding: 20 }}>
                 {/* Header + acciones */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-                  <div style={{ color: 'var(--tinta)', fontSize: 14, fontWeight: 700 }}>🚚 Domicilios del día</div>
+                  <div style={{ color: 'var(--tinta)', fontSize: 17, fontWeight: 700 }}>Domicilios del día</div>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button onClick={() => { setMostrarFormDom(f => !f); setEntregasSeleccionadasDom([]); setPedidosClienteDom([]); setAnticiposClienteDom([]); setDireccionesClienteDom([]); setDireccionSeleccionadaIdDom(null) }}
-                      style={{ padding: '5px 14px', borderRadius: 8, background: mostrarFormDom ? 'var(--w06)' : 'rgba(193,85,58,0.2)', border: `1px solid ${mostrarFormDom ? 'var(--w10)' : 'rgba(193,85,58,0.35)'}`, color: mostrarFormDom ? 'var(--w40)' : 'var(--marca)', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
+                      className="pv-claro">
                       {mostrarFormDom ? 'Cancelar' : '+ Nuevo'}
                     </button>
-                    <button onClick={cargarDomicilios} style={{ padding: '5px 12px', borderRadius: 8, background: 'var(--w06)', border: '1px solid var(--w10)', color: 'var(--w50)', fontSize: 11, cursor: 'pointer' }}>↻</button>
+                    <button onClick={cargarDomicilios} className="pv-claro" aria-label="Actualizar">↻</button>
                   </div>
                 </div>
 
@@ -1551,11 +1451,11 @@ const horariosDelDia = (f) => {
                     return `${d.getDate()} ${m[d.getMonth()]} ${d.getFullYear()}`
                   }
                   const fmtFS = (f) => { if (!f) return ''; const d = new Date(f); return d.toLocaleDateString('es-MX',{day:'2-digit',month:'short'}) }
-                  const iStyle = { width:'100%', background: 'var(--w05)', border: '1px solid var(--w10)', borderRadius:10, padding:'8px 12px', color: 'var(--tinta)', fontSize:12, outline: 'none', boxSizing:'border-box' }
-                  const lStyle = { color: 'var(--w40)', fontSize:10, textTransform:'uppercase', letterSpacing:1, display:'block', marginBottom:5 }
+                  const iStyle = { width:'100%', background: 'var(--w05)', border: '1px solid var(--w10)', borderRadius:10, padding:'8px 12px', color: 'var(--tinta)', fontSize: 14, outline: 'none', boxSizing:'border-box' }
+                  const lStyle = { color: 'var(--w40)', fontSize: 12.5, textTransform:'uppercase', letterSpacing:1, display:'block', marginBottom:5 }
                   return (
                     <div style={{ background: 'rgba(193,85,58,0.04)', border: '1px solid rgba(193,85,58,0.15)', borderRadius:14, padding:16, marginBottom:16 }}>
-                      <div style={{ color: 'var(--tinta)', fontSize:13, fontWeight:600, marginBottom:14 }}>➕ Nuevo domicilio</div>
+                      <div style={{ color: 'var(--tinta)', fontSize: 15, fontWeight:600, marginBottom:14 }}>➕ Nuevo domicilio</div>
 
                       {/* ① Cliente */}
                       <div style={{ marginBottom:12 }}>
@@ -1570,7 +1470,7 @@ const horariosDelDia = (f) => {
                             cargarDireccionesClienteDom(e.target.value)
                           }} />
                         {clienteTieneDom && (
-                          <div style={{ marginTop:6, color: 'var(--rojo-t)', fontSize:11, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.15)', borderRadius:8, padding:'6px 10px' }}>
+                          <div style={{ marginTop:6, color: 'var(--rojo-t)', fontSize: 13.5, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.15)', borderRadius:8, padding:'6px 10px' }}>
                             ⚠️ Este cliente ya tiene un domicilio activo
                           </div>
                         )}
@@ -1581,7 +1481,7 @@ const horariosDelDia = (f) => {
                         <div style={{ marginBottom:12 }}>
                           <label style={lStyle}>② Entregas pendientes — selecciona en orden</label>
                           {entregasClienteDom.length === 0 ? (
-                            <div style={{ padding:16, textAlign:'center', color: 'var(--w30)', fontSize:12, background: 'var(--w02)', borderRadius:10 }}>Sin pedidos pendientes</div>
+                            <div style={{ padding:16, textAlign:'center', color: 'var(--w30)', fontSize: 14, background: 'var(--w02)', borderRadius:10 }}>Sin pedidos pendientes</div>
                           ) : entregasClienteDom.map((entrega, index) => {
                             const selec = !!entregasSeleccionadasDom.find(e => e.fecha === entrega.fecha)
                             const anteriorSelec = index === 0 || !!entregasSeleccionadasDom.find(e => e.fecha === entregasClienteDom[index-1].fecha)
@@ -1594,8 +1494,8 @@ const horariosDelDia = (f) => {
                           })}
                           {entregasSeleccionadasDom.length > 0 && (
                             <div style={{ background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.15)', borderRadius:8, padding:'7px 12px', display:'flex', justifyContent:'space-between', marginTop:4 }}>
-                              <span style={{ color: 'var(--w50)', fontSize:11 }}>{entregasSeleccionadasDom.length} entrega{entregasSeleccionadasDom.length > 1 ? 's' : ''} seleccionada{entregasSeleccionadasDom.length > 1 ? 's' : ''}</span>
-                              <span style={{ color: 'var(--ambar-t)', fontSize:13, fontWeight:700 }}>{fmtDom(subtotalSel)}</span>
+                              <span style={{ color: 'var(--w50)', fontSize: 13.5 }}>{entregasSeleccionadasDom.length} entrega{entregasSeleccionadasDom.length > 1 ? 's' : ''} seleccionada{entregasSeleccionadasDom.length > 1 ? 's' : ''}</span>
+                              <span style={{ color: 'var(--ambar-t)', fontSize: 15, fontWeight:700 }}>{fmtDom(subtotalSel)}</span>
                             </div>
                           )}
                 <ListaPreparacion productos={entregasSeleccionadasDom.flatMap(e => e.productos)} />
@@ -1615,12 +1515,12 @@ const horariosDelDia = (f) => {
                                 {direccionesClienteDom.map(d => (
                                   <div key={d.id} onClick={() => elegirDireccionGuardadaDom(d)}
                                     style={{ cursor:'pointer', border: `1.5px solid ${direccionSeleccionadaIdDom === d.id ? 'var(--marca)' : 'var(--w10)'}`, background: direccionSeleccionadaIdDom === d.id ? 'rgba(193,85,58,0.08)' : 'var(--w03)', borderRadius:12, padding:'8px 12px', maxWidth:260 }}>
-                                    {d.alias && <div style={{ color: direccionSeleccionadaIdDom === d.id ? 'var(--marca)' : 'var(--w60)', fontSize:11, fontWeight:700, marginBottom:2 }}>{d.alias}</div>}
-                                    <div style={{ color: 'var(--w60)', fontSize:11, lineHeight:1.4 }}>{d.direccion}, {d.colonia}</div>
+                                    {d.alias && <div style={{ color: direccionSeleccionadaIdDom === d.id ? 'var(--marca)' : 'var(--w60)', fontSize: 13.5, fontWeight:700, marginBottom:2 }}>{d.alias}</div>}
+                                    <div style={{ color: 'var(--w60)', fontSize: 13.5, lineHeight:1.4 }}>{d.direccion}, {d.colonia}</div>
                                   </div>
                                 ))}
                                 <div onClick={elegirDireccionNuevaDom}
-                                  style={{ cursor:'pointer', border: `1.5px dashed ${direccionSeleccionadaIdDom === 'nueva' ? 'var(--marca)' : 'var(--w10)'}`, background: direccionSeleccionadaIdDom === 'nueva' ? 'rgba(193,85,58,0.08)' : 'transparent', borderRadius:12, padding:'8px 12px', display:'flex', alignItems:'center', color: direccionSeleccionadaIdDom === 'nueva' ? 'var(--marca)' : 'var(--w40)', fontSize:11, fontWeight:600 }}>
+                                  style={{ cursor:'pointer', border: `1.5px dashed ${direccionSeleccionadaIdDom === 'nueva' ? 'var(--marca)' : 'var(--w10)'}`, background: direccionSeleccionadaIdDom === 'nueva' ? 'rgba(193,85,58,0.08)' : 'transparent', borderRadius:12, padding:'8px 12px', display:'flex', alignItems:'center', color: direccionSeleccionadaIdDom === 'nueva' ? 'var(--marca)' : 'var(--w40)', fontSize: 13.5, fontWeight:600 }}>
                                   + Otra dirección
                                 </div>
                               </div>
@@ -1632,11 +1532,11 @@ const horariosDelDia = (f) => {
 <div style={{ marginBottom: 10 }}><ResumenDomicilio direccion={formNuevo.direccion} colonia={formNuevo.colonia} entregas={entregasSeleccionadasDom} anticipos={anticiposClienteDom}  compacto /></div>
 <div style={{ display:'flex', gap:8 }}>
                             <button onClick={crearDomicilio} disabled={guardandoDom}
-                              style={{ flex:1, background: 'rgba(193,85,58,0.2)', border: '1px solid rgba(193,85,58,0.3)', borderRadius:10, padding:'10px', color: 'var(--marca)', fontSize:13, fontWeight:600, cursor:'pointer', opacity: guardandoDom ? 0.6 : 1 }}>
+                              style={{ flex:1, background: 'rgba(193,85,58,0.2)', border: '1px solid rgba(193,85,58,0.3)', borderRadius:10, padding:'10px', color: 'var(--marca)', fontSize: 15, fontWeight:600, cursor:'pointer', opacity: guardandoDom ? 0.6 : 1 }}>
                               {guardandoDom ? 'Guardando...' : '✓ Crear domicilio'}
                             </button>
                             <button onClick={() => { setMostrarFormDom(false); setEntregasSeleccionadasDom([]); setPedidosClienteDom([]); setAnticiposClienteDom([]); setDireccionesClienteDom([]); setDireccionSeleccionadaIdDom(null) }}
-                              style={{ background: 'var(--w04)', border: '1px solid var(--w08)', borderRadius:10, padding:'10px 14px', color: 'var(--w40)', fontSize:12, cursor:'pointer' }}>
+                              style={{ background: 'var(--w04)', border: '1px solid var(--w08)', borderRadius:10, padding:'10px 14px', color: 'var(--w40)', fontSize: 14, cursor:'pointer' }}>
                               Cancelar
                             </button>
                           </div>
@@ -1645,7 +1545,7 @@ const horariosDelDia = (f) => {
                       )}
 
                       {!formNuevo.cliente_id && (
-                        <div style={{ textAlign:'center', padding:16, color: 'var(--w25)', fontSize:12 }}>
+                        <div style={{ textAlign:'center', padding:16, color: 'var(--w25)', fontSize: 14 }}>
                           Selecciona un cliente para ver sus entregas pendientes
                         </div>
                       )}
@@ -1654,9 +1554,9 @@ const horariosDelDia = (f) => {
                 })()}
 
                 {cargandoDomicilios ? (
-                  <div style={{ textAlign: 'center', color: 'var(--w30)', padding: 32, fontSize: 13 }}>Cargando...</div>
+                  <div style={{ textAlign: 'center', color: 'var(--w30)', padding: 32, fontSize: 15 }}>Cargando...</div>
                 ) : domicilios.length === 0 ? (
-                  <div style={{ textAlign: 'center', color: 'var(--w25)', padding: 32, fontSize: 13 }}>No hay domicilios para hoy</div>
+                  <div style={{ textAlign: 'center', color: 'var(--w25)', padding: 32, fontSize: 15 }}>No hay domicilios para hoy</div>
                 ) : (
                   domicilios.map(d => {
                     const colorBorde = d.estado === 'cancelado' ? 'rgba(248,113,113,0.15)' : d.estado === 'entregado' ? 'rgba(74,222,128,0.15)' : d.estado === 'en_camino' ? 'rgba(251,191,36,0.15)' : d.estado === 'confirmado' ? 'rgba(16,185,129,0.15)' : 'rgba(245,158,11,0.15)'
@@ -1666,29 +1566,29 @@ const horariosDelDia = (f) => {
                     const cobrando = cobrandoDomicilio === d.id
 
                     return (
-                      <div key={d.id} style={{ background: 'var(--w02)', border: `1px solid ${colorBorde}`, borderRadius: 14, padding: 14, marginBottom: 10, opacity: d.estado === 'cancelado' ? 0.5 : 1 }}>
+                      <div key={d.id} style={{ background: 'rgba(255,255,255,0.62)', border: `1px solid ${colorBorde}`, borderRadius: 20, padding: 14, marginBottom: 10, opacity: d.estado === 'cancelado' ? 0.5 : 1 }}>
 
                         {/* Info principal */}
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
                           <div>
-                            <div style={{ color: 'var(--tinta)', fontSize: 13, fontWeight: 600 }}>{d.clientes?.nombre}</div>
-                            <div style={{ color: 'var(--w40)', fontSize: 11, marginTop: 2 }}>📍 {d.direccion}, Col. {d.colonia}</div>
-                            {d.referencias && <div style={{ color: 'var(--w30)', fontSize: 10 }}>📝 {d.referencias}</div>}
-                            <div style={{ color: 'var(--w30)', fontSize: 10 }}>📱 {d.celular_contacto} · 📅 {fmtFechaDom(d.fecha_preferida)} {d.horario}</div>
+                            <div style={{ color: 'var(--tinta)', fontSize: 15, fontWeight: 600 }}>{d.clientes?.nombre}</div>
+                            <div style={{ color: 'var(--w40)', fontSize: 13.5, marginTop: 2 }}>📍 {d.direccion}, Col. {d.colonia}</div>
+                            {d.referencias && <div style={{ color: 'var(--w30)', fontSize: 12.5 }}>📝 {d.referencias}</div>}
+                            <div style={{ color: 'var(--w30)', fontSize: 12.5 }}>📱 {d.celular_contacto} · 📅 {fmtFechaDom(d.fecha_preferida)} {d.horario}</div>
                           </div>
                           <div style={{ textAlign: 'right', flexShrink: 0, marginLeft: 10 }}>
-                            <div style={{ color: colorEstado, fontSize: 11, fontWeight: 600, marginBottom: 4 }}>{etiquetaEstado}</div>
-                            {d.costo_envio > 0 && <div style={{ color: 'var(--ambar-t)', fontSize: 11 }}>{fmtDom(d.costo_envio)} envío</div>}
-                            {d.total > 0 && <div style={{ color: 'var(--tinta)', fontSize: 14, fontWeight: 800 }}>{fmtDom(totalAPagar)}</div>}
+                            <div style={{ color: colorEstado, fontSize: 13.5, fontWeight: 600, marginBottom: 4 }}>{etiquetaEstado}</div>
+                            {d.costo_envio > 0 && <div style={{ color: 'var(--ambar-t)', fontSize: 13.5 }}>{fmtDom(d.costo_envio)} envío</div>}
+                            {d.total > 0 && <div style={{ color: 'var(--tinta)', fontSize: 17, fontWeight: 800 }}>{fmtDom(totalAPagar)}</div>}
                           </div>
                         </div>
 
                         {/* Pendiente: elegir costo envío */}
                         {d.estado === 'pendiente' && (
                           <div>
-                            <div style={{ color: 'var(--w40)', fontSize: 10, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>Elige el costo de envío</div>
+                            <div style={{ color: 'var(--w40)', fontSize: 12.5, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>Elige el costo de envío</div>
                             {d.cobro_anterior && (
-                              <div style={{ color: 'var(--tinta)', fontSize: 12, marginBottom: 8, padding: '6px 10px', borderRadius: 8, background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.25)' }}>
+                              <div style={{ color: 'var(--tinta)', fontSize: 14, marginBottom: 8, padding: '6px 10px', borderRadius: 8, background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.25)' }}>
                                 🔁 La vez pasada a esta dirección se cobró <strong>{fmtDom(d.cobro_anterior.costo_envio)}</strong>{d.cobro_anterior.fecha ? ` (${fmtFechaDom(d.cobro_anterior.fecha)})` : ''}
                               </div>
                             )}
@@ -1700,12 +1600,12 @@ const horariosDelDia = (f) => {
                                 <button key={op.monto} onClick={() => confirmarCostoDomicilio(d, op.monto)}
                                   style={{ background: op.bg, border: d.cobro_anterior?.costo_envio === op.monto ? `2px solid ${op.color}` : `1px solid ${op.border}`, borderRadius: 10, padding: 12, cursor: 'pointer' }}>
                                   <div style={{ color: op.color, fontSize: 20, fontWeight: 800 }}>${op.monto}</div>
-                                  <div style={{ color: 'var(--w40)', fontSize: 10 }}>{op.label}</div>
+                                  <div style={{ color: 'var(--w40)', fontSize: 12.5 }}>{op.label}</div>
                                 </button>
                               ))}
                             </div>
                             <button onClick={() => cancelarDomicilio(d.id)}
-                              style={{ width: '100%', background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.15)', borderRadius: 8, padding: '7px', color: 'var(--rojo-t)', fontSize: 11, cursor: 'pointer' }}>
+                              style={{ width: '100%', background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.15)', borderRadius: 14, padding: '11px', color: 'var(--rojo-t)', fontSize: 13.5, cursor: 'pointer' }}>
                               ❌ Cancelar domicilio
                             </button>
                           </div>
@@ -1715,11 +1615,11 @@ const horariosDelDia = (f) => {
                         {d.estado === 'confirmado' && (
                           <div style={{ display: 'flex', gap: 8 }}>
                             <button onClick={() => cambiarEstadoDomicilio(d.id, 'en_camino')}
-                              style={{ flex: 1, background: 'rgba(251,191,36,0.1)', border: '1px solid rgba(251,191,36,0.2)', borderRadius: 8, padding: '8px', color: 'var(--ambar-t)', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
+                              style={{ flex: 1, background: 'rgba(251,191,36,0.1)', border: '1px solid rgba(251,191,36,0.2)', borderRadius: 14, padding: '12px', color: 'var(--ambar-t)', fontSize: 13.5, fontWeight: 600, cursor: 'pointer' }}>
                               🚚 Marcar en camino
                             </button>
                             <button onClick={() => cancelarDomicilio(d.id)}
-                              style={{ background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.15)', borderRadius: 8, padding: '8px 12px', color: 'var(--rojo-t)', fontSize: 11, cursor: 'pointer' }}>
+                              style={{ background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.15)', borderRadius: 14, padding: '12px', color: 'var(--rojo-t)', fontSize: 13.5, cursor: 'pointer' }}>
                               ❌ Cancelar
                             </button>
                           </div>
@@ -1729,11 +1629,11 @@ const horariosDelDia = (f) => {
                         {d.estado === 'en_camino' && !cobrando && (
                           turnoEstado === 'activo' ? (
                             <button onClick={() => { setCobrandoDomicilio(d.id); setPagoDomicilio({ metodo1: 'Efectivo', monto1: totalAPagar > 0 ? String(totalAPagar) : '', recibido1: '', metodo2: 'Transferencia', mostrar2: false, recibido2: '' }) }}
-                              style={{ width: '100%', background: 'rgba(74,222,128,0.1)', border: '1px solid rgba(74,222,128,0.2)', borderRadius: 8, padding: '10px', color: 'var(--verde)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+                              style={{ width: '100%', background: 'rgba(74,222,128,0.1)', border: '1px solid rgba(74,222,128,0.2)', borderRadius: 14, padding: '14px', color: 'var(--verde)', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
                               {totalAPagar === 0 ? '✅ Marcar como entregado (cubierto por anticipos)' : '💳 Registrar cobro y marcar entregado'}
                             </button>
                           ) : (
-                            <div style={{ textAlign: 'center', color: 'var(--w30)', fontSize: 11, padding: '10px', background: 'var(--w03)', borderRadius: 8, border: '1px solid var(--w06)' }}>
+                            <div style={{ textAlign: 'center', color: 'var(--w30)', fontSize: 13.5, padding: '10px', background: 'var(--w03)', borderRadius: 8, border: '1px solid var(--w06)' }}>
                               🔒 Abre tu turno para cobrar
                             </div>
                           )
@@ -1743,7 +1643,7 @@ const horariosDelDia = (f) => {
                     )
                   })
                 )}
-              </div>
+              </section>
             )}
             </div>
             )}

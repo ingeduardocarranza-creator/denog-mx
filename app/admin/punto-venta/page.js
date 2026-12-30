@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import TiendaTienda from '../../components/pos/TiendaTienda';
 import EncargosEntrega from '../../components/pos/EncargosEntrega';
+import EncabezadoPos, { AvisosPos } from '../../components/pos/EncabezadoPos';
 import { calcularCuentaEntrega, indicePrimerBloqueCobrable } from '../../../lib/pos/cuentaEntrega';
 import { calcularTotalesCarrito, evaluarDescuento } from '../../../lib/pos/tiendaUtils';
 import TransferenciasPorAplicar from '../../components/cobro/TransferenciasPorAplicar';
@@ -481,8 +482,8 @@ export default function PuntoDeVenta() {
     const fmtP = (n) => `$${(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 0 })}`
     return (
       <div onClick={e => { if (e.target === e.currentTarget) setMostrarModalCobro(false) }}
-        style={{ position: 'fixed', inset: 0, background: 'var(--w80)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-        <div style={{ background: 'var(--sup)', border: '1px solid var(--w10)', borderRadius: 20, padding: 24, width: '100%', maxWidth: 420, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 30px 70px var(--w70)' }}>
+        className="pv-velo" style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+        <div className="pv-ventana" style={{ padding: 24, width: '100%', maxWidth: 420, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 30px 70px var(--w70)' }}>
 
           {/* Header */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 }}>
@@ -666,15 +667,6 @@ export default function PuntoDeVenta() {
     )
   }
 
-  const MODOS = {
-    modo1: { nombre: 'Encargos',  icono: '📦', desc: 'Entrega de compras que llegaron de USA',
-             activo: 'bg-[#c1553a] sobre-color shadow-lg shadow-[#c1553a]/40',  banner: 'bg-[#c1553a]',  borde: 'border-[#c1553a] ring-4 ring-[#c1553a]/15',  texto: 'text-[#dd8a6c]' },
-    modo2: { nombre: 'Tienda',    icono: '🏬', desc: 'Venta directa en el mostrador de la tienda',
-             activo: 'bg-emerald-600 sobre-color shadow-lg shadow-emerald-600/40', banner: 'bg-emerald-600', borde: 'border-emerald-600 ring-4 ring-emerald-600/15', texto: 'text-emerald-400' },
-    modo3: { nombre: 'Domicilio', icono: '🚚', desc: 'Pedido para enviar a domicilio del cliente',
-             activo: 'bg-amber-500 sobre-color shadow-lg shadow-amber-500/40',    banner: 'bg-amber-500',   borde: 'border-amber-500 ring-4 ring-amber-500/15',   texto: 'text-amber-400' },
-  };
-
   const METODOS = {
     Efectivo:      { icon:'💵', ring:'border-green-500 bg-green-500/10 shadow-lg shadow-green-500/30',    text:'text-green-400' },
     Transferencia: { icon:'🏦', ring:'border-indigo-500 bg-indigo-500/10 shadow-lg shadow-indigo-500/30', text:'text-indigo-400' },
@@ -712,13 +704,13 @@ export default function PuntoDeVenta() {
   return (
     <>
       {turnoEstado === 'cargando' && (
-        <div style={{ minHeight: '100vh', background: 'var(--fondo)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="pv pv-centro">
           <div style={{ color: 'var(--w40)', fontSize: 14 }}>Cargando...</div>
         </div>
       )}
       {turnoEstado === 'sin_turno' && (
-        <div style={{ minHeight: '100vh', background: 'var(--fondo)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-          <div style={{ maxWidth: 440, width: '100%', textAlign: 'center' }}>
+        <div className="pv pv-centro">
+          <div className="pv-vidrio" style={{ maxWidth: 440, width: '100%', textAlign: 'center', padding: 32 }}>
             <div style={{ fontSize: 50, marginBottom: 16 }}>💰</div>
             <div style={{ color: 'var(--tinta)', fontSize: 18, fontWeight: 700, marginBottom: 8 }}>No hay turno activo</div>
             <div style={{ color: 'var(--w40)', fontSize: 13, marginBottom: 24 }}>Abre un turno en caja antes de cobrar.</div>
@@ -727,8 +719,8 @@ export default function PuntoDeVenta() {
         </div>
       )}
       {turnoEstado === 'caja_ocupada' && (
-        <div style={{ minHeight: '100vh', background: 'var(--fondo)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-          <div style={{ maxWidth: 440, width: '100%', textAlign: 'center' }}>
+        <div className="pv pv-centro">
+          <div className="pv-vidrio" style={{ maxWidth: 440, width: '100%', textAlign: 'center', padding: 32 }}>
             <div style={{ fontSize: 50, marginBottom: 16 }}>🔒</div>
             <div style={{ color: 'var(--tinta)', fontSize: 18, fontWeight: 700, marginBottom: 8 }}>Caja ocupada</div>
             <div style={{ color: 'var(--w50)', fontSize: 14, marginBottom: 24 }}>
@@ -743,68 +735,11 @@ export default function PuntoDeVenta() {
         </div>
       )}
       {turnoEstado === 'activo' && (
-    <div className="min-h-screen bg-gray-950 text-white p-6">
-
-      {/* SECCIÓN DE CABECERA UNIFICADA */}
-      <div className="max-w-4xl mx-auto mb-6 flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4">
-        
-        {/* POS header */}
-        <div className="flex items-center gap-3.5">
-          <div style={{ flex: 'none', width: 52, height: 52, borderRadius: 14, background: 'linear-gradient(135deg,var(--marca-t),var(--marca))', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24 }}>🛍️</div>
-          <div>
-            {/* Misma tipografía que el resto del panel (25 / 800 / -0.6). El
-                título anterior iba a 0.3em de espaciado y se partía en dos
-                renglones, empujando las pestañas fuera de sitio. */}
-            <h1 style={{ fontSize: 25, fontWeight: 800, letterSpacing: -0.6, color: 'var(--tinta)', lineHeight: 1.1 }}>Punto de venta</h1>
-            <div style={{ fontSize: 12.5, color: 'var(--w40)', marginTop: 3 }}>Admin · {getDiaSemana()} {getMesActual()}</div>
-          </div>
-        </div>
-        <button onClick={() => window.location.href = '/pos/caja'}
-          style={{ background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.2)', borderRadius: 8, padding: '6px 14px', color: 'var(--ambar)', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
-          💰 Caja
-        </button>
-        {/* ========================================================= */}
-
-        {/* CONTROLES DE PESTAÑAS */}
-        <div className="grid grid-cols-2 gap-1 rounded-xl w-full sm:w-80 h-fit" style={{ background: 'var(--w05)', border: '1px solid var(--w08)', padding: 4 }}>
-          {['modo1', 'modo2'].map((m) => (
-            <button key={m} type="button" onClick={() => cambiarDeModoLimpiandoTodo(m)}
-              className={`flex items-center justify-center gap-1.5 py-3 text-[13.5px] font-bold rounded-lg transition-all ${modo === m ? MODOS[m].activo : 'text-gray-400 hover:text-white'}`}>
-              {MODOS[m].icono} {MODOS[m].nombre}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {mensaje.texto && <div className="max-w-4xl mx-auto p-4 rounded-xl mb-6 text-sm font-semibold text-center bg-green-900/40 text-green-400 border border-green-800">{mensaje.texto}</div>}
-
-      {ticketListo && (
-        <div className="max-w-4xl mx-auto p-4 bg-[#4a1b0c]/40 border border-[#6d2a19] rounded-2xl mb-6 flex flex-col sm:flex-row justify-between items-center gap-3">
-          <span className="text-xs text-[#dd8a6c] font-medium">
-            {envioTicketEstado === 'ok' ? '✅ Ticket enviado por WhatsApp automáticamente.'
-              : envioTicketEstado === 'error' ? '⚠️ No se pudo enviar el ticket solo. Puedes intentar de nuevo.'
-              : envioTicketEstado === 'enviando' ? 'Enviando el ticket por WhatsApp…'
-              : (ticketListo.transaccionId || ticketListo.ticketDeEntrega) ? 'El cobro cerró de forma exitosa.'
-              : 'El cobro cerró de forma exitosa. ¿Quieres enviarle el comprobante digital al cliente?'}
-          </span>
-          {envioTicketEstado !== 'ok' && (envioTicketEstado === 'error' || (!ticketListo.transaccionId && !ticketListo.ticketDeEntrega)) && (
-            <button onClick={enviarWhatsApp} disabled={envioTicketEstado === 'enviando'} className="bg-green-700 hover:bg-green-800 sobre-color px-5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 shadow-md transition-all disabled:opacity-60">
-              {envioTicketEstado === 'enviando' ? 'Enviando…' : envioTicketEstado === 'error' ? '💬 Reintentar' : '💬 Enviar Ticket por WhatsApp'}
-            </button>
-          )}
-        </div>
-      )}
-
-      <div className={(modo === 'modo1' || modo === 'modo2') ? 'max-w-6xl mx-auto grid grid-cols-1 gap-6' : 'max-w-4xl mx-auto grid grid-cols-1 gap-6'}>
-        {/* BANNER: EN QUÉ SECCIÓN ESTOY */}
-        <div className={`flex items-center gap-3 rounded-xl px-4 py-3 mb-6 ${MODOS[modo].banner}`}>
-          <span className="text-2xl">{MODOS[modo].icono}</span>
-          <div className="flex flex-col leading-tight">
-            <span className="text-[10px] font-bold tracking-widest sobre-color-suave uppercase">Estás en</span>
-            <span className="text-lg font-extrabold sobre-color">{MODOS[modo].nombre}</span>
-          </div>
-          <span className="ml-auto text-xs font-medium sobre-color-suave text-right max-w-[240px]">{MODOS[modo].desc}</span>
-        </div>
+    <div className="pv">
+      <div className="pv-marco">
+        <EncabezadoPos modo={modo} modos={['modo1', 'modo2']} onModo={cambiarDeModoLimpiandoTodo}
+          quien={colaborador?.nombre || 'Admin'} detalle="Turno abierto" />
+        <AvisosPos mensaje={mensaje} ticketListo={ticketListo} envio={envioTicketEstado} onEnviar={enviarWhatsApp} />
 
         {/* Transferencias que el cliente ya mandó y no se han aplicado. Solo
             el dueño las ve (lo decide el servidor). Al aplicar una se vuelve
@@ -843,7 +778,6 @@ export default function PuntoDeVenta() {
             cart={carritoEncargoTienda}
             setCart={setCarritoEncargoTienda}
             sumaEncargosTotalNeto={sumaEncargosTotalNeto}
-            desgloseTicketEncargos={desgloseTicketEncargos}
             pedidosMercadito={pedidosMercaditoCliente}
             mercaditoSeleccionado={mercaditoSeleccionado}
             setMercaditoSeleccionado={setMercaditoSeleccionado}

@@ -28,7 +28,7 @@ export default function DescuentoForm({ tipo, setTipo, draft, setDraft, onConfir
         </div>
       )}
       <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
-        <button type="button" onClick={onConfirmar} style={{ flex: 1, background: 'var(--verde-suave)', color: 'var(--tinta)', border: 'none', borderRadius: 12, padding: 14, fontSize: 15, fontWeight: 800, cursor: 'pointer' }}>Confirmar</button>
+        <button type="button" onClick={onConfirmar} className="pv-btn" style={{ flex: 1, minHeight: 50 }}>Confirmar</button>
         <button type="button" onClick={onCancelar} style={{ flex: 1, background: 'var(--w06)', color: 'var(--w70)', border: '1px solid var(--w14)', borderRadius: 12, padding: 14, fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>Cancelar</button>
       </div>
     </>

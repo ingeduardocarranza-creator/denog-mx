@@ -469,6 +469,17 @@ const horariosDelDia = (fecha) => {
 
   // Marca entregado un apartado de tienda ya pagado. Devuelve el texto del
   // problema si no se pudo (igual que marcarEntregaEntregada).
+  // Antes de cobrar o entregar un apartado, lo que le sobre a las entregas
+  // del domicilio (anticipos de más) se le aplica. Devuelve lo que todavía
+  // falta por cobrar del apartado.
+  const aplicarAnticiposApartado = async (a, d) => {
+    const r = await fetch('/api/apartados', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accion: 'aplicar_anticipos', apartado_id: a.id, entrega_ids: d.entrega_ids || [] }),
+    }).then(r => r.json()).catch(() => null)
+    return r?.ok ? Number(r.saldo) || 0 : (a.saldo || 0)
+  }
+
   const entregarApartado = async (a) => {
     const r = await fetch('/api/apartados', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -511,6 +522,7 @@ const horariosDelDia = (fecha) => {
         if (falla) fallas.push(falla)
       }
       for (const a of (d.apartados_detalle || []).filter(x => x.estado === 'apartado')) {
+        await aplicarAnticiposApartado(a, d)
         const falla = await entregarApartado(a)
         if (falla) fallas.push(falla)
       }
@@ -610,7 +622,8 @@ const horariosDelDia = (fecha) => {
     // Apartados de tienda que van en este domicilio: se cobra lo que falte de
     // cada uno (ligado al apartado) y se marca entregado.
     for (const a of (d.apartados_detalle || []).filter(x => x.estado === 'apartado')) {
-      const montoAplicar = Math.min(restante, a.saldo || 0)
+      const saldoAp = await aplicarAnticiposApartado(a, d)
+      const montoAplicar = Math.min(restante, saldoAp)
       restante -= montoAplicar
       if (montoAplicar > 0) await cobrar(montoAplicar, { cliente_id: d.cliente_id, entrega_id: null, apartado_id: a.id })
       const falla = await entregarApartado(a)

@@ -141,6 +141,64 @@ export async function POST(req) {
     return NextResponse.json({ ok: true, retenido })
   }
 
+  // ── Aplicar anticipos de entrega que sobran a un apartado ─────────────
+  // En un domicilio, los anticipos del cliente se dejan en sus entregas. Si
+  // una entrega tiene pagado más de lo que vale (el cliente dejó para todo,
+  // apartado incluido), lo que sobra se pasa a este apartado hasta cubrir su
+  // saldo. El anticipo se parte en dos filas con su misma fecha, método y
+  // quien lo recibió: la suma de pagos no cambia y la caja de ese día tampoco.
+  // Caso real 29 dic 2026: Rocío Sandoval, $1,300 de anticipos en la entrega
+  // y el domicilio no cerraba porque la bolsa "debía" $500.
+  // body: { apartado_id, entrega_ids: [...] }  → { ok, saldo }
+  if (accion === 'aplicar_anticipos') {
+    const { apartado_id } = body
+    const entregaIds = Array.isArray(body.entrega_ids) ? body.entrega_ids.filter(Boolean) : []
+    const { data: a } = await supabase.from('apartados_tienda')
+      .select('id, cliente_id, cantidad, precio_unitario, estado').eq('id', apartado_id).maybeSingle()
+    if (!a) return NextResponse.json({ ok: false, mensaje: 'El apartado no existe' })
+    if (a.estado !== 'apartado') return NextResponse.json({ ok: true, saldo: 0 })
+    const { data: ya } = await supabase.from('pagos').select('monto').eq('apartado_id', a.id).neq('tipo', 'Envío')
+    let saldo = Math.round((totalApartado(a) - (ya || []).reduce((s, p) => s + (Number(p.monto) || 0), 0)) * 100) / 100
+    for (const entregaId of entregaIds) {
+      if (saldo <= 0.5) break
+      const [{ data: peds }, { data: pags }] = await Promise.all([
+        supabase.from('pedidos').select('precio_venta')
+          .eq('cliente_id', a.cliente_id).eq('entrega_id', entregaId).eq('pendiente_aprobacion', false)
+          .not('estado', 'in', '("Cancelado","no_llego","pendiente","descartado")'),
+        supabase.from('pagos').select('*')
+          .eq('cliente_id', a.cliente_id).eq('entrega_id', entregaId).neq('tipo', 'Envío')
+          .order('creado_en', { ascending: false }),
+      ])
+      const valor = (peds || []).reduce((s, p) => s + (Number(p.precio_venta) || 0), 0)
+      const pagado = (pags || []).reduce((s, p) => s + (Number(p.monto) || 0), 0)
+      let sobra = Math.round((pagado - valor) * 100) / 100
+      // Solo se mueven anticipos (no liquidaciones), del más nuevo al más viejo.
+      for (const p of (pags || []).filter(x => x.tipo === 'Anticipo')) {
+        if (sobra <= 0.5 || saldo <= 0.5) break
+        const monto = Number(p.monto) || 0
+        const usar = Math.min(monto, sobra, saldo)
+        if (usar <= 0) continue
+        if (usar >= monto - 0.001) {
+          const { error } = await supabase.from('pagos')
+            .update({ entrega_id: null, apartado_id: a.id, tipo: TIPO_ANTICIPO_TIENDA }).eq('id', p.id)
+          if (error) return NextResponse.json({ ok: false, mensaje: error.message })
+        } else {
+          const { error: e1 } = await supabase.from('pagos').update({ monto: Math.round((monto - usar) * 100) / 100 }).eq('id', p.id)
+          if (e1) return NextResponse.json({ ok: false, mensaje: e1.message })
+          const { error: e2 } = await supabase.from('pagos').insert({
+            cliente_id: p.cliente_id, entrega_id: null, apartado_id: a.id, tipo: TIPO_ANTICIPO_TIENDA,
+            monto: usar, metodo: p.metodo, creado_en: p.creado_en, vendedor_id: p.vendedor_id,
+            transaccion_id: p.transaccion_id || null,
+          })
+          if (e2) return NextResponse.json({ ok: false, mensaje: e2.message })
+        }
+        sobra -= usar
+        saldo = Math.round((saldo - usar) * 100) / 100
+      }
+    }
+    return NextResponse.json({ ok: true, saldo: Math.max(0, saldo) })
+  }
+
   // ── Entregar: el apartado ya está pagado completo (anticipos + cobro) ──
   // Lo usa el cobro a domicilio después de registrar el pago. Se revisa en la
   // base que el dinero alcance: si no, no se entrega. Nace su venta en

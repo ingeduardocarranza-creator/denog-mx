@@ -166,7 +166,15 @@ export async function DELETE(req) {
 
   // El comprobante que lo origino vuelve a la bandeja: el dinero sigue sin
   // aplicarse y no puede quedar invisible.
+  //
+  // Si la transferencia se repartió (pedido + apartados) y otra parte sigue
+  // aplicada, el comprobante no vuelve: se aplicaría completo otra vez. Se
+  // avisa para capturar esa parte a mano.
   if (pago.pendiente_id) {
+    const { data: hermanos } = await supabase.from('pagos').select('id').eq('pendiente_id', pago.pendiente_id).limit(1)
+    if (hermanos?.length) {
+      return NextResponse.json({ ok: true, aviso: `Esta era una parte de una transferencia repartida. Quedan $${Number(pago.monto).toLocaleString('es-MX')} por acomodar: abónalos a mano donde vayan.` })
+    }
     await supabase.from('pendientes')
       .update({ estado: 'visto', resuelto_por: null, resuelto_en: null })
       .eq('id', pago.pendiente_id)

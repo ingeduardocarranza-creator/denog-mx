@@ -95,7 +95,7 @@ export async function POST(req) {
 
   // ── Anticipo de tienda: dinero que el cliente deja por un artículo ───────
   if (accion === 'anticipo') {
-    const { apartado_id, metodo } = body
+    const { apartado_id, metodo, pendiente_id, creado_en, confirmar_duplicado } = body
     const monto = Number(body.monto)
     if (!apartado_id || !(monto > 0)) return NextResponse.json({ ok: false, mensaje: 'Faltan el artículo o el monto' })
     if (!METODOS.includes(metodo)) return NextResponse.json({ ok: false, mensaje: 'Elige cómo pagó' })
@@ -104,17 +104,36 @@ export async function POST(req) {
     if (!a) return NextResponse.json({ ok: false, mensaje: 'El artículo no existe' })
     if (a.estado !== 'apartado') return NextResponse.json({ ok: false, mensaje: `Este artículo ya está ${a.estado}` })
 
-    const { data: previos } = await supabase.from('pagos').select('apartado_id, monto').neq('tipo', 'Envío').eq('apartado_id', apartado_id)
+    const { data: previos } = await supabase.from('pagos').select('apartado_id, monto, creado_en').neq('tipo', 'Envío').eq('apartado_id', apartado_id)
     const ya = anticipadoApartado(a, previos || [])
     const total = totalApartado(a)
     if (ya + monto > total + 0.01) {
       return NextResponse.json({ ok: false, mensaje: `El anticipo pasa del total del artículo. Todavía faltan $${(total - ya).toLocaleString('es-MX')}.` })
     }
+    // `confirmar_duplicado` solo lo manda Anticipos (false y luego true). Las
+    // demás pantallas no lo mandan y siguen igual que siempre.
+    if (confirmar_duplicado === false) {
+      const dia = String(creado_en || horaLocal()).slice(0, 10)
+      if ((previos || []).some(p => Number(p.monto) === monto && String(p.creado_en).slice(0, 10) === dia)) {
+        return NextResponse.json({
+          ok: false, requiere_confirmacion: true,
+          mensaje: `Este artículo ya tiene un anticipo de $${monto.toLocaleString('es-MX')} el mismo día. Confirma si de verdad son dos abonos distintos.`,
+        })
+      }
+    }
     const { data, error } = await supabase.from('pagos').insert({
       cliente_id: a.cliente_id, entrega_id: null, apartado_id: a.id,
       monto, metodo, tipo: TIPO_ANTICIPO_TIENDA, vendedor_id: sesion.id,
+      ...(pendiente_id ? { pendiente_id } : {}), ...(creado_en ? { creado_en } : {}),
     }).select('id').single()
     if (error) return NextResponse.json({ ok: false, mensaje: error.message })
+    // Si nace de un comprobante de WhatsApp, se cierra aquí mismo (igual que
+    // en /api/anticipos): nunca son dos acciones separadas.
+    if (pendiente_id) {
+      await supabase.from('pendientes')
+        .update({ estado: 'resuelto', resuelto_por: sesion.id, resuelto_en: new Date().toISOString() })
+        .eq('id', pendiente_id)
+    }
     return NextResponse.json({ ok: true, id: data.id })
   }
 

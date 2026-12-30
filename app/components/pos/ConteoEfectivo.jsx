@@ -1,6 +1,6 @@
 'use client';
 
-import { Minus, Plus } from 'lucide-react';
+import { Banknote, Coins, Minus, Plus } from 'lucide-react';
 
 const money = (n) => `$${(n || 0).toLocaleString('es-MX', { minimumFractionDigits: Number.isInteger(n || 0) ? 0 : 2, maximumFractionDigits: 2 })}`;
 
@@ -56,25 +56,28 @@ function Renglon({ nombre, valor, cuenta, onChange, children }) {
 }
 
 export default function ConteoEfectivo({ denominaciones, onChange }) {
-  const columna = (titulo, lista, singular, ficha) => (
-    <div className="pv-hoja-col">
+  const columna = (titulo, Icono, lista, singular, ficha) => (
+    <div className="pv-hoja-col" data-tipo={singular}>
       <h3>
+        <i><Icono size={24} aria-hidden /></i>
         {titulo}
         <span className="tabular-nums">{money(lista.reduce((t, d) => t + d.value * (denominaciones[d.campo] || 0), 0))}</span>
       </h3>
+      <div style={{ padding: 8 }}>
       {lista.map((d) => (
         <Renglon key={d.campo} nombre={`${singular} de $${d.label || d.value}`} valor={d.value} cuenta={denominaciones[d.campo] || 0} onChange={(n) => onChange(d.campo, n)}>
           {ficha(d)}
         </Renglon>
       ))}
+      </div>
     </div>
   );
   return (
     <div className="pv-hoja">
-      {columna('Billetes', BILLETES, 'billetes', (b) => (
+      {columna('Billetes', Banknote, BILLETES, 'billetes', (b) => (
         <span className="pv-billete tabular-nums" style={{ background: `linear-gradient(135deg, ${b.colors[0]}, ${b.colors[0]}cc)` }}>${b.value.toLocaleString('es-MX')}</span>
       ))}
-      {columna('Monedas', MONEDAS, 'monedas', (m) => (
+      {columna('Monedas', Coins, MONEDAS, 'monedas', (m) => (
         <span className="pv-moneda tabular-nums" style={m.value < 1 ? { fontSize: 11 } : undefined}>${m.label}</span>
       ))}
     </div>

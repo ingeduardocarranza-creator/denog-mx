@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { AlertTriangle, ArrowLeft, Banknote, Check, CreditCard, Landmark, Lock, RefreshCw } from 'lucide-react'
-import { Hora } from '../../components/pos/EncabezadoPos'
+import { QuienPos } from '../../components/pos/EncabezadoPos'
 import ConteoEfectivo from '../../components/pos/ConteoEfectivo'
 
 const fmt = (n) => `$${(n || 0).toLocaleString('es-MX', { minimumFractionDigits: Number.isInteger(n || 0) ? 0 : 2, maximumFractionDigits: 2 })}`
@@ -387,12 +387,9 @@ export default function CajaPage() {
               <div className="pv-suave" style={{ fontSize: 13, marginTop: 2 }}>{titulos[1]}</div>
             </div>
           </div>
-          <div className="pv-cab-turno" style={{ flexWrap: 'wrap' }}>
-            <div>
-              <div style={{ fontWeight: 700 }}>{colaborador?.nombre || 'Colaborador'}</div>
-              <Hora />
-            </div>
-            <div style={{ display: 'flex', gap: 8 }}>
+          <div className="pv-cab-turno">
+            <QuienPos quien={colaborador?.nombre || 'Colaborador'} />
+            <div className="pv-cab-botones">
               <button type="button" className="pv-claro" onClick={irAlPuntoDeVenta}><ArrowLeft size={18} aria-hidden /> Punto de venta</button>
               <button type="button" className="pv-claro" style={{ padding: '0 14px' }} onClick={salir}>Salir</button>
             </div>

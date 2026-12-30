@@ -15,9 +15,22 @@ const cadaSegundo = (avisar) => {
   const t = setInterval(avisar, 1000);
   return () => clearInterval(t);
 };
-export function Hora() {
+function Hora() {
   const hora = useSyncExternalStore(cadaSegundo, leerHora, () => '');
-  return <div className="tabular-nums" aria-label="Hora" style={{ fontSize: 18, fontWeight: 800, whiteSpace: 'nowrap', minHeight: 24 }}>{hora}</div>;
+  return <div className="pv-hora tabular-nums" aria-label="Hora">{hora}</div>;
+}
+
+// Hora, quién está y su turno, en un solo bloque centrado con los botones.
+export function QuienPos({ quien, detalle }) {
+  return (
+    <div className="pv-quien">
+      <Hora />
+      <div>
+        <div>{quien}</div>
+        {detalle && <div className="pv-abierto">{detalle}</div>}
+      </div>
+    </div>
+  );
 }
 
 // El contenido de la sección entra desde el lado de la pestaña que se tocó.
@@ -74,12 +87,8 @@ export default function EncabezadoPos({ modo, modos, onModo, quien, detalle, onS
       </nav>
 
       <div className="pv-cab-turno">
-        <div>
-          <div style={{ fontWeight: 700 }}>{quien}</div>
-          <div className="pv-abierto">{detalle}</div>
-          <Hora />
-        </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <QuienPos quien={quien} detalle={detalle} />
+        <div className="pv-cab-botones">
           <button type="button" className="pv-claro" onClick={() => { window.location.href = '/pos/caja' }}>
             <Wallet size={18} aria-hidden /> Caja
           </button>

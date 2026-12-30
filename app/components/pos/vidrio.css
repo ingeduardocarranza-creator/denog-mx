@@ -49,7 +49,11 @@
   color: #fff; font-weight: 800; background: linear-gradient(180deg, #b04a30, #983c26);
   box-shadow: 0 8px 18px rgba(120,60,40,0.24), inset 0 1.5px 0 rgba(255,255,255,0.45);
 }
-.pv-cab-turno { display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 1.35; }
+.pv-cab-turno { display: flex; align-items: center; gap: 18px; }
+.pv-cab-botones { display: flex; gap: 8px; }
+.pv-quien { display: flex; align-items: center; gap: 14px; font-size: 14px; font-weight: 700; line-height: 1.4; white-space: nowrap; }
+.pv-quien > div + div { padding-left: 14px; border-left: 1px solid rgba(255,255,255,0.38); }
+.pv-hora { font-size: 22px; line-height: 40px; font-weight: 800; letter-spacing: -0.4px; }
 
 /* El encabezado va en terracota de Denog: es lo que le da calor a la pantalla. */
 .pv .pv-cab {
@@ -69,8 +73,7 @@
 .pv-cab .pv-tab[aria-pressed='true'] { color: #98391f; }
 .pv-cab .pv-gota { background: linear-gradient(180deg, #fff, #fff1e6); box-shadow: 0 8px 18px rgba(80,22,6,0.28); }
 .pv-cab .pv-claro { background: linear-gradient(180deg, #fff, #fff1e6); color: #98391f; box-shadow: 0 6px 14px rgba(80,22,6,0.24); }
-.pv-abierto { display: flex; align-items: center; gap: 6px; font-weight: 700; }
-.pv-abierto::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #8ff0c0; }
+.pv-abierto { font-size: 13px; color: #c9f7df; }
 
 /* Cambio de sección: las tarjetas entran del lado de la pestaña que se tocó. */
 @keyframes pv-entra { from { opacity: 0; transform: translate(calc(var(--lado, 0) * 70px), 12px) scale(0.985); } }
@@ -184,7 +187,8 @@
   .pv .pv-cab { padding: 16px; }
   .pv-cab .pv-cab-titulo h1 { font-size: 30px; }
   .pv-tab { flex: 1; padding: 0 8px; font-size: 14px; gap: 6px; }
-  .pv-cab-turno { width: 100%; justify-content: space-between; }
+  .pv-cab-turno { width: 100%; flex-direction: column; align-items: stretch; gap: 12px; }
+  .pv-cab-botones > button { flex: 1; }
   .pv-productos { grid-template-columns: minmax(0, 1fr); }
   .pv-tarjetas { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
   .pv-tarjeta { padding: 14px; }

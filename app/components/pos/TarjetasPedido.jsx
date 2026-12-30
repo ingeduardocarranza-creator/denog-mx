@@ -67,7 +67,7 @@ export function TarjetaFragil({ articulos, total, onAmpliar }) {
       </div>
       <div>
         <div className="pv-tarjeta-t">{total} {total === 1 ? 'pieza frágil' : 'piezas frágiles'}</div>
-        <div style={{ fontSize: 13.5 }}>Están en apartados</div>
+        <div style={{ fontSize: 13.5 }}>{total === 1 ? 'Está' : 'Están'} en apartados</div>
       </div>
     </section>
   );

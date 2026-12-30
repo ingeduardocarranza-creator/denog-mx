@@ -1,5 +1,5 @@
 'use client'
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import ProductoFoto from '@/app/components/pos/ProductoFoto'
 import { diasApartado, venceAviso, DIAS_PARA_LIBERAR } from '@/lib/pos/apartadosUtils'
 import {
@@ -11,10 +11,10 @@ import {
 // Pedidos (lista alfabética a la izquierda, comprobantes a la derecha), pero
 // sin entrega: el dinero se liga a cada artículo. Apartar, quitar y liberar
 // siguen en su sección, /admin/apartados.
-export default function PestanaApartados({ apartados, bandeja, onGuardar, onCancelar, onDescartar }) {
+export default function PestanaApartados({ clienteInicial, apartados, bandeja, onGuardar, onCancelar, onDescartar }) {
   const [busqueda, setBusqueda] = useState('')
   const [filtro, setFiltro] = useState('todos')
-  const [abierto, setAbierto] = useState(null)
+  const [abierto, setAbierto] = useState(clienteInicial || null)
   const [filtroBandeja, setFiltroBandeja] = useState('todos')
   const [busquedaBandeja, setBusquedaBandeja] = useState('')
 
@@ -101,7 +101,7 @@ export default function PestanaApartados({ apartados, bandeja, onGuardar, onCanc
           )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
             {visibles.map(r => (
-              <Cliente key={r.cliente_id} r={r} roster={roster} abierto={abierto === r.cliente_id}
+              <Cliente key={r.cliente_id} r={r} roster={roster} abierto={abierto === r.cliente_id} enfocar={clienteInicial === r.cliente_id}
                 onAbrir={() => setAbierto(abierto === r.cliente_id ? null : r.cliente_id)}
                 comprobantes={conApartado.filter(b => b.cliente_sugerido.id === r.cliente_id)}
                 onGuardar={onGuardar} onCancelar={onCancelar} onDescartar={onDescartar} />
@@ -126,11 +126,14 @@ export default function PestanaApartados({ apartados, bandeja, onGuardar, onCanc
   )
 }
 
-function Cliente({ r, roster, abierto, onAbrir, comprobantes, onGuardar, onCancelar, onDescartar }) {
+function Cliente({ r, roster, abierto, enfocar, onAbrir, comprobantes, onGuardar, onCancelar, onDescartar }) {
   const est = ESTADO[r.estado]
+  const caja = useRef(null)
+  // Si se llegó desde Apartados por este cliente, se trae a la vista.
+  useEffect(() => { if (enfocar) caja.current?.scrollIntoView({ block: 'center' }) }, [enfocar])
   const pct = r.total > 0 ? Math.min(100, (r.pagado / r.total) * 100) : 0
   return (
-    <div className="fila" style={{ ...card, borderColor: abierto ? 'rgba(193,85,58,0.45)' : 'var(--w06)', overflow: 'hidden' }}>
+    <div ref={caja} className="fila" style={{ ...card, borderColor: abierto ? 'rgba(193,85,58,0.45)' : 'var(--w06)', overflow: 'hidden' }}>
       <div onClick={onAbrir} style={{ display: 'flex', alignItems: 'center', gap: 13, padding: '13px 15px', cursor: 'pointer' }}>
         <div style={{ width: 34, height: 34, borderRadius: 10, flexShrink: 0, background: est.suave, border: `1px solid ${est.borde}`,
           display: 'flex', alignItems: 'center', justifyContent: 'center', color: est.tinta, fontSize: 11.5, fontWeight: 800 }}>{iniciales(r.nombre)}</div>

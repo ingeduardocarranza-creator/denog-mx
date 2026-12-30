@@ -31,6 +31,7 @@ import { RepartoCtx } from './Reparto'
 export default function Anticipos() {
   const [pestana, setPestana] = useState('pedidos')
   const [apartados, setApartados] = useState(null) // null mientras carga
+  const [clienteInicial, setClienteInicial] = useState(null)
   const [entregas, setEntregas] = useState([])
   const [entregaId, setEntregaId] = useState('')
   const [datos, setDatos] = useState(null)
@@ -103,6 +104,13 @@ export default function Anticipos() {
     else notificar('error', r.mensaje || 'No se pudieron cargar los apartados')
   }
   useEffect(() => { cargarApartados() }, [])
+  // Desde la sección Apartados se llega con ?pestana=apartados&cliente=ID.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search)
+    if (q.get('pestana') !== 'apartados') return
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setClienteInicial(q.get('cliente')); setPestana('apartados')
+  }, [])
 
   const guardar = async (cuerpo, { confirmar = false } = {}) => {
     const res = await fetch('/api/anticipos', {
@@ -364,7 +372,7 @@ export default function Anticipos() {
         )}
 
         {pestana === 'apartados' && (
-          <PestanaApartados apartados={apartados} bandeja={bandeja}
+          <PestanaApartados clienteInicial={clienteInicial} apartados={apartados} bandeja={bandeja}
             onGuardar={guardarApartado}
             onCancelar={p => { setCancelando(p); setMotivo('') }}
             onDescartar={descartarComprobante} />

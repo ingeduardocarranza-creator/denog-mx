@@ -36,10 +36,9 @@
 .pv-lado { position: sticky; top: 14px; }
 
 /* Encabezado */
-.pv-cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 16px 12px 14px; }
+.pv-cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 18px 14px 22px; }
 .pv-cab-titulo { display: flex; align-items: center; gap: 14px; }
 .pv-cab-titulo h1 { font-size: 28px; line-height: 1.1; font-weight: 800; letter-spacing: -0.7px; }
-.pv-chapo { height: 74px; width: auto; flex: none; filter: drop-shadow(0 6px 8px rgba(120,80,50,0.22)); }
 .pv-tabs { position: relative; display: flex; gap: 4px; padding: 5px; border-radius: 999px; }
 .pv-tab { position: relative; transition: color 0.25s; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 16px;
   border-radius: 999px; font-size: 15px; font-weight: 600; color: var(--tinta); cursor: pointer; white-space: nowrap; }

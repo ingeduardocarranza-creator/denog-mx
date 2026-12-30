@@ -381,7 +381,6 @@ export default function CajaPage() {
 
         <header className="pv-vidrio pv-cab">
           <div className="pv-cab-titulo">
-            <img className="pv-chapo" src="/assets/chapo/chapo-corre.webp" alt="" />
             <div key={paso} className="pv-titulo">
               <div className="pv-suave" style={{ fontSize: 13, fontWeight: 600 }}>Caja · estás en</div>
               <h1>{titulos[0]}</h1>

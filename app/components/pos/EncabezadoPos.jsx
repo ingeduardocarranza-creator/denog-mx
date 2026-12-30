@@ -43,7 +43,6 @@ export default function EncabezadoPos({ modo, modos, onModo, quien, detalle, onS
   return (
     <header className="pv-vidrio pv-cab">
       <div className="pv-cab-titulo">
-        <img className="pv-chapo" src="/assets/chapo/chapo-corre.webp" alt="" />
         <div key={modo} className="pv-titulo">
           <div className="pv-suave" style={{ fontSize: 13, fontWeight: 600 }}>Punto de venta · estás en</div>
           <h1>{nombre}</h1>

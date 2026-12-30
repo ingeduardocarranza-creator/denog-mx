@@ -6,7 +6,7 @@ import { BOLSAS, TarjetaBolsa, TarjetaFragil, TarjetaPiezas, VentanaFragil } fro
 import { crearLineaCatalogo, crearLineaMonto, calcularTotalesCarrito } from '../../../lib/pos/tiendaUtils';
 import Foto, { FotoGrande } from './ProductoFoto';
 import DescuentoForm from './DescuentoForm';
-import { AlertTriangle, Banknote, Check, Lock, Minus, MoreVertical, Plus, Search } from 'lucide-react';
+import { AlertTriangle, Banknote, Check, Lock, Minus, MoreVertical, Plus, QrCode, Search } from 'lucide-react';
 import { calcularCuentaEntrega, indicePrimerBloqueCobrable } from '../../../lib/pos/cuentaEntrega';
 
 const money = (n) => (Number(n) || 0).toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -35,6 +35,7 @@ const Renglon = ({ a, b, color }) => (
 
 export default function EncargosEntrega({
   clienteSeleccionado,
+  conCodigo,
   onCambiarCliente,
   busquedaCliente,
   setBusquedaCliente,
@@ -56,6 +57,11 @@ export default function EncargosEntrega({
   loading,
 }) {
   const [query, setQuery] = useState('');
+  // Lo normal es que el cliente muestre su QR. Buscar por nombre es la salida
+  // para quien no lo trae, y se cierra sola al elegir cliente.
+  const [porNombre, setPorNombre] = useState(false);
+  if (clienteSeleccionado && porNombre) setPorNombre(false);
+  const cambiarModo = (v) => { setPorNombre(v); setBusquedaCliente(''); };
   const [fotoModal, setFotoModal] = useState(null);
 
   const [menuId, setMenuId] = useState(null);
@@ -225,21 +231,53 @@ export default function EncargosEntrega({
             tarjetas de abajo, que por ser de vidrio crean su propia capa. */}
         <section
           className="pv-vidrio"
-          style={{ position: 'relative', zIndex: 5, padding: '18px 20px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}
+          style={{ position: 'relative', zIndex: 6, padding: '18px 20px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}
         >
-          {!clienteSeleccionado ? (
+          {!clienteSeleccionado && !porNombre ? (
+            <div className="pv-qr">
+              <span className="pv-qr-icono"><QrCode size={92} strokeWidth={1.5} aria-hidden /></span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <h2 style={{ fontSize: 24, fontWeight: 800, letterSpacing: -0.5, lineHeight: 1.15 }}>Escanea el código QR del cliente</h2>
+                <p className="pv-suave" style={{ fontSize: 14.5, lineHeight: 1.45, margin: '6px 0 14px' }}>Pide que lo muestre: viene en su estado de cuenta. Así la entrega es a la persona correcta.</p>
+                <label className="pv-campo" style={{ minHeight: 58 }}>
+                  <QrCode size={22} aria-hidden />
+                  <input
+                    key="codigo"
+                    type="text"
+                    aria-label="Código del cliente"
+                    placeholder="Código D-XXXXX"
+                    value={busquedaCliente}
+                    onChange={(e) => setBusquedaCliente(e.target.value)}
+                    autoComplete="off"
+                    autoFocus
+                    style={{ fontSize: 16, fontWeight: 600 }}
+                  />
+                </label>
+                {busquedaCliente.replace(/[^a-z0-9]/gi, '').length > 5 && (
+                  <div role="alert" style={{ fontSize: 14, fontWeight: 700, color: '#a3241b', padding: '10px 4px 0' }}>Ese código no es de ningún cliente. Vuelve a escanearlo.</div>
+                )}
+                <button type="button" className="pv-qr-nombre" onClick={() => cambiarModo(true)}>El cliente no trae su código</button>
+              </div>
+            </div>
+          ) : !clienteSeleccionado ? (
             <div style={{ position: 'relative', width: '100%' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14 }}>
+                <div>
+                  <h2 style={{ fontSize: 19, fontWeight: 800, letterSpacing: -0.3 }}>Buscar sin código</h2>
+                  <div className="pv-suave" style={{ fontSize: 14 }}>Confirma su nombre completo y teléfono antes de entregar.</div>
+                </div>
+                <button type="button" className="pv-claro" onClick={() => cambiarModo(false)}><QrCode size={18} aria-hidden /> Escanear código</button>
+              </div>
               <label className="pv-campo" style={{ minHeight: 58 }}>
                 <Search size={22} aria-hidden />
                 <input
+                  key="nombre"
                   type="text"
                   aria-label="Buscar cliente"
-                  placeholder="Buscar por nombre, teléfono, o dispara tu lector aquí..."
+                  placeholder="Nombre o teléfono"
                   value={busquedaCliente}
                   onChange={(e) => setBusquedaCliente(e.target.value)}
                   style={{ fontSize: 16, fontWeight: 500 }}
-                  // Con el foco puesto aquí desde que se abre Encargos, se
-                  // puede teclear o escanear sin hacer clic primero.
                   autoFocus
                 />
               </label>
@@ -274,6 +312,10 @@ export default function EncargosEntrega({
                 <div>
                   <h2 style={{ fontSize: 21, fontWeight: 800, letterSpacing: -0.3, lineHeight: 1.2 }}>{clienteSeleccionado.nombre}</h2>
                   <div className="pv-suave tabular-nums" style={{ fontSize: 14, marginTop: 2 }}>{clienteSeleccionado.telefono}</div>
+                  <span className={`pv-pildora ${conCodigo ? 'pv-verificado' : 'pv-sincodigo'}`}>
+                    {conCodigo ? <Check size={15} strokeWidth={3} aria-hidden /> : <AlertTriangle size={14} aria-hidden />}
+                    {conCodigo ? 'Código verificado' : 'Sin código: confirma quién recoge'}
+                  </span>
                 </div>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
@@ -636,7 +678,7 @@ export default function EncargosEntrega({
             </div>
           ) : (
             <button type="button" className="pv-btn pv-cobrar" onClick={() => (totalPiezasFragil > 0 ? setRevisando(clienteSeleccionado.id) : onCobrar())} disabled={loading || !clienteSeleccionado}>
-              {loading ? 'Procesando…' : !clienteSeleccionado ? 'Elige un cliente' : total === 0 ? 'Marcar como entregado' : `Cobrar $${money(total)}`}
+              {loading ? 'Procesando…' : !clienteSeleccionado ? 'Escanea el código primero' : total === 0 ? 'Marcar como entregado' : `Cobrar $${money(total)}`}
             </button>
           )}
         </section>

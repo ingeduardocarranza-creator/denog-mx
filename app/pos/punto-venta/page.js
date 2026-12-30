@@ -47,6 +47,8 @@ export default function PuntoDeVenta() {
   const [todosProductos, setTodosProductos] = useState([]);
   const [todasEntregas, setTodasEntregas] = useState([]);
   const [busquedaCliente, setBusquedaCliente] = useState('');
+  // Id del cliente que mostró su código; si se buscó por nombre no coincide.
+  const [clienteConCodigo, setClienteConCodigo] = useState(null);
   const [clienteSeleccionado, setClienteSeleccionado] = useState(null);
   const [bloquesEntregas, setBloquesEntregas] = useState([]);
   const [pedidosMercaditoCliente, setPedidosMercaditoCliente] = useState([]);
@@ -185,6 +187,7 @@ export default function PuntoDeVenta() {
   };
 
   const limpiarClienteEncargo = () => {
+    setClienteConCodigo(null);
     setClienteSeleccionado(null);
     setBloquesEntregas([]);
     setPedidosMercaditoCliente([]);
@@ -253,6 +256,7 @@ export default function PuntoDeVenta() {
     activo: turnoEstado === 'activo' && !mostrarModalCobro && !loading,
     onCliente: (cliente) => {
       if (modo === 'modo2') { setClienteTienda(cliente); return; }
+      setClienteConCodigo(cliente.id);
       // Volver a escanear al mismo cliente no debe borrar lo que ya lleva.
       if (cliente.id !== clienteSeleccionado?.id) seleccionarClienteEncargo(cliente);
     },
@@ -602,10 +606,11 @@ export default function PuntoDeVenta() {
               <EncargosEntrega
                 clienteSeleccionado={clienteSeleccionado}
                 onCambiarCliente={limpiarClienteEncargo}
+                conCodigo={!!clienteSeleccionado && clienteConCodigo === clienteSeleccionado.id}
                 busquedaCliente={busquedaCliente}
                 setBusquedaCliente={setBusquedaCliente}
                 clientesFiltrados={clientesFiltrados}
-                onSeleccionarCliente={seleccionarClienteEncargo}
+                onSeleccionarCliente={(c) => { setClienteConCodigo(null); seleccionarClienteEncargo(c); }}
                 bloquesEntregas={bloquesEntregas}
                 productosSeleccionados={productosSeleccionados}
                 setProductosSeleccionados={setProductosSeleccionados}

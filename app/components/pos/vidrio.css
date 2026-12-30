@@ -173,8 +173,21 @@
 /* Caja: conteo de billetes y monedas */
 .pv-dens { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
 .pv-lineas { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
-.pv-den { display: flex; flex-direction: column; gap: 10px; }
-.pv-den[data-tiene='true'] { background: #fff; box-shadow: 0 0 0 2px rgba(193,85,58,0.45), 0 5px 14px rgba(120,80,50,0.10); }
+.pv-hoja { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: start; }
+.pv-hoja-col { border-radius: 20px; background: rgba(255,255,255,0.5); border: 1px solid #fff; padding: 12px 8px 8px; }
+.pv-hoja-col h3 { display: flex; justify-content: space-between; padding: 0 10px 8px; font-size: 16px; font-weight: 800; }
+.pv-hoja-col h3 span { color: #98391f; }
+.pv-cuenta { display: grid; grid-template-columns: 76px auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 6px 10px; border-radius: 16px; }
+.pv-cuenta[data-tiene='true'] { background: #fff; box-shadow: 0 3px 10px rgba(120,80,50,0.10); }
+.pv-cuenta input { width: 54px; height: 44px; border-radius: 13px; border: 1.5px solid rgba(42,33,24,0.16); background: #fff; text-align: center; font-size: 20px; font-weight: 800; color: #6f6358; outline: none; appearance: textfield; }
+.pv-cuenta input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.pv-cuenta[data-tiene='true'] input { border-color: #c1553a; color: var(--tinta); }
+.pv-cuenta input:focus { border-color: var(--marca); box-shadow: 0 0 0 4px rgba(193,85,58,0.16); }
+.pv-cuenta-t { text-align: right; font-size: 17px; font-weight: 800; color: #85786b; }
+.pv-cuenta[data-tiene='true'] .pv-cuenta-t { color: var(--tinta); }
+.pv-billete { width: 72px; height: 40px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800; color: #fff; box-shadow: inset 0 0 0 3px rgba(255,255,255,0.28), 0 4px 10px rgba(80,50,30,0.20); }
+.pv-moneda { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 800; color: #5a3b08;
+  background: radial-gradient(circle at 35% 28%, #fdf0c4, #e3b858 72%); box-shadow: inset 0 0 0 3px rgba(150,100,20,0.28), 0 4px 10px rgba(150,100,20,0.24); }
 .pv-motivo { display: block; width: 100%; margin-top: 8px; padding: 12px 14px; border-radius: 16px; resize: vertical; font-size: 15px; font-weight: 500; color: var(--tinta);
   background: rgba(255,255,255,0.72); border: 1px solid rgba(42,33,24,0.12); outline: none; }
 .pv-motivo:focus { border-color: var(--marca); box-shadow: 0 0 0 4px rgba(193,85,58,0.14); }
@@ -206,7 +219,7 @@
   .pv-qr-icono { align-self: center; width: 116px; height: 116px; }
   .pv-dens { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
   .pv-lineas { grid-template-columns: minmax(0, 1fr); }
-  .pv-den { padding: 9px; }
+  .pv-cuenta { padding: 6px; gap: 8px; }
   .pv-fragil:last-child { grid-column: 1 / -1; }
   .pv-cobro { padding: 18px 16px 0; }
   .pv-pie { margin: 0 -16px; padding: 12px 16px 18px; }

@@ -22,64 +22,61 @@ const MONEDAS = [
   { value: 0.5, campo: 'm50c', label: '0.50' },
 ];
 
-function Denominacion({ nombre, valor, cuenta, onChange, children }) {
+// Enter baja al siguiente renglón, como en una calculadora de corte.
+const alSiguiente = (e) => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  const campos = [...e.currentTarget.closest('.pv-hoja').querySelectorAll('input')];
+  campos[campos.indexOf(e.currentTarget) + 1]?.focus();
+};
+
+function Renglon({ nombre, valor, cuenta, onChange, children }) {
   return (
-    <div className="pv-item pv-den" data-tiene={cuenta > 0}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        {children}
-        <span className="tabular-nums" style={{ fontSize: 16, fontWeight: 800, color: cuenta > 0 ? 'var(--tinta)' : 'var(--w45)' }}>{money(valor * cuenta)}</span>
+    <div className="pv-cuenta" data-tiene={cuenta > 0}>
+      <div style={{ display: 'flex', justifyContent: 'center' }}>{children}</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+        <button type="button" className="pv-claro pv-cant" tabIndex={-1} aria-label={`Quitar ${nombre}`} disabled={cuenta === 0} onClick={() => onChange(Math.max(0, cuenta - 1))}><Minus size={18} aria-hidden /></button>
+        <input
+          type="number"
+          inputMode="numeric"
+          min="0"
+          aria-label={`Cuántos: ${nombre}`}
+          value={cuenta}
+          // Al tocarlo se selecciona, para escribir encima del cero.
+          onFocus={(e) => e.target.select()}
+          onKeyDown={alSiguiente}
+          onChange={(e) => onChange(Math.max(0, parseInt(e.target.value, 10) || 0))}
+          className="tabular-nums"
+        />
+        <button type="button" className="pv-claro pv-cant" tabIndex={-1} aria-label={`Agregar ${nombre}`} onClick={() => onChange(cuenta + 1)}><Plus size={18} aria-hidden /></button>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <button type="button" className="pv-claro pv-cant" aria-label={`Quitar ${nombre}`} disabled={cuenta === 0} onClick={() => onChange(Math.max(0, cuenta - 1))}><Minus size={18} aria-hidden /></button>
-        <label className="pv-campo" style={{ flex: 1, minWidth: 0, minHeight: 44, padding: '0 6px' }}>
-          <input
-            type="number"
-            inputMode="numeric"
-            min="0"
-            aria-label={`Cuántos: ${nombre}`}
-            value={cuenta}
-            // Al tocarlo se selecciona, para escribir encima del cero.
-            onFocus={(e) => e.target.select()}
-            onChange={(e) => onChange(Math.max(0, parseInt(e.target.value, 10) || 0))}
-            className="tabular-nums"
-            style={{ textAlign: 'center', fontSize: 19, fontWeight: 800 }}
-          />
-        </label>
-        <button type="button" className="pv-claro pv-cant" aria-label={`Agregar ${nombre}`} onClick={() => onChange(cuenta + 1)}><Plus size={18} aria-hidden /></button>
-      </div>
+      <div className="pv-cuenta-t tabular-nums">{money(valor * cuenta)}</div>
     </div>
   );
 }
 
 export default function ConteoEfectivo({ denominaciones, onChange }) {
-  const sumar = (lista) => lista.reduce((t, d) => t + d.value * (denominaciones[d.campo] || 0), 0);
-  const titulo = (texto, lista) => (
-    <h3 style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15, fontWeight: 800, margin: '4px 2px 10px' }}>
-      {texto}<span className="tabular-nums">{money(sumar(lista))}</span>
-    </h3>
+  const columna = (titulo, lista, singular, ficha) => (
+    <div className="pv-hoja-col">
+      <h3>
+        {titulo}
+        <span className="tabular-nums">{money(lista.reduce((t, d) => t + d.value * (denominaciones[d.campo] || 0), 0))}</span>
+      </h3>
+      {lista.map((d) => (
+        <Renglon key={d.campo} nombre={`${singular} de $${d.label || d.value}`} valor={d.value} cuenta={denominaciones[d.campo] || 0} onChange={(n) => onChange(d.campo, n)}>
+          {ficha(d)}
+        </Renglon>
+      ))}
+    </div>
   );
   return (
-    <div>
-      {titulo('Billetes', BILLETES)}
-      <div className="pv-dens" style={{ marginBottom: 22 }}>
-        {BILLETES.map((b) => (
-          <Denominacion key={b.campo} nombre={`billetes de $${b.value}`} valor={b.value} cuenta={denominaciones[b.campo] || 0} onChange={(n) => onChange(b.campo, n)}>
-            <span className="tabular-nums" style={{ width: 88, height: 46, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 19, fontWeight: 800, color: '#fff', background: `linear-gradient(135deg, ${b.colors[0]}, ${b.colors[0]}cc)`, boxShadow: `inset 0 0 0 3px rgba(255,255,255,0.28), 0 4px 10px ${b.colors[0]}44` }}>
-              ${b.value.toLocaleString('es-MX')}
-            </span>
-          </Denominacion>
-        ))}
-      </div>
-      {titulo('Monedas', MONEDAS)}
-      <div className="pv-dens">
-        {MONEDAS.map((m) => (
-          <Denominacion key={m.campo} nombre={`monedas de $${m.label}`} valor={m.value} cuenta={denominaciones[m.campo] || 0} onChange={(n) => onChange(m.campo, n)}>
-            <span className="tabular-nums" style={{ width: 46, height: 46, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: m.value < 1 ? 13 : 16, fontWeight: 800, color: '#5a3b08', background: 'radial-gradient(circle at 35% 28%, #fdf0c4, #e3b858 72%)', boxShadow: 'inset 0 0 0 3px rgba(150,100,20,0.28), 0 4px 10px rgba(150,100,20,0.24)' }}>
-              ${m.label}
-            </span>
-          </Denominacion>
-        ))}
-      </div>
+    <div className="pv-hoja">
+      {columna('Billetes', BILLETES, 'billetes', (b) => (
+        <span className="pv-billete tabular-nums" style={{ background: `linear-gradient(135deg, ${b.colors[0]}, ${b.colors[0]}cc)` }}>${b.value.toLocaleString('es-MX')}</span>
+      ))}
+      {columna('Monedas', MONEDAS, 'monedas', (m) => (
+        <span className="pv-moneda tabular-nums" style={m.value < 1 ? { fontSize: 11 } : undefined}>${m.label}</span>
+      ))}
     </div>
   );
 }

@@ -1,9 +1,11 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { AlertTriangle, ArrowLeft, Banknote, Check, CreditCard, Landmark, Lock, RefreshCw } from 'lucide-react'
+import '../../components/pos/vidrio.css'
 import ConteoEfectivo from '../../components/pos/ConteoEfectivo'
 
-const fmt = (n) => `$${(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+const fmt = (n) => `$${(n || 0).toLocaleString('es-MX', { minimumFractionDigits: Number.isInteger(n || 0) ? 0 : 2, maximumFractionDigits: 2 })}`
 
 const formatearFecha = (fecha) => {
   if (!fecha) return ''
@@ -11,6 +13,37 @@ const formatearFecha = (fecha) => {
   const d = new Date(fecha)
   return `${d.getDate()} ${meses[d.getMonth()]} ${d.getFullYear()}`
 }
+
+const Renglon = ({ a, b, color }) => (
+  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 15, fontWeight: 600, color }}>
+    <span>{a}</span><span className="tabular-nums" style={{ whiteSpace: 'nowrap' }}>{b}</span>
+  </div>
+)
+
+const Metodo = ({ Icono, color, nombre, monto }) => (
+  <section className="pv-vidrio pv-tarjeta" style={{ '--c': color }}>
+    <span style={{ width: 48, height: 48, borderRadius: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--c)', color: '#fff' }}><Icono size={25} aria-hidden /></span>
+    <div>
+      <div className="pv-suave" style={{ fontSize: 14.5, fontWeight: 600 }}>{nombre}</div>
+      <div className="tabular-nums" style={{ fontSize: 28, fontWeight: 800, letterSpacing: -0.8, color: 'var(--c)' }}>{monto}</div>
+    </div>
+  </section>
+)
+
+// Lo contado contra lo esperado, dicho con palabras y color.
+const Cuadre = ({ diferencia, hay }) => (
+  <div className={`pv-cambio ${!hay ? 'listo' : diferencia > 0 ? 'sobra' : 'falta'}`}>
+    <span style={{ fontSize: 15, fontWeight: 700 }}>{!hay ? 'Cuadra exacto' : diferencia > 0 ? 'Sobra' : 'Falta'}</span>
+    {hay ? <span className="tabular-nums" style={{ fontSize: 28, fontWeight: 800, letterSpacing: -0.8 }}>{fmt(Math.abs(diferencia))}</span> : <Check size={28} strokeWidth={2.8} aria-hidden />}
+  </div>
+)
+
+const Motivo = ({ titulo, ejemplo, valor, onCambio }) => (
+  <label style={{ display: 'block', fontSize: 14, fontWeight: 700 }}>
+    {titulo}
+    <textarea value={valor} onChange={e => onCambio(e.target.value)} placeholder={ejemplo} rows={3} className="pv-motivo" />
+  </label>
+)
 
 export default function CajaPage() {
   const router = useRouter()
@@ -299,429 +332,215 @@ export default function CajaPage() {
   }
 
 
+  const salir = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' })
+    localStorage.removeItem('cliente')
+    window.location.href = '/'
+  }
+  const irAlPuntoDeVenta = () => router.push(colaborador?.rol === 'admin' ? '/admin/punto-venta' : '/pos/punto-venta')
+
   if (paso === 'cargando') return (
-    <div style={{ minHeight: '100vh', background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ color: 'var(--w40)' }}>Cargando...</div>
-    </div>
+    <div className="pv pv-centro"><div className="pv-vidrio pv-suave" style={{ padding: '22px 34px', fontSize: 15, fontWeight: 600 }}>Cargando…</div></div>
   )
 
-  const iniciales = (colaborador?.nombre || 'Colaborador').trim().split(/\s+/).slice(0, 2).map(n => n[0] || '').join('').toUpperCase()
-  const contexto = {
-    apertura: { icon: '🔓', bg: 'rgba(193,85,58,0.16)', titulo: 'Apertura de turno' },
-    turno: { icon: '💰', bg: 'rgba(52,211,153,0.16)', titulo: 'Turno activo' },
-    haciendo_corte: { icon: '🔒', bg: 'rgba(250,204,21,0.16)', titulo: 'Corte de turno' },
-    corte_hecho: { icon: '✅', bg: 'rgba(52,211,153,0.16)', titulo: 'Turno cerrado' },
-  }[paso] || { icon: '💰', bg: 'rgba(52,211,153,0.16)', titulo: '' }
+  const titulos = {
+    apertura: ['Abrir turno', 'Cuenta el efectivo antes de empezar'],
+    turno: ['Turno abierto', turnoActual?.creado_en ? `Desde el ${formatearFecha(turnoActual.creado_en).toLowerCase()}` : ''],
+    haciendo_corte: ['Corte de turno', 'Cuenta el efectivo para cerrar'],
+    corte_hecho: ['Turno cerrado', 'Ya se puede abrir otro turno'],
+  }[paso] || ['', '']
 
-  const ctaPrimaria = { background: 'linear-gradient(135deg,var(--ambar),#eab308)', color: '#ffffff', border: 'none', boxShadow: '0 8px 22px rgba(250,204,21,0.26)' }
-  const ctaPrimariaDeshabilitada = { background: 'rgba(250,204,21,0.2)', color: 'var(--w40)', border: 'none', boxShadow: 'none' }
+  const faltaMotivoApertura = hayDiferencia && !justificacion.trim()
+  const faltaMotivoCorte = (hayDiferenciaCorte || forzarSinVerificar) && !justificacion.trim()
+
+  const esperadoDelTurno = (
+    <>
+      <Renglon a="Fondo inicial" b={fmt(turnoActual?.total_contado)} />
+      <Renglon a="Efectivo cobrado" b={`+${fmt(resumenTurno.efectivo)}`} color="#0b6e4f" />
+      {resumenTurno.totalRetiros > 0 && <Renglon a="Retiros" b={`−${fmt(resumenTurno.totalRetiros)}`} color="#a3241b" />}
+    </>
+  )
+  const conteo = (
+    <section className="pv-vidrio" style={{ padding: 20 }}>
+      <h2 style={{ fontSize: 18, fontWeight: 800 }}>Cuenta el efectivo de la caja</h2>
+      <p className="pv-suave" style={{ fontSize: 14, margin: '2px 0 16px' }}>Pon cuántas piezas hay de cada uno.</p>
+      <ConteoEfectivo denominaciones={denominaciones} onChange={setDen} />
+    </section>
+  )
+  const contado = (
+    <div style={{ borderTop: '1px solid var(--w10)', paddingTop: 12 }}>
+      <div className="pv-suave" style={{ fontSize: 14.5, fontWeight: 700 }}>Contado</div>
+      <div className="pv-total">{fmt(totalContado)}</div>
+    </div>
+  )
+  const avisoError = error && <div role="alert" className="pv-cambio falta" style={{ fontSize: 14, fontWeight: 700 }}>{error}</div>
+  const chapo = <img className="pv-asoma" src="/assets/chapo/chapo-parado.webp" alt="" />
 
   return (
-    <div style={{ minHeight: '100vh', background: 'transparent', color: 'var(--tinta)', padding: '26px 16px 60px' }}>
-      <div style={{ maxWidth: 820, margin: '0 auto' }}>
+    <div className="pv">
+      <div className="pv-marco">
 
-        {/* Barra de usuario — no aparece en corte_hecho */}
-        {paso !== 'corte_hecho' && (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, background: 'var(--sup)', border: '1px solid var(--w08)', borderRadius: 14, padding: '14px 18px', marginBottom: 16 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <div style={{ width: 38, height: 38, borderRadius: '50%', background: 'rgba(193,85,58,0.18)', border: '1px solid rgba(193,85,58,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 800, color: 'var(--marca-t)' }}>
-                {iniciales}
-              </div>
-              <div style={{ fontSize: 15, fontWeight: 700 }}>{colaborador?.nombre || 'Colaborador'}</div>
-            </div>
-            <button
-              onClick={() => { localStorage.removeItem('colaborador'); router.push('/') }}
-              style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(239,68,68,0.1)', color: 'var(--rojo-t)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 10, padding: '9px 16px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
-            >
-              ⎋ Cerrar sesión
-            </button>
-          </div>
-        )}
-
-        {/* Fila de contexto — no aparece en corte_hecho */}
-        {paso !== 'corte_hecho' && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 20 }}>
-            <button onClick={() => router.back()}
-              style={{ background: 'var(--w06)', color: 'var(--w70)', border: '1px solid var(--w14)', borderRadius: 10, padding: '9px 16px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
-              ← Regresar
-            </button>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <div style={{ width: 44, height: 44, borderRadius: 12, background: contexto.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20 }}>{contexto.icon}</div>
-              <div>
-                <div style={{ fontSize: 18, fontWeight: 800, lineHeight: 1.1 }}>{contexto.titulo}</div>
-                <div style={{ fontSize: 13, color: 'var(--w45)', marginTop: 2 }}>{colaborador?.nombre}</div>
-              </div>
+        <header className="pv-vidrio pv-cab">
+          <div className="pv-cab-titulo">
+            <img className="pv-chapo" src="/assets/chapo/chapo-corre.webp" alt="" />
+            <div key={paso} className="pv-titulo">
+              <div className="pv-suave" style={{ fontSize: 13, fontWeight: 600 }}>Caja · estás en</div>
+              <h1>{titulos[0]}</h1>
+              <div className="pv-suave" style={{ fontSize: 13, marginTop: 2 }}>{titulos[1]}</div>
             </div>
           </div>
-        )}
+          <div className="pv-cab-turno" style={{ flexWrap: 'wrap' }}>
+            <div style={{ fontWeight: 700 }}>{colaborador?.nombre || 'Colaborador'}</div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" className="pv-claro" onClick={irAlPuntoDeVenta}><ArrowLeft size={18} aria-hidden /> Punto de venta</button>
+              <button type="button" className="pv-claro" style={{ padding: '0 14px' }} onClick={salir}>Salir</button>
+            </div>
+          </div>
+        </header>
+
+        <div key={paso} className="pv-entra">
 
         {/* APERTURA */}
         {paso === 'apertura' && (
-          <div>
-            {ultimoCorte && (
-              <div style={{ background: 'rgba(193,85,58,0.08)', border: '1px solid rgba(193,85,58,0.3)', borderRadius: 16, padding: 18, marginBottom: 20 }}>
-                <div style={{ fontSize: 12, letterSpacing: '0.14em', fontWeight: 700, textTransform: 'uppercase', color: 'var(--marca-t)' }}>Fondo disponible</div>
-                <div style={{ color: 'var(--marca-t)', fontSize: 32, fontWeight: 900, marginTop: 6, fontVariantNumeric: 'tabular-nums' }}>{fmt(fondoEsperado)}</div>
-                <div style={{ color: 'var(--w40)', fontSize: 12, marginTop: 6 }}>{ultimoCorte.tipo === 'apertura' ? 'Apertura' : 'Corte'} de {ultimoCorte.clientes?.nombre} — {formatearFecha(ultimoCorte.creado_en)}</div>
-                {retirosPostCorte > 0 && (
-                  <div style={{ color: 'var(--rojo-t)', fontSize: 11, marginTop: 4 }}>
-                    {fmt(ultimoCorte.total_contado)} fondo − {fmt(retirosPostCorte)} retiros registrados
+          <div className="pv-dos">
+            {conteo}
+            <div className="pv-lado">
+              <section className="pv-vidrio pv-caja">
+                {chapo}
+                {ultimoCorte ? (
+                  <div>
+                    <Renglon a="Debe haber" b={fmt(fondoEsperado)} />
+                    <div className="pv-suave" style={{ fontSize: 13, marginTop: 4, lineHeight: 1.45 }}>
+                      {ultimoCorte.tipo === 'apertura' ? 'Apertura' : 'Corte'} de {ultimoCorte.clientes?.nombre}, {formatearFecha(ultimoCorte.creado_en).toLowerCase()}
+                      {retirosPostCorte > 0 && <><br />{fmt(ultimoCorte.total_contado)} de fondo menos {fmt(retirosPostCorte)} de retiros</>}
+                    </div>
                   </div>
+                ) : (
+                  <div className="pv-alerta" style={{ borderRadius: 16, padding: '12px 14px', fontSize: 14, fontWeight: 700 }}>Primera apertura del sistema: cuenta lo que hay en caja.</div>
                 )}
-              </div>
-            )}
-            {!ultimoCorte && (
-              <div style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)', borderRadius: 16, padding: 16, marginBottom: 20 }}>
-                <div style={{ color: 'var(--ambar-t)', fontSize: 13, fontWeight: 600 }}>⚠️ Primera apertura del sistema — cuenta el efectivo en caja</div>
-              </div>
-            )}
-            <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>Cuenta el efectivo físico en caja</div>
-            <div style={{ fontSize: 13, color: 'var(--w45)', marginBottom: 18 }}>Ingresa cuántas piezas de cada denominación hay en la caja.</div>
-            <ConteoEfectivo denominaciones={denominaciones} onChange={setDen} />
-            {ultimoCorte ? (
-              <>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: 12, alignItems: 'stretch', marginBottom: 16 }}>
-                  <div style={{ background: 'var(--sup)', border: '1px solid var(--w14)', borderRadius: 16, padding: 18, textAlign: 'center' }}>
-                    <div style={{ fontSize: 12, letterSpacing: '0.1em', textTransform: 'uppercase', fontWeight: 700, color: 'var(--w50)' }}>Contado</div>
-                    <div style={{ fontSize: 15, color: 'var(--w40)', marginTop: 3 }}>lo que hay físico</div>
-                    <div style={{ fontSize: 32, fontWeight: 900, marginTop: 8, fontVariantNumeric: 'tabular-nums' }}>{fmt(totalContado)}</div>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, color: 'var(--w30)', fontWeight: 700 }}>vs</div>
-                  <div style={{ background: 'rgba(193,85,58,0.08)', border: '1px solid rgba(193,85,58,0.35)', borderRadius: 16, padding: 18, textAlign: 'center' }}>
-                    <div style={{ fontSize: 12, letterSpacing: '0.1em', textTransform: 'uppercase', fontWeight: 700, color: 'var(--marca-t)' }}>Fondo esperado</div>
-                    <div style={{ fontSize: 15, color: 'var(--w40)', marginTop: 3 }}>del turno anterior</div>
-                    <div style={{ fontSize: 32, fontWeight: 900, marginTop: 8, color: 'var(--marca-t)', fontVariantNumeric: 'tabular-nums' }}>{fmt(fondoEsperado)}</div>
-                  </div>
-                </div>
-
-                <div style={{
-                  background: !hayDiferencia ? 'rgba(52,211,153,0.1)' : diferencia > 0 ? 'rgba(250,204,21,0.1)' : 'rgba(239,68,68,0.1)',
-                  border: `2px solid ${!hayDiferencia ? 'rgba(52,211,153,0.5)' : diferencia > 0 ? 'rgba(250,204,21,0.5)' : 'rgba(239,68,68,0.55)'}`,
-                  borderRadius: 16, padding: '18px 20px', marginBottom: 16,
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                    <div style={{
-                      flex: 'none', width: 52, height: 52, borderRadius: 14, background: 'var(--w06)',
-                      border: `1px solid ${!hayDiferencia ? 'rgba(52,211,153,0.5)' : diferencia > 0 ? 'rgba(250,204,21,0.5)' : 'rgba(239,68,68,0.55)'}`,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26,
-                    }}>
-                      {!hayDiferencia ? '✅' : diferencia > 0 ? '🟡' : '🔴'}
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 13, letterSpacing: '0.08em', textTransform: 'uppercase', fontWeight: 700, color: 'var(--w55)' }}>
-                        {!hayDiferencia ? 'Fondo correcto' : diferencia > 0 ? 'Sobrante vs. fondo esperado' : 'Faltante vs. fondo esperado'}
-                      </div>
-                      <div style={{
-                        fontSize: 26, fontWeight: 900, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums',
-                        color: !hayDiferencia ? 'var(--verde)' : diferencia > 0 ? 'var(--ambar-t)' : 'var(--rojo-t)',
-                      }}>
-                        {!hayDiferencia ? 'Exacto ✓' : diferencia > 0 ? `+ ${fmt(diferencia)}` : `− ${fmt(Math.abs(diferencia))}`}
-                      </div>
-                    </div>
-                  </div>
-                  {hayDiferencia && (
-                    <div style={{ marginTop: 14 }}>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--w70)', marginBottom: 6 }}>Justificación obligatoria</div>
-                      <textarea value={justificacion} onChange={e => setJustificacion(e.target.value)}
-                        placeholder="Explica el motivo de la diferencia…"
-                        rows={3}
-                        style={{ width: '100%', minHeight: 80, resize: 'vertical', background: 'var(--w25)', border: '1px solid var(--w15)', borderRadius: 10, padding: '12px 14px', color: 'var(--tinta)', fontSize: 14, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }} />
-                    </div>
-                  )}
-                </div>
-              </>
-            ) : (
-              <div style={{ background: 'var(--sup)', border: '1px solid var(--w14)', borderRadius: 16, padding: 18, textAlign: 'center', marginBottom: 16 }}>
-                <div style={{ fontSize: 12, letterSpacing: '0.1em', textTransform: 'uppercase', fontWeight: 700, color: 'var(--w50)' }}>Contado</div>
-                <div style={{ fontSize: 15, color: 'var(--w40)', marginTop: 3 }}>lo que hay físico</div>
-                <div style={{ fontSize: 32, fontWeight: 900, marginTop: 8, fontVariantNumeric: 'tabular-nums' }}>{fmt(totalContado)}</div>
-              </div>
-            )}
-            {error && <div style={{ color: 'var(--rojo-t)', fontSize: 12, marginBottom: 10 }}>{error}</div>}
-            <button
-              onClick={registrarApertura}
-              disabled={guardando || totalContado === 0 || (hayDiferencia && !justificacion.trim())}
-              style={{
-                width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
-                borderRadius: 14, padding: 18, fontSize: 17, fontWeight: 900,
-                cursor: guardando || totalContado === 0 || (hayDiferencia && !justificacion.trim()) ? 'not-allowed' : 'pointer',
-                ...(guardando || totalContado === 0 || (hayDiferencia && !justificacion.trim()) ? ctaPrimariaDeshabilitada : ctaPrimaria),
-              }}>
-              {guardando ? 'Registrando...' : '🔓 Abrir turno'}
-            </button>
+                {contado}
+                {ultimoCorte && totalContado > 0 && <Cuadre diferencia={diferencia} hay={hayDiferencia} />}
+                {hayDiferencia && totalContado > 0 && (
+                  <Motivo titulo="¿Por qué no cuadra? (obligatorio)" ejemplo="Explica el motivo de la diferencia…" valor={justificacion} onCambio={setJustificacion} />
+                )}
+                {avisoError}
+                <button type="button" className="pv-btn pv-cobrar" onClick={registrarApertura} disabled={guardando || totalContado === 0 || faltaMotivoApertura}>
+                  {guardando ? 'Registrando…' : totalContado === 0 ? 'Cuenta el efectivo' : faltaMotivoApertura ? 'Falta explicar la diferencia' : 'Abrir turno'}
+                </button>
+              </section>
+            </div>
           </div>
         )}
 
-        {/* TURNO ACTIVO — Resumen del turno */}
+        {/* TURNO ACTIVO */}
         {paso === 'turno' && (
-          <div>
-            <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg,rgba(52,211,153,0.16),rgba(52,211,153,0.03))', border: '1px solid rgba(52,211,153,0.35)', borderRadius: 18, padding: '26px 28px', marginBottom: 24 }}>
-              <div style={{ fontSize: 12, letterSpacing: '0.16em', fontWeight: 700, textTransform: 'uppercase', color: 'var(--verde)' }}>Fondo inicial de tu turno</div>
-              <div style={{ fontSize: 52, fontWeight: 900, letterSpacing: '-0.02em', marginTop: 8, color: 'var(--verde)', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{fmt(turnoActual?.total_contado)}</div>
-              <div style={{ position: 'absolute', right: -10, bottom: -14, fontSize: 120, opacity: 0.06 }}>💵</div>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-              <div style={{ fontSize: 13, letterSpacing: '0.14em', fontWeight: 700, textTransform: 'uppercase', color: 'var(--w50)' }}>Resumen del turno</div>
-              <button
-                onClick={() => cargarResumenTurno(turnoActual)}
-                style={{ display: 'flex', alignItems: 'center', gap: 7, background: 'rgba(193,85,58,0.14)', color: 'var(--marca-t)', border: '1px solid rgba(193,85,58,0.35)', borderRadius: 10, padding: '8px 14px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
-              >
-                ↻ Actualizar
-              </button>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 14, marginBottom: 20 }}>
-              <div style={{ background: 'var(--sup)', border: '1px solid var(--w08)', borderRadius: 14, padding: 18 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 12 }}>
-                  <span style={{ width: 34, height: 34, borderRadius: 9, background: 'rgba(52,211,153,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17 }}>💵</span>
-                  <span style={{ fontSize: 13, color: 'var(--w60)', fontWeight: 600 }}>Efectivo cobrado</span>
+          <div className="pv-dos">
+            <div className="pv-col">
+              <section className="pv-vidrio" style={{ padding: '14px 20px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                <div>
+                  <h2 style={{ fontSize: 18, fontWeight: 800 }}>Lo cobrado en este turno</h2>
+                  <div className="pv-suave" style={{ fontSize: 13.5 }}>Se actualiza solo cada 30 segundos</div>
                 </div>
-                <div style={{ fontSize: 26, fontWeight: 900, fontVariantNumeric: 'tabular-nums' }}>{fmt(resumenTurno.efectivo)}</div>
-              </div>
-              <div style={{ background: 'var(--sup)', border: '1px solid var(--w08)', borderRadius: 14, padding: 18 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 12 }}>
-                  <span style={{ width: 34, height: 34, borderRadius: 9, background: 'rgba(96,165,250,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17 }}>🏦</span>
-                  <span style={{ fontSize: 13, color: 'var(--w60)', fontWeight: 600 }}>Transferencia</span>
-                </div>
-                <div style={{ fontSize: 26, fontWeight: 900, color: 'var(--azul)', fontVariantNumeric: 'tabular-nums' }}>{fmt(resumenTurno.transferencia)}</div>
-              </div>
-              <div style={{ background: 'var(--sup)', border: '1px solid var(--w08)', borderRadius: 14, padding: 18 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 12 }}>
-                  <span style={{ width: 34, height: 34, borderRadius: 9, background: 'rgba(167,139,250,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17 }}>💳</span>
-                  <span style={{ fontSize: 13, color: 'var(--w60)', fontWeight: 600 }}>Terminal</span>
-                </div>
-                <div style={{ fontSize: 26, fontWeight: 900, fontVariantNumeric: 'tabular-nums' }}>{fmt(resumenTurno.terminal)}</div>
-              </div>
-            </div>
-
-            <div style={{ background: 'var(--sup)', border: '1px solid var(--w08)', borderRadius: 14, padding: '6px 20px', marginBottom: 22 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 0', borderBottom: '1px solid var(--w06)' }}>
-                <span style={{ fontSize: 14, color: 'var(--w60)' }}>Fondo inicial</span>
-                <span style={{ fontSize: 15, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{fmt(turnoActual?.total_contado)}</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 0', borderBottom: '1px solid var(--w06)' }}>
-                <span style={{ fontSize: 14, color: 'var(--w60)' }}>+ Efectivo cobrado</span>
-                <span style={{ fontSize: 15, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{fmt(resumenTurno.efectivo)}</span>
-              </div>
-              {resumenTurno.totalRetiros > 0 && (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 0', borderBottom: '1px solid var(--w06)' }}>
-                  <span style={{ fontSize: 14, color: 'var(--w60)' }}>− Retiros</span>
-                  <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--rojo-t)', fontVariantNumeric: 'tabular-nums' }}>−{fmt(resumenTurno.totalRetiros)}</span>
-                </div>
+                <button type="button" className="pv-claro" onClick={() => cargarResumenTurno(turnoActual)}><RefreshCw size={17} aria-hidden /> Actualizar</button>
+              </section>
+              {resumenFallo && (
+                <div className="pv-vidrio pv-alerta" style={{ padding: '14px 20px', fontSize: 14, fontWeight: 700 }}>No se pudieron actualizar los totales. Toca Actualizar para reintentar.</div>
               )}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 0' }}>
-                <span style={{ fontSize: 16, fontWeight: 800 }}>Debería haber en caja</span>
-                <span style={{ fontSize: 22, fontWeight: 900, color: 'var(--verde)', fontVariantNumeric: 'tabular-nums' }}>{fmt(totalEsperadoCorte)}</span>
+              <div className="pv-tarjetas">
+                <Metodo Icono={Banknote} color="#0b6e4f" nombre="Efectivo" monto={fmt(resumenTurno.efectivo)} />
+                <Metodo Icono={Landmark} color="#3b5f8c" nombre="Transferencia" monto={fmt(resumenTurno.transferencia)} />
+                <Metodo Icono={CreditCard} color="#7a4a8c" nombre="Terminal" monto={fmt(resumenTurno.terminal)} />
               </div>
             </div>
-
-            <button onClick={() => {
-              setPaso('haciendo_corte')
-              setDenominaciones({ b1000: 0, b500: 0, b200: 0, b100: 0, b50: 0, b20: 0, m20: 0, m10: 0, m5: 0, m2: 0, m1: 0, m50c: 0 })
-              setJustificacion('')
-              setError('')
-              setForzarSinVerificar(false)
-            }}
-              style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, borderRadius: 14, padding: 18, fontSize: 17, fontWeight: 900, cursor: 'pointer', ...ctaPrimaria }}>
-              🔒 Hacer corte de turno
-            </button>
+            <div className="pv-lado">
+              <section className="pv-vidrio pv-caja">
+                {chapo}
+                {esperadoDelTurno}
+                <div style={{ borderTop: '1px solid var(--w10)', paddingTop: 12 }}>
+                  <div className="pv-suave" style={{ fontSize: 14.5, fontWeight: 700 }}>Debe haber en caja</div>
+                  <div className="pv-total">{fmt(totalEsperadoCorte)}</div>
+                </div>
+                <button type="button" className="pv-btn pv-cobrar" onClick={() => {
+                  setPaso('haciendo_corte')
+                  setDenominaciones({ b1000: 0, b500: 0, b200: 0, b100: 0, b50: 0, b20: 0, m20: 0, m10: 0, m5: 0, m2: 0, m1: 0, m50c: 0 })
+                  setJustificacion('')
+                  setError('')
+                  setForzarSinVerificar(false)
+                }}><Lock size={19} aria-hidden /> Hacer corte de turno</button>
+              </section>
+            </div>
           </div>
         )}
 
-        {/* HACIENDO CORTE — Corte de turno */}
+        {/* HACIENDO CORTE */}
         {paso === 'haciendo_corte' && (
-          <div>
-            <div style={{ background: 'var(--sup)', border: '1px solid var(--w08)', borderRadius: 14, padding: '6px 20px', marginBottom: 20 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '13px 0', borderBottom: '1px solid var(--w06)' }}>
-                <span style={{ fontSize: 14, color: 'var(--w60)' }}>Fondo inicial</span>
-                <span style={{ fontSize: 15, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{fmt(turnoActual?.total_contado)}</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '13px 0', borderBottom: '1px solid var(--w06)' }}>
-                <span style={{ fontSize: 14, color: 'var(--w60)' }}>+ Efectivo cobrado</span>
-                <span style={{ fontSize: 15, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{fmt(resumenTurno.efectivo)}</span>
-              </div>
-              {resumenTurno.totalRetiros > 0 && (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '13px 0', borderBottom: '1px solid var(--w06)' }}>
-                  <span style={{ fontSize: 14, color: 'var(--w60)' }}>− Retiros</span>
-                  <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--rojo-t)', fontVariantNumeric: 'tabular-nums' }}>−{fmt(resumenTurno.totalRetiros)}</span>
-                </div>
-              )}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '15px 0' }}>
-                <span style={{ fontSize: 15, fontWeight: 800 }}>Debería haber</span>
-                <span style={{ fontSize: 18, fontWeight: 900, color: 'var(--verde)', fontVariantNumeric: 'tabular-nums' }}>{fmt(totalEsperadoCorte)}</span>
-              </div>
-            </div>
-
-            <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>Cuenta el efectivo físico en caja</div>
-            <div style={{ fontSize: 13, color: 'var(--w45)', marginBottom: 18 }}>Ingresa cuántas piezas de cada denominación hay en la caja.</div>
-            <ConteoEfectivo denominaciones={denominaciones} onChange={setDen} />
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: 12, alignItems: 'stretch', marginBottom: 16 }}>
-              <div style={{ background: 'var(--sup)', border: '1px solid var(--w14)', borderRadius: 16, padding: 18, textAlign: 'center' }}>
-                <div style={{ fontSize: 12, letterSpacing: '0.1em', textTransform: 'uppercase', fontWeight: 700, color: 'var(--w50)' }}>Contado</div>
-                <div style={{ fontSize: 15, color: 'var(--w40)', marginTop: 3 }}>lo que hay físico</div>
-                <div style={{ fontSize: 32, fontWeight: 900, marginTop: 8, fontVariantNumeric: 'tabular-nums' }}>{fmt(totalContado)}</div>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, color: 'var(--w30)', fontWeight: 700 }}>vs</div>
-              <div style={{ background: 'rgba(52,211,153,0.08)', border: '1px solid rgba(52,211,153,0.35)', borderRadius: 16, padding: 18, textAlign: 'center' }}>
-                <div style={{ fontSize: 12, letterSpacing: '0.1em', textTransform: 'uppercase', fontWeight: 700, color: 'var(--verde)' }}>Debería haber</div>
-                <div style={{ fontSize: 15, color: 'var(--w40)', marginTop: 3 }}>según el sistema</div>
-                <div style={{ fontSize: 32, fontWeight: 900, marginTop: 8, color: 'var(--verde)', fontVariantNumeric: 'tabular-nums' }}>{fmt(totalEsperadoCorte)}</div>
-              </div>
-            </div>
-
-            <div style={{
-              background: !hayDiferenciaCorte ? 'rgba(52,211,153,0.1)' : diferenciaCorte > 0 ? 'rgba(250,204,21,0.1)' : 'rgba(239,68,68,0.1)',
-              border: `2px solid ${!hayDiferenciaCorte ? 'rgba(52,211,153,0.5)' : diferenciaCorte > 0 ? 'rgba(250,204,21,0.5)' : 'rgba(239,68,68,0.55)'}`,
-              borderRadius: 16, padding: '18px 20px',
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                <div style={{
-                  flex: 'none', width: 52, height: 52, borderRadius: 14, background: 'var(--w06)',
-                  border: `1px solid ${!hayDiferenciaCorte ? 'rgba(52,211,153,0.5)' : diferenciaCorte > 0 ? 'rgba(250,204,21,0.5)' : 'rgba(239,68,68,0.55)'}`,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26,
-                }}>
-                  {!hayDiferenciaCorte ? '✅' : diferenciaCorte > 0 ? '🟡' : '🔴'}
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, letterSpacing: '0.08em', textTransform: 'uppercase', fontWeight: 700, color: 'var(--w55)' }}>
-                    {!hayDiferenciaCorte ? 'Caja cuadrada' : diferenciaCorte > 0 ? 'Sobrante en caja' : 'Faltante en caja'}
-                  </div>
-                  <div style={{
-                    fontSize: 26, fontWeight: 900, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums',
-                    color: !hayDiferenciaCorte ? 'var(--verde)' : diferenciaCorte > 0 ? 'var(--ambar-t)' : 'var(--rojo-t)',
-                  }}>
-                    {!hayDiferenciaCorte ? 'Exacto ✓' : diferenciaCorte > 0 ? `+ ${fmt(diferenciaCorte)}` : `− ${fmt(Math.abs(diferenciaCorte))}`}
-                  </div>
-                </div>
-              </div>
-              {hayDiferenciaCorte && (
-                <div style={{ marginTop: 14 }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--w70)', marginBottom: 6 }}>Justificación obligatoria</div>
-                  <textarea value={justificacion} onChange={e => setJustificacion(e.target.value)}
-                    placeholder="Explica el motivo de la diferencia…"
-                    rows={3}
-                    style={{ width: '100%', minHeight: 80, resize: 'vertical', background: 'var(--w25)', border: '1px solid var(--w15)', borderRadius: 10, padding: '12px 14px', color: 'var(--tinta)', fontSize: 14, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }} />
-                </div>
-              )}
-            </div>
-
-            {!resumenListo && (
-              <div style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 16, padding: '16px 18px', marginTop: 16 }}>
-                <div style={{ color: 'var(--rojo-t)', fontSize: 13, fontWeight: 700, marginBottom: 4 }}>
-                  ⚠️ No se pudieron calcular los totales del turno
-                </div>
-                <div style={{ color: 'var(--w45)', fontSize: 12.5, marginBottom: 12 }}>
-                  Efectivo, transferencia y terminal no cargaron desde el sistema. Sin eso el corte
-                  no se puede cuadrar contra los pagos. Reintenta antes de cerrar.
-                </div>
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                  <button onClick={() => cargarResumenTurno(turnoActual)}
-                    style={{ background: 'rgba(193,85,58,0.14)', color: 'var(--marca-t)', border: '1px solid rgba(193,85,58,0.35)', borderRadius: 10, padding: '9px 16px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
-                    ↻ Reintentar
-                  </button>
-                  <button onClick={() => setForzarSinVerificar(v => !v)}
-                    style={{ background: 'transparent', color: 'var(--w55)', border: '1px solid var(--w15)', borderRadius: 10, padding: '9px 16px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
-                    {forzarSinVerificar ? 'Cancelar cierre sin verificar' : 'Cerrar sin verificar totales'}
-                  </button>
-                </div>
-                {forzarSinVerificar && (
-                  <div style={{ marginTop: 14 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--w70)', marginBottom: 6 }}>
-                      Explica qué pasó (obligatorio)
-                    </div>
-                    <textarea value={justificacion} onChange={e => setJustificacion(e.target.value)}
-                      placeholder="Ej: el resumen no cargó después de varios intentos, se cierra el turno para no dejar la caja abierta…"
-                      rows={3}
-                      style={{ width: '100%', minHeight: 76, resize: 'vertical', background: 'var(--w25)', border: '1px solid var(--w15)', borderRadius: 10, padding: '12px 14px', color: 'var(--tinta)', fontSize: 14, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box', marginBottom: 12 }} />
-                    <button
-                      onClick={() => registrarCorte({ sinVerificar: true })}
-                      disabled={guardando || totalContado === 0 || !justificacion.trim()}
-                      style={{
-                        width: '100%', borderRadius: 12, padding: 14, fontSize: 14, fontWeight: 800,
-                        cursor: guardando || totalContado === 0 || !justificacion.trim() ? 'not-allowed' : 'pointer',
-                        background: guardando || totalContado === 0 || !justificacion.trim() ? 'rgba(239,68,68,0.15)' : 'rgba(239,68,68,0.85)',
-                        color: '#fff', border: 'none',
-                      }}>
-                      {guardando ? 'Registrando...' : '⚠️ Registrar corte sin verificar'}
-                    </button>
+          <div className="pv-dos">
+            {conteo}
+            <div className="pv-lado">
+              <section className="pv-vidrio pv-caja">
+                {chapo}
+                {resumenListo ? (
+                  <>
+                    {esperadoDelTurno}
+                    <div style={{ borderTop: '1px solid var(--w10)', paddingTop: 12, fontWeight: 800 }}><Renglon a="Debe haber" b={fmt(totalEsperadoCorte)} /></div>
+                  </>
+                ) : (
+                  <div className="pv-alerta" style={{ borderRadius: 18, padding: 14, fontSize: 14, lineHeight: 1.45, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <strong style={{ display: 'flex', gap: 8 }}><AlertTriangle size={18} style={{ flex: 'none' }} aria-hidden /> No se pudieron calcular los totales del turno</strong>
+                    Sin ellos el corte no se puede cuadrar contra los pagos. Reintenta antes de cerrar.
+                    <button type="button" className="pv-claro" onClick={() => cargarResumenTurno(turnoActual)}><RefreshCw size={17} aria-hidden /> Reintentar</button>
+                    <button type="button" className="pv-claro" onClick={() => setForzarSinVerificar(v => !v)}>{forzarSinVerificar ? 'Cancelar cierre sin verificar' : 'Cerrar sin verificar totales'}</button>
                   </div>
                 )}
-              </div>
-            )}
-
-            {error && <div style={{ color: 'var(--rojo-t)', fontSize: 12, marginTop: 10 }}>{error}</div>}
-
-            <div style={{ display: 'flex', gap: 12, marginTop: 18 }}>
-              <button
-                onClick={() => registrarCorte()}
-                disabled={guardando || totalContado === 0 || !resumenListo || (hayDiferenciaCorte && !justificacion.trim())}
-                style={{
-                  flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9,
-                  borderRadius: 14, padding: 16, fontSize: 16, fontWeight: 900,
-                  cursor: guardando || totalContado === 0 || !resumenListo || (hayDiferenciaCorte && !justificacion.trim()) ? 'not-allowed' : 'pointer',
-                  ...(guardando || totalContado === 0 || !resumenListo || (hayDiferenciaCorte && !justificacion.trim()) ? ctaPrimariaDeshabilitada : ctaPrimaria),
-                }}>
-                {guardando ? 'Registrando...' : '🔒 Registrar corte'}
-              </button>
-              <button onClick={() => setPaso('turno')}
-                style={{ flex: 'none', background: 'transparent', color: 'var(--w60)', border: '1px solid var(--w15)', borderRadius: 14, padding: '16px 26px', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
-                Cancelar
-              </button>
+                {contado}
+                {resumenListo && totalContado > 0 && <Cuadre diferencia={diferenciaCorte} hay={hayDiferenciaCorte} />}
+                {((resumenListo && hayDiferenciaCorte && totalContado > 0) || (!resumenListo && forzarSinVerificar)) && (
+                  <Motivo
+                    titulo={resumenListo ? '¿Por qué no cuadra? (obligatorio)' : 'Explica qué pasó (obligatorio)'}
+                    ejemplo={resumenListo ? 'Explica el motivo de la diferencia…' : 'Ej: el resumen no cargó después de varios intentos…'}
+                    valor={justificacion} onCambio={setJustificacion}
+                  />
+                )}
+                {avisoError}
+                {resumenListo ? (
+                  <button type="button" className="pv-btn pv-cobrar" onClick={() => registrarCorte()} disabled={guardando || totalContado === 0 || (hayDiferenciaCorte && !justificacion.trim())}>
+                    {guardando ? 'Registrando…' : totalContado === 0 ? 'Cuenta el efectivo' : hayDiferenciaCorte && !justificacion.trim() ? 'Falta explicar la diferencia' : <><Lock size={19} aria-hidden /> Registrar corte</>}
+                  </button>
+                ) : (
+                  <button type="button" className="pv-btn pv-cobrar" onClick={() => registrarCorte({ sinVerificar: true })} disabled={!forzarSinVerificar || guardando || totalContado === 0 || faltaMotivoCorte}>
+                    {guardando ? 'Registrando…' : forzarSinVerificar ? 'Registrar corte sin verificar' : 'Registrar corte'}
+                  </button>
+                )}
+                <button type="button" className="pv-claro" onClick={() => setPaso('turno')}>Cancelar</button>
+              </section>
             </div>
           </div>
         )}
 
         {/* CORTE HECHO */}
         {paso === 'corte_hecho' && (
-          <div style={{ textAlign: 'center', padding: 40 }}>
-            <div style={{ fontSize: 50, marginBottom: 16 }}>✅</div>
-            <div style={{ color: 'var(--tinta)', fontSize: 18, fontWeight: 700, marginBottom: 8 }}>Turno cerrado</div>
-            <div style={{ color: 'var(--w45)', fontSize: 13, marginBottom: 24 }}>El siguiente colaborador puede abrir su turno</div>
-            <div style={{ background: 'var(--sup)', border: '1px solid var(--w08)', borderRadius: 14, padding: 16, marginBottom: 16, textAlign: 'left' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                <span style={{ color: 'var(--w50)', fontSize: 12 }}>Fondo que queda en caja</span>
-                <span style={{ color: 'var(--verde)', fontSize: 16, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{fmt(ultimoCorte?.total_contado)}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                <span style={{ color: 'var(--w50)', fontSize: 12 }}>Transferencias del turno</span>
-                <span style={{ color: 'var(--tinta)', fontSize: 13, fontVariantNumeric: 'tabular-nums' }}>{fmt(ultimoCorte?.total_transferencia)}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--w50)', fontSize: 12 }}>Terminal del turno</span>
-                <span style={{ color: 'var(--tinta)', fontSize: 13, fontVariantNumeric: 'tabular-nums' }}>{fmt(ultimoCorte?.total_terminal)}</span>
-              </div>
+          <section className="pv-vidrio pv-caja" style={{ maxWidth: 480, margin: '74px auto 0' }}>
+            {chapo}
+            <h2 style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 22, fontWeight: 800 }}>
+              <span style={{ width: 36, height: 36, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0b6e4f', color: '#fff' }}><Check size={21} strokeWidth={3} aria-hidden /></span>
+              Corte registrado
+            </h2>
+            <div>
+              <div className="pv-suave" style={{ fontSize: 14.5, fontWeight: 700 }}>Fondo que queda en caja</div>
+              <div className="pv-total">{fmt(ultimoCorte?.total_contado)}</div>
             </div>
-            <button
-              onClick={() => {
-                setTurnoActual(null)
-                setResumenTurno({ efectivo: 0, transferencia: 0, terminal: 0, totalRetiros: 0 })
-                cargarUltimoCorteGlobal()
-                setPaso('apertura')
-              }}
-              style={{ background: 'var(--marca)', color: 'white', border: 'none', borderRadius: '12px', padding: '14px 28px', fontSize: '16px', fontWeight: 'bold', cursor: 'pointer', width: '100%', marginBottom: '12px' }}
-            >
-              🏪 Abrir nueva caja
-            </button>
-            <button
-              onClick={() => router.push('/admin/inicio')}
-              style={{ background: 'rgba(139,124,246,0.12)', border: '1px solid rgba(139,124,246,0.3)', color: '#a89af8', borderRadius: '12px', padding: '12px 28px', fontSize: '14px', fontWeight: 600, cursor: 'pointer', width: '100%', marginBottom: '12px' }}
-            >
-              ← Volver al menú
-            </button>
-            <button
-              onClick={() => {
-                localStorage.removeItem('colaborador')
-                router.push('/')
-              }}
-              style={{ background: 'transparent', border: 'none', color: 'var(--w50)', fontSize: '13px', padding: '8px', cursor: 'pointer', marginTop: '8px' }}
-            >
-              ⎋ Cerrar sesión
-            </button>
-          </div>
+            <Renglon a="Transferencias del turno" b={fmt(ultimoCorte?.total_transferencia)} />
+            <Renglon a="Terminal del turno" b={fmt(ultimoCorte?.total_terminal)} />
+            <button type="button" className="pv-btn pv-cobrar" onClick={() => {
+              setTurnoActual(null)
+              setResumenTurno({ efectivo: 0, transferencia: 0, terminal: 0, totalRetiros: 0 })
+              abrirNuevoTurno()
+            }}>Abrir otro turno</button>
+            <button type="button" className="pv-claro" onClick={() => router.push('/admin/inicio')}>Volver al menú</button>
+          </section>
         )}
 
+        </div>
       </div>
     </div>
   )

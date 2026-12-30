@@ -1,6 +1,8 @@
 'use client';
 
-const money = (n) => `$${(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+import { Minus, Plus } from 'lucide-react';
+
+const money = (n) => `$${(n || 0).toLocaleString('es-MX', { minimumFractionDigits: Number.isInteger(n || 0) ? 0 : 2, maximumFractionDigits: 2 })}`;
 
 const BILLETES = [
   { value: 1000, campo: 'b1000', colors: ['#7c3aed', '#a855f7'] },
@@ -20,128 +22,63 @@ const MONEDAS = [
   { value: 0.5, campo: 'm50c', label: '0.50' },
 ];
 
-const stepperBtn = { width: 38, height: 38, borderRadius: 10, background: 'var(--w08)', color: 'var(--tinta)', border: 'none', fontSize: 20, cursor: 'pointer', lineHeight: 1, flex: 'none' };
-const stepperBtnSmall = { ...stepperBtn, width: 34, height: 34, borderRadius: 9, fontSize: 18 };
-const inputStyle = { flex: 1, minWidth: 0, textAlign: 'center', background: 'var(--w05)', border: '1px solid var(--w14)', borderRadius: 10, padding: 9, color: 'var(--tinta)', fontSize: 16, fontWeight: 800, outline: 'none' };
-const inputStyleSmall = { ...inputStyle, borderRadius: 9, padding: '8px 2px', fontSize: 15 };
+function Denominacion({ nombre, valor, cuenta, onChange, children }) {
+  return (
+    <div className="pv-item pv-den" data-tiene={cuenta > 0}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        {children}
+        <span className="tabular-nums" style={{ fontSize: 16, fontWeight: 800, color: cuenta > 0 ? 'var(--tinta)' : 'var(--w45)' }}>{money(valor * cuenta)}</span>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <button type="button" className="pv-claro pv-cant" aria-label={`Quitar ${nombre}`} disabled={cuenta === 0} onClick={() => onChange(Math.max(0, cuenta - 1))}><Minus size={18} aria-hidden /></button>
+        <label className="pv-campo" style={{ flex: 1, minWidth: 0, minHeight: 44, padding: '0 6px' }}>
+          <input
+            type="number"
+            inputMode="numeric"
+            min="0"
+            aria-label={`Cuántos: ${nombre}`}
+            value={cuenta}
+            // Al tocarlo se selecciona, para escribir encima del cero.
+            onFocus={(e) => e.target.select()}
+            onChange={(e) => onChange(Math.max(0, parseInt(e.target.value, 10) || 0))}
+            className="tabular-nums"
+            style={{ textAlign: 'center', fontSize: 19, fontWeight: 800 }}
+          />
+        </label>
+        <button type="button" className="pv-claro pv-cant" aria-label={`Agregar ${nombre}`} onClick={() => onChange(cuenta + 1)}><Plus size={18} aria-hidden /></button>
+      </div>
+    </div>
+  );
+}
 
 export default function ConteoEfectivo({ denominaciones, onChange }) {
+  const sumar = (lista) => lista.reduce((t, d) => t + d.value * (denominaciones[d.campo] || 0), 0);
+  const titulo = (texto, lista) => (
+    <h3 style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15, fontWeight: 800, margin: '4px 2px 10px' }}>
+      {texto}<span className="tabular-nums">{money(sumar(lista))}</span>
+    </h3>
+  );
   return (
     <div>
-      {/* BILLETES */}
-      <div style={{ fontSize: 12, letterSpacing: '0.14em', fontWeight: 700, textTransform: 'uppercase', color: 'var(--ambar-t)', marginBottom: 10 }}>
-        💵 Billetes
+      {titulo('Billetes', BILLETES)}
+      <div className="pv-dens" style={{ marginBottom: 22 }}>
+        {BILLETES.map((b) => (
+          <Denominacion key={b.campo} nombre={`billetes de $${b.value}`} valor={b.value} cuenta={denominaciones[b.campo] || 0} onChange={(n) => onChange(b.campo, n)}>
+            <span className="tabular-nums" style={{ width: 88, height: 46, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 19, fontWeight: 800, color: '#fff', background: `linear-gradient(135deg, ${b.colors[0]}, ${b.colors[0]}cc)`, boxShadow: `inset 0 0 0 3px rgba(255,255,255,0.28), 0 4px 10px ${b.colors[0]}44` }}>
+              ${b.value.toLocaleString('es-MX')}
+            </span>
+          </Denominacion>
+        ))}
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 12, marginBottom: 24 }}>
-        {BILLETES.map((b) => {
-          const count = denominaciones[b.campo] || 0;
-          const subtotal = b.value * count;
-          const tieneCount = count > 0;
-          return (
-            <div
-              key={b.campo}
-              style={{
-                background: tieneCount ? 'var(--w05)' : 'var(--sup-2)',
-                border: tieneCount ? '1px solid rgba(250,204,21,0.4)' : '1px solid var(--w08)',
-                borderRadius: 14,
-                padding: 14,
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 13 }}>
-                <div
-                  style={{
-                    flex: 'none', width: 96, height: 60, borderRadius: 9,
-                    background: `linear-gradient(135deg,${b.colors[0]},${b.colors[1]})`,
-                    border: '1px solid var(--w25)', boxShadow: `0 3px 12px ${b.colors[0]}55`,
-                    color: 'var(--tinta)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-                    padding: '7px 10px', overflow: 'hidden',
-                  }}
-                >
-                  <span style={{ fontSize: 10, fontWeight: 700, opacity: 0.85, letterSpacing: '0.06em', alignSelf: 'flex-start' }}>MXN</span>
-                  <span style={{ fontSize: b.value >= 1000 ? 21 : 26, fontWeight: 900, lineHeight: 1 }}>${b.value.toLocaleString('es-MX')}</span>
-                  <span style={{ fontSize: 9, fontWeight: 600, opacity: 0.72, letterSpacing: '0.14em', alignSelf: 'flex-end' }}>PESOS</span>
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 11, color: 'var(--w45)', fontWeight: 600 }}>Piezas</div>
-                  <div style={{ fontSize: 26, fontWeight: 900, lineHeight: 1.1, color: tieneCount ? 'var(--tinta)' : 'var(--w30)', fontVariantNumeric: 'tabular-nums' }}>
-                    {count}
-                  </div>
-                </div>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12 }}>
-                <button type="button" onClick={() => onChange(b.campo, Math.max(0, count - 1))} style={stepperBtn}>−</button>
-                <input
-                  type="number"
-                  min="0"
-                  value={count}
-                  onChange={(e) => onChange(b.campo, Math.max(0, parseInt(e.target.value, 10) || 0))}
-                  style={inputStyle}
-                />
-                <button type="button" onClick={() => onChange(b.campo, count + 1)} style={stepperBtn}>＋</button>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--w07)' }}>
-                <span style={{ fontSize: 11, color: 'var(--w40)', fontWeight: 600 }}>Subtotal</span>
-                <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--ambar-t)', fontVariantNumeric: 'tabular-nums' }}>{money(subtotal)}</span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* MONEDAS */}
-      <div style={{ fontSize: 12, letterSpacing: '0.14em', fontWeight: 700, textTransform: 'uppercase', color: 'var(--ambar-t)', marginBottom: 10 }}>
-        🪙 Monedas
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 12, marginBottom: 24 }}>
-        {MONEDAS.map((m) => {
-          const count = denominaciones[m.campo] || 0;
-          const subtotal = m.value * count;
-          const tieneCount = count > 0;
-          return (
-            <div
-              key={m.campo}
-              style={{
-                background: tieneCount ? 'var(--w05)' : 'var(--sup-2)',
-                border: tieneCount ? '1px solid rgba(251,191,36,0.4)' : '1px solid var(--w08)',
-                borderRadius: 14,
-                padding: '14px 10px',
-              }}
-            >
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 9 }}>
-                <div
-                  style={{
-                    flex: 'none', width: 52, height: 52, borderRadius: '50%',
-                    background: 'radial-gradient(circle at 35% 30%, var(--ambar-suave), var(--ambar) 60%, var(--ambar-suave))',
-                    border: '2px solid var(--ambar-borde)', boxShadow: '0 3px 10px rgba(180,83,9,0.4), inset 0 0 0 3px var(--w15)',
-                    color: 'var(--ambar-t)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}
-                >
-                  <span style={{ fontSize: 14, fontWeight: 900, lineHeight: 1 }}>${m.label}</span>
-                </div>
-                <div style={{ textAlign: 'center' }}>
-                  <div style={{ fontSize: 22, fontWeight: 900, lineHeight: 1, color: tieneCount ? 'var(--tinta)' : 'var(--w30)', fontVariantNumeric: 'tabular-nums' }}>
-                    {count}
-                  </div>
-                  <div style={{ fontSize: 10, color: 'var(--w40)', fontWeight: 600 }}>piezas</div>
-                </div>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 11 }}>
-                <button type="button" onClick={() => onChange(m.campo, Math.max(0, count - 1))} style={stepperBtnSmall}>−</button>
-                <input
-                  type="number"
-                  min="0"
-                  value={count}
-                  onChange={(e) => onChange(m.campo, Math.max(0, parseInt(e.target.value, 10) || 0))}
-                  style={inputStyleSmall}
-                />
-                <button type="button" onClick={() => onChange(m.campo, count + 1)} style={stepperBtnSmall}>＋</button>
-              </div>
-              <div style={{ textAlign: 'center', marginTop: 9, paddingTop: 9, borderTop: '1px solid var(--w07)', fontSize: 14, fontWeight: 800, color: 'var(--ambar-t)', fontVariantNumeric: 'tabular-nums' }}>
-                {money(subtotal)}
-              </div>
-            </div>
-          );
-        })}
+      {titulo('Monedas', MONEDAS)}
+      <div className="pv-dens">
+        {MONEDAS.map((m) => (
+          <Denominacion key={m.campo} nombre={`monedas de $${m.label}`} valor={m.value} cuenta={denominaciones[m.campo] || 0} onChange={(n) => onChange(m.campo, n)}>
+            <span className="tabular-nums" style={{ width: 46, height: 46, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: m.value < 1 ? 13 : 16, fontWeight: 800, color: '#5a3b08', background: 'radial-gradient(circle at 35% 28%, #fdf0c4, #e3b858 72%)', boxShadow: 'inset 0 0 0 3px rgba(150,100,20,0.28), 0 4px 10px rgba(150,100,20,0.24)' }}>
+              ${m.label}
+            </span>
+          </Denominacion>
+        ))}
       </div>
     </div>
   );

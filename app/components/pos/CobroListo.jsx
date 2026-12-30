@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Volume2, VolumeX } from 'lucide-react';
 import { guardarSonido, sonarCobro, sonidoEncendido } from '../../../lib/pos/sonidoCobro';
+import { money } from './VentanaCobro';
 
-const money = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-US');
 const contar = (lista) => lista.reduce((n, x) => n + (Number(x.cantidad) || 1), 0);
 
 // Lo que enseña la pantalla. Se arma ANTES de limpiar la venta.

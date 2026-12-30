@@ -10,7 +10,11 @@ const METODOS = {
   Terminal: { Icono: CreditCard, color: '#7a4a8c' },
 };
 const NOMBRES = Object.keys(METODOS);
-const money = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-US');
+// Con centavos solo si los hay: redondear haría entregar mal el cambio.
+export const money = (n) => {
+  const v = Math.round((Number(n) || 0) * 100) / 100;
+  return '$' + v.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2 });
+};
 const chipsDe = (base) => { const c = Math.ceil(base / 500) * 500; return [...new Set([base, c, c + 500, c + 1000])].slice(0, 4); };
 
 export function Ventana({ etiqueta, ancho = 460, onCerrar, children }) {
@@ -182,7 +186,7 @@ export default function VentanaCobro({ sobre, nombre, total, descuento, autoriza
               metodo1, monto1: dividido ? monto1 : total, metodo2: dividido ? metodo2 : null, monto2: dividido ? resto : 0,
               // Para la pantalla de cobro listo; al servidor no viajan.
               recibido: enEfectivo > 0 ? recibido : 0,
-              cambio: enEfectivo > 0 ? recibido - enEfectivo : 0,
+              cambio: enEfectivo > 0 ? Math.round((recibido - enEfectivo) * 100) / 100 : 0,
               desde: { x: r.left + r.width / 2, y: r.top + r.height / 2 },
             });
           }}>

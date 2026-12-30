@@ -257,6 +257,11 @@ export default function EncargosEntrega({
                   ))}
                 </div>
               )}
+              {busquedaCliente.trim().length > 2 && clientesFiltrados.length === 0 && (
+                <div style={{ fontSize: 13, color: 'var(--w60)', padding: '10px 4px 0' }}>
+                  No hay ningún cliente con “{busquedaCliente.trim()}”.
+                </div>
+              )}
             </div>
           ) : (
             <>

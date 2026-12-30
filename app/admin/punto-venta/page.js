@@ -8,6 +8,7 @@ import { calcularTotalesCarrito, evaluarDescuento } from '../../../lib/pos/tiend
 import TransferenciasPorAplicar from '../../components/cobro/TransferenciasPorAplicar';
 import PantallaClienteEnlace from '../../components/pos/PantallaClienteEnlace';
 import { armarEstadoPantalla } from '../../../lib/pantallaCliente/estado';
+import { useLectorCliente } from '../../../lib/pos/lectorCliente';
 
 async function cargarDatosIniciales() {
   const [clRes, prRes, enRes] = await Promise.all([
@@ -230,6 +231,19 @@ export default function PuntoDeVenta() {
     historialPedidos.forEach(p => { seleccionInicial[p.id] = !entregasBloqueadas.has(p.entrega_id); });
     setProductosSeleccionados(seleccionInicial);
   };
+
+  // La pistola del mostrador escribe como teclado. Con el QR del estado de
+  // cuenta se elige al cliente solo, esté donde esté el cursor.
+  useLectorCliente({
+    clientes: todosClientes,
+    texto: busquedaCliente,
+    activo: turnoEstado === 'activo' && !mostrarModalCobro && !loading && modo !== 'modo3',
+    onCliente: (cliente) => {
+      if (modo === 'modo2') { setClienteTienda(cliente); return; }
+      // Volver a escanear al mismo cliente no debe borrar lo que ya lleva.
+      if (cliente.id !== clienteSeleccionado?.id) seleccionarClienteEncargo(cliente);
+    },
+  });
 
   let desgloseTicketEncargos = [];
   let sumaEncargosTotalNeto = 0;

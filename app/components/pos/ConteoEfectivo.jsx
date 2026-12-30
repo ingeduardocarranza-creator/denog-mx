@@ -34,7 +34,7 @@ function Renglon({ nombre, valor, cuenta, onChange, children }) {
   return (
     <div className="pv-cuenta" data-tiene={cuenta > 0}>
       <div style={{ display: 'flex', justifyContent: 'center' }}>{children}</div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+      <div className="pv-pasos">
         <button type="button" className="pv-claro pv-cant" tabIndex={-1} aria-label={`Quitar ${nombre}`} disabled={cuenta === 0} onClick={() => onChange(Math.max(0, cuenta - 1))}><Minus size={18} aria-hidden /></button>
         <input
           type="number"
@@ -63,7 +63,7 @@ export default function ConteoEfectivo({ denominaciones, onChange }) {
         {titulo}
         <span className="tabular-nums">{money(lista.reduce((t, d) => t + d.value * (denominaciones[d.campo] || 0), 0))}</span>
       </h3>
-      <div style={{ padding: 8 }}>
+      <div className="pv-cuentas">
       {lista.map((d) => (
         <Renglon key={d.campo} nombre={`${singular} de $${d.label || d.value}`} valor={d.value} cuenta={denominaciones[d.campo] || 0} onChange={(n) => onChange(d.campo, n)}>
           {ficha(d)}

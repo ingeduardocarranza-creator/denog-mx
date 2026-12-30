@@ -361,7 +361,7 @@ export default function CajaPage() {
     </>
   )
   const conteo = (
-    <section className="pv-vidrio" style={{ padding: 20 }}>
+    <section className="pv-vidrio pv-conteo">
       <h2 style={{ fontSize: 18, fontWeight: 800 }}>Cuenta el efectivo de la caja</h2>
       <p className="pv-suave" style={{ fontSize: 14, margin: '2px 0 16px' }}>Escribe cuántos hay de cada uno. La suma se hace sola.</p>
       <ConteoEfectivo denominaciones={denominaciones} onChange={setDen} />

@@ -17,7 +17,7 @@ const cadaSegundo = (avisar) => {
 };
 export function Hora() {
   const hora = useSyncExternalStore(cadaSegundo, leerHora, () => '');
-  return <div className="tabular-nums" aria-label="Hora" style={{ fontSize: 16, fontWeight: 800, whiteSpace: 'nowrap', minHeight: 22 }}>{hora}</div>;
+  return <div className="tabular-nums" aria-label="Hora" style={{ fontSize: 18, fontWeight: 800, whiteSpace: 'nowrap', minHeight: 24 }}>{hora}</div>;
 }
 
 // El contenido de la sección entra desde el lado de la pestaña que se tocó.
@@ -76,7 +76,7 @@ export default function EncabezadoPos({ modo, modos, onModo, quien, detalle, onS
       <div className="pv-cab-turno">
         <div>
           <div style={{ fontWeight: 700 }}>{quien}</div>
-          <div style={{ color: '#0b6e4f', fontWeight: 700 }}>{detalle}</div>
+          <div className="pv-abierto">{detalle}</div>
           <Hora />
         </div>
         <div style={{ display: 'flex', gap: 8 }}>

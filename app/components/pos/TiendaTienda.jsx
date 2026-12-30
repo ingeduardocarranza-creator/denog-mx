@@ -8,10 +8,9 @@ import {
   calcularLineaEfectiva,
   calcularTotalesCarrito,
 } from '../../../lib/pos/tiendaUtils';
-import Foto from './ProductoFoto';
+import Foto, { FotoGrande } from './ProductoFoto';
 import DescuentoForm from './DescuentoForm';
 import { ArrowLeft, Banknote, Minus, MoreVertical, Plus, Search, Tag, Truck, User } from 'lucide-react';
-import Chapo from './Chapo';
 
 const money = (n) => (Number(n) || 0).toLocaleString('es-MX', { minimumFractionDigits: Number.isInteger(Number(n)) ? 0 : 2, maximumFractionDigits: 2 });
 
@@ -82,6 +81,7 @@ export default function TiendaTienda({
   const esAdminPos = colaborador?.rol === 'admin';
   const faltaColaborador = esVendedor && quien === 'otro' && !vendedorTienda;
   const [subtab, setSubtab] = useState('productos');
+  const [fotoGrande, setFotoGrande] = useState(null);
   // Captura el monto como si fuera una caja registradora: se escriben puros
   // dígitos y los 2 últimos siempre son los centavos, sin necesidad de
   // teclear el punto decimal (evita cobros confusos por un punto olvidado).
@@ -380,7 +380,7 @@ export default function TiendaTienda({
               )}
               {productosFiltrados.map((p) => (
                 <div key={p.id} className="pv-item" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <Foto imagenUrl={p.imagen_url} categoria={p.categoria} size={60} />
+                  <Foto imagenUrl={p.imagen_url} categoria={p.categoria} nombre={p.nombre} size={72} onAmpliar={setFotoGrande} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.25 }}>{p.nombre}</div>
                     <div className="pv-suave" style={{ fontSize: 13, margin: '2px 0' }}>{p.categoria || 'Sin categoría'} · quedan {p.stock}</div>
@@ -423,7 +423,7 @@ export default function TiendaTienda({
       {/* DERECHA: carrito + comisión */}
       <div className="pv-col pv-lado">
       <section className="pv-vidrio pv-caja">
-        <Chapo className="pv-asoma" pose="parado" />
+        <img className="pv-asoma" src="/assets/chapo/chapo-parado.webp" alt="" />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
           <h2 style={{ fontSize: 18, fontWeight: 800 }}>
             Carrito{!carritoVacio && ` · ${piezas} ${piezas === 1 ? 'pieza' : 'piezas'}`}
@@ -438,7 +438,7 @@ export default function TiendaTienda({
             {lineas.map(({ linea, subtotal, baseSubtotal, tieneDescuento }) => (
               <div key={linea.id} className="pv-item">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <Foto imagenUrl={linea.imagenUrl} categoria={linea.categoria} />
+                  <Foto imagenUrl={linea.imagenUrl} categoria={linea.categoria} nombre={linea.nombre} onAmpliar={setFotoGrande} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{linea.nombre}</div>
                     <div className="pv-suave" style={{ fontSize: 13, marginTop: 2 }}>
@@ -526,6 +526,8 @@ export default function TiendaTienda({
           colaborador={colaborador} vendedor={vendedorTienda} setVendedor={setVendedorTienda} vendedores={vendedores} />
       )}
       </div>
+
+      {fotoGrande && <FotoGrande foto={fotoGrande} onCerrar={() => setFotoGrande(null)} />}
 
       {/* MODAL: Editar precio */}
       {editLinea && editMode === 'price' && (

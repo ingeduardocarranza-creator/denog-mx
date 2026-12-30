@@ -4,10 +4,9 @@ import { useMemo, useState } from 'react';
 import FotoPedido from '../FotoPedido';
 import { BOLSAS, TarjetaBolsa, TarjetaFragil, TarjetaPiezas, VentanaFragil } from './TarjetasPedido';
 import { crearLineaCatalogo, crearLineaMonto, calcularTotalesCarrito } from '../../../lib/pos/tiendaUtils';
-import Foto from './ProductoFoto';
+import Foto, { FotoGrande } from './ProductoFoto';
 import DescuentoForm from './DescuentoForm';
-import { AlertTriangle, Check, Lock, Minus, MoreVertical, Plus, Search } from 'lucide-react';
-import Chapo from './Chapo';
+import { AlertTriangle, Banknote, Check, Lock, Minus, MoreVertical, Plus, Search } from 'lucide-react';
 import { calcularCuentaEntrega, indicePrimerBloqueCobrable } from '../../../lib/pos/cuentaEntrega';
 
 const money = (n) => (Number(n) || 0).toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -123,14 +122,13 @@ export default function EncargosEntrega({
   // fuera y ese peso no quedaba apuntado en ningún lado.
   const [montoLibre, setMontoLibre] = useState('');
   const [descLibre, setDescLibre] = useState('');
-  const [montoAbierto, setMontoAbierto] = useState(false);
+  const [porMonto, setPorMonto] = useState(false);
   const agregarMontoLibre = () => {
     const valor = Number(montoLibre);
     if (!valor || valor <= 0) return;
     setCart((prev) => [...prev, crearLineaMonto(descLibre, valor)]);
     setMontoLibre('');
     setDescLibre('');
-    setMontoAbierto(false);
   };
 
   const cambiarCantidad = (id, delta) => {
@@ -494,7 +492,7 @@ export default function EncargosEntrega({
       {/* DERECHA: el total arriba, siempre a la vista */}
       <div className="pv-col pv-lado">
         <section className="pv-vidrio pv-caja">
-          <Chapo className="pv-asoma" pose="parado" />
+          <img className="pv-asoma" src="/assets/chapo/chapo-parado.webp" alt="" />
           {bloquesCobrables.length > 0 && bloquesEntregas.map((b, idx) => {
             const c = cuentas[idx];
             const deAntes = c.neto - c.ahora;
@@ -533,54 +531,78 @@ export default function EncargosEntrega({
         {/* Agregar producto de tienda */}
         <section className="pv-vidrio" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 12 }}>
           <h2 style={{ fontSize: 16, fontWeight: 800 }}>¿Se lleva algo más de la tienda?</h2>
-          <label className="pv-campo">
-            <Search size={20} aria-hidden />
-            <input type="text" aria-label="Buscar producto de tienda" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar nombre o código…" />
-          </label>
-
-          {productosFiltrados.length > 0 && (
-            <div className="scrollpane" style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 270, overflowY: 'auto', padding: 2 }}>
-              {productosFiltrados.map((p) => (
-                <div key={p.id} className="pv-item" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 9 }}>
-                  <Foto imagenUrl={p.imagen_url_firmada} categoria={p.categoria} size={46} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.25 }}>{p.nombre}</div>
-                    <div className="pv-suave" style={{ fontSize: 12.5 }}>Quedan {p.stock}</div>
-                    <div className="tabular-nums" style={{ fontSize: 15, fontWeight: 800 }}>${money(p.precio_venta)}</div>
-                  </div>
-                  <button type="button" className="pv-btn pv-mas" aria-label={`Agregar ${p.nombre}`} onClick={() => agregarProducto(p)}><Plus size={22} aria-hidden /></button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Lo que no está en el catálogo. Se guarda como venta de tienda con
-              origen 'manual_monto' y sin costo: el admin lo concilia después.
-              Lo importante es que el peso quede apuntado con su descripción. */}
-          {!montoAbierto ? (
-            <button type="button" className="pv-claro" onClick={() => setMontoAbierto(true)}>
-              <Plus size={18} aria-hidden /> No está en catálogo: por monto
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <button type="button" className="pv-metodo pv-opcion" aria-pressed={!porMonto} onClick={() => setPorMonto(false)}>
+              <Search size={24} aria-hidden /> Del catálogo
+              <span>Buscar el producto</span>
             </button>
+            <button type="button" className="pv-metodo pv-opcion" aria-pressed={porMonto} onClick={() => setPorMonto(true)}>
+              <Banknote size={24} aria-hidden /> Por monto
+              <span>No está en catálogo</span>
+            </button>
+          </div>
+
+          {!porMonto ? (
+            <>
+              <label className="pv-campo">
+                <Search size={20} aria-hidden />
+                <input
+                  type="text"
+                  aria-label="Buscar producto de tienda"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter') return;
+                    const exacto = (productos || []).find((p) => p.codigo_barras === query.trim());
+                    if (exacto || productosFiltrados.length === 1) agregarProducto(exacto || productosFiltrados[0]);
+                  }}
+                  placeholder="Nombre o código de barras…"
+                />
+              </label>
+              {productosFiltrados.length > 0 && (
+                <div className="scrollpane" style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 300, overflowY: 'auto', padding: 2 }}>
+                  {productosFiltrados.map((p) => (
+                    <div key={p.id} className="pv-item" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 9 }}>
+                      <Foto imagenUrl={p.imagen_url} categoria={p.categoria} nombre={p.nombre} size={62} onAmpliar={setFotoModal} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 14.5, fontWeight: 700, lineHeight: 1.25 }}>{p.nombre}</div>
+                        <div className="pv-suave" style={{ fontSize: 12.5 }}>Quedan {p.stock}</div>
+                        <div className="tabular-nums" style={{ fontSize: 16, fontWeight: 800 }}>${money(p.precio_venta)}</div>
+                      </div>
+                      <button type="button" className="pv-btn pv-mas" aria-label={`Agregar ${p.nombre}`} onClick={() => agregarProducto(p)}><Plus size={22} aria-hidden /></button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {query.trim() !== '' && productosFiltrados.length === 0 && (
+                <div className="pv-suave" style={{ fontSize: 14 }}>
+                  No hay nada con “{query.trim()}”. Si no está en el catálogo, elige <strong>Por monto</strong>.
+                </div>
+              )}
+            </>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <label className="pv-campo" style={{ width: 124, flex: 'none', gap: 4, padding: '0 12px' }}>
-                  <span style={{ fontWeight: 700 }}>$</span>
-                  <input type="number" inputMode="decimal" aria-label="Monto" autoFocus value={montoLibre} onChange={(e) => setMontoLibre(e.target.value)} placeholder="0" style={{ fontWeight: 800 }} />
-                </label>
-                <label className="pv-campo" style={{ flex: 1, minWidth: 0, padding: '0 12px' }}>
-                  <input type="text" aria-label="Qué se llevó" value={descLibre} onChange={(e) => setDescLibre(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && agregarMontoLibre()} placeholder="Qué se llevó" />
-                </label>
-              </div>
-              <button type="button" className="pv-claro" onClick={agregarMontoLibre} disabled={!Number(montoLibre)}>Agregar por monto</button>
-              <div className="pv-suave" style={{ fontSize: 12.5, lineHeight: 1.45 }}>Queda registrado como venta de tienda sin costo, para conciliar después.</div>
-            </div>
+            // Lo que no está en el catálogo. Se guarda como venta de tienda con
+            // origen 'manual_monto' y sin costo: el admin lo concilia después.
+            // Lo importante es que el peso quede apuntado con su descripción.
+            <>
+              <label className="pv-campo">
+                <input type="text" aria-label="Qué se llevó" autoFocus value={descLibre} onChange={(e) => setDescLibre(e.target.value)} placeholder="¿Qué se lleva?" />
+              </label>
+              <label className="pv-campo">
+                <span style={{ fontSize: 20, fontWeight: 800, color: 'var(--tinta)' }}>$</span>
+                <input type="number" inputMode="decimal" aria-label="Monto" value={montoLibre} onChange={(e) => setMontoLibre(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && agregarMontoLibre()} placeholder="¿Cuánto cuesta?" style={{ fontSize: montoLibre ? 20 : 15, fontWeight: montoLibre ? 800 : 400 }} />
+              </label>
+              <button type="button" className="pv-btn" style={{ minHeight: 50 }} onClick={agregarMontoLibre} disabled={!(Number(montoLibre) > 0)}>
+                <Plus size={19} aria-hidden /> {Number(montoLibre) > 0 ? `Agregar $${money(montoLibre)}` : 'Agregar'}
+              </button>
+            </>
           )}
 
+          {lineasTienda.length > 0 && <h3 style={{ fontSize: 14.5, fontWeight: 800, paddingTop: 12, borderTop: '1px solid var(--w10)' }}>Se lleva de la tienda</h3>}
           {lineasTienda.map(({ linea, subtotal, baseSubtotal, tieneDescuento }) => (
             <div key={linea.id} className="pv-item">
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <Foto imagenUrl={linea.imagenUrl} categoria={linea.categoria} size={44} />
+                <Foto imagenUrl={linea.imagenUrl} categoria={linea.categoria} nombre={linea.nombre} size={48} onAmpliar={setFotoModal} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 14, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{linea.nombre}</div>
                   <div className="pv-suave" style={{ fontSize: 12.5 }}>
@@ -681,26 +703,7 @@ export default function EncargosEntrega({
           </div>
         </div>
       )}
-      {fotoModal && (
-        <div
-          onClick={() => setFotoModal(null)}
-          style={{ position: 'fixed', inset: 0, background: 'var(--w80)', zIndex: 9999, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 20, cursor: 'zoom-out' }}
-        >
-          <div style={{ fontSize: 13, color: 'var(--w60)', marginBottom: 14, textAlign: 'center', maxWidth: 500 }}>{fotoModal.descripcion}</div>
-          <img
-            src={fotoModal.url}
-            alt={fotoModal.descripcion}
-            onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: '100%', maxHeight: '80vh', objectFit: 'contain', borderRadius: 14, boxShadow: '0 20px 60px var(--w70)' }}
-          />
-          <button
-            onClick={() => setFotoModal(null)}
-            style={{ marginTop: 20, background: 'var(--w10)', color: 'var(--tinta)', border: '1px solid var(--w20)', borderRadius: 10, padding: '10px 28px', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}
-          >
-            Cerrar
-          </button>
-        </div>
-      )}
+      {fotoModal && <FotoGrande foto={fotoModal} onCerrar={() => setFotoModal(null)} />}
     </div>
   );
 }

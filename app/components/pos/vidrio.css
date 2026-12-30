@@ -1,7 +1,8 @@
 /* Punto de venta: "Vidrio crema". Lo usan /pos/punto-venta y
    /admin/punto-venta, para que las dos pantallas sean la misma.
-   Ojo: un elemento con backdrop-filter encierra a los position:fixed que
-   lleve adentro. Las ventanas (modales) van siempre FUERA de .pv-vidrio. */
+   Las tarjetas NO llevan backdrop-filter: detrás solo hay un degradado, así que
+   el desenfoque no se nota y sí hace lenta la pantalla en equipos modestos.
+   Solo lo usa el fondo de las ventanas, donde sí hay algo que desenfocar. */
 
 .pv, .pv-velo { --pv-suave: #63564a; }
 .pv {
@@ -21,15 +22,13 @@
 
 .pv-vidrio {
   background: linear-gradient(155deg, rgba(255,255,255,0.82), rgba(255,255,255,0.46));
-  -webkit-backdrop-filter: blur(22px) saturate(1.7);
-  backdrop-filter: blur(22px) saturate(1.7);
   border: 1px solid rgba(255,255,255,0.9);
   border-radius: 24px;
   box-shadow: 0 18px 44px rgba(120,80,50,0.16), inset 0 1.5px 0 #fff, inset 0 -10px 22px rgba(255,255,255,0.35);
 }
 /* Equipos que piden menos transparencia: superficie sólida. */
 @media (prefers-reduced-transparency: reduce) {
-  .pv-vidrio, .pv-ventana { background: #fffdfa !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .pv-vidrio, .pv-ventana { background: #fffdfa !important; }
 }
 
 .pv-dos { display: grid; grid-template-columns: minmax(0, 1fr) 370px; gap: 18px; align-items: start; }
@@ -40,7 +39,7 @@
 .pv-cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 16px 12px 14px; }
 .pv-cab-titulo { display: flex; align-items: center; gap: 14px; }
 .pv-cab-titulo h1 { font-size: 28px; line-height: 1.1; font-weight: 800; letter-spacing: -0.7px; }
-.pv-chapo { height: 80px; width: auto; flex: none; filter: drop-shadow(0 6px 8px rgba(120,80,50,0.22)); }
+.pv-chapo { height: 74px; width: auto; flex: none; filter: drop-shadow(0 6px 8px rgba(120,80,50,0.22)); }
 .pv-tabs { position: relative; display: flex; gap: 4px; padding: 5px; border-radius: 999px; }
 .pv-tab { position: relative; transition: color 0.25s; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 16px;
   border-radius: 999px; font-size: 15px; font-weight: 600; color: var(--tinta); cursor: pointer; white-space: nowrap; }
@@ -53,14 +52,13 @@
 }
 .pv-cab-turno { display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 1.35; }
 
-/* Cambio de sección. Se anima cada tarjeta y no el contenedor: con opacidad en
-   el contenedor el vidrio de adentro pierde el fondo mientras dura. */
+/* Cambio de sección: las tarjetas entran del lado de la pestaña que se tocó. */
 @keyframes pv-entra { from { opacity: 0; transform: translate(calc(var(--lado, 0) * 70px), 12px) scale(0.985); } }
 .pv-entra .pv-vidrio { animation: pv-entra 0.42s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
 .pv-entra .pv-lado .pv-vidrio { animation-delay: 0.07s; }
 .pv-titulo { animation: pv-entra 0.35s ease; }
 @media (prefers-reduced-motion: reduce) {
-  .pv-gota { transition: none; }
+  .pv-gota, .pv-dosop::before { transition: none; }
   .pv-entra .pv-vidrio, .pv-titulo { animation: none; }
 }
 
@@ -99,8 +97,8 @@
 .pv-total { font-size: 50px; line-height: 1.1; font-weight: 800; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
 
 /* La tarjeta del total, con Chapo parado encima. */
-.pv-caja { position: relative; margin-top: 80px; padding: 22px; border-radius: 28px; display: flex; flex-direction: column; gap: 12px; }
-.pv-asoma { position: absolute; right: 26px; bottom: calc(100% - 9px); height: 104px; width: auto; pointer-events: none; }
+.pv-caja { position: relative; margin-top: 74px; padding: 22px; border-radius: 28px; display: flex; flex-direction: column; gap: 12px; }
+.pv-asoma { position: absolute; right: 26px; bottom: calc(100% - 7px); height: 88px; width: auto; pointer-events: none; }
 
 /* Ventanas: cobro, precio, descuento. */
 .pv-velo { background: rgba(120,84,60,0.26) !important; -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); }
@@ -113,12 +111,17 @@
 /* El botón de confirmar se queda a la vista aunque la ventana se desplace. */
 .pv-pie { position: sticky; bottom: 0; margin: 0 -24px; padding: 12px 24px 22px; background: linear-gradient(180deg, rgba(255,251,246,0), #fffbf6 16px); }
 .pv-pie .pv-cambio { margin-bottom: 10px; }
-.pv-dosop { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(193,85,58,0.12); }
-.pv-dosop button { flex: 1; min-height: 46px; border-radius: 999px; font-size: 15px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
-.pv-dosop button[aria-pressed='true'] { background: #fff; color: #98391f; box-shadow: 0 4px 12px rgba(120,80,50,0.18); }
+.pv-dosop { position: relative; display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(193,85,58,0.12); }
+.pv-dosop::before { content: ''; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 6px); border-radius: 999px; background: #fff;
+  box-shadow: 0 4px 12px rgba(120,80,50,0.18); transition: transform 0.4s cubic-bezier(0.3, 1.3, 0.5, 1); }
+.pv-dosop:has(button:last-child[aria-pressed='true'])::before { transform: translateX(calc(100% + 4px)); }
+.pv-dosop button { position: relative; transition: color 0.25s; flex: 1; min-height: 46px; border-radius: 999px; font-size: 15px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.pv-dosop button[aria-pressed='true'] { color: #98391f; }
 .pv-metodo { min-height: 84px; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; font-size: 14px; font-weight: 700; cursor: pointer;
   color: var(--c); background: rgba(255,255,255,0.66); border: 1px solid rgba(255,255,255,0.95); box-shadow: inset 0 1px 0 #fff, 0 5px 14px rgba(120,80,50,0.10); }
 .pv-metodo[aria-pressed='true'] { color: #fff; background: var(--c); border-color: transparent; box-shadow: 0 8px 18px rgba(80,50,30,0.24), inset 0 1.5px 0 rgba(255,255,255,0.4); }
+.pv-opcion { --c: #98391f; min-height: 98px; gap: 4px; font-size: 15px; font-weight: 800; }
+.pv-opcion span { font-size: 12.5px; font-weight: 600; opacity: 0.9; }
 .pv-chip { flex: 1; padding: 0 6px; }
 .pv-chip[aria-pressed='true'] { background: rgba(193,85,58,0.16); box-shadow: none; }
 .pv-cambio { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 66px; padding: 10px 18px; border-radius: 18px; background: rgba(42,33,24,0.05); color: var(--pv-suave); }
@@ -149,3 +152,7 @@
   .pv-cobro { padding: 18px 16px 0; }
   .pv-pie { margin: 0 -16px; padding: 12px 16px 18px; }
 }
+
+/* Las flechitas de los campos de número solo estorban. */
+.pv-campo input[type='number'] { appearance: textfield; }
+.pv-campo input::-webkit-inner-spin-button { appearance: none; margin: 0; }

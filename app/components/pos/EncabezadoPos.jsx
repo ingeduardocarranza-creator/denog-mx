@@ -3,7 +3,6 @@
 import './vidrio.css';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Package, Store, Wallet } from 'lucide-react';
-import Chapo from './Chapo';
 
 const SECCIONES = {
   modo1: { nombre: 'Encargos', Icono: Package, desc: 'Compras que llegaron de USA' },
@@ -44,7 +43,7 @@ export default function EncabezadoPos({ modo, modos, onModo, quien, detalle, onS
   return (
     <header className="pv-vidrio pv-cab">
       <div className="pv-cab-titulo">
-        <Chapo className="pv-chapo" pose="corre" />
+        <img className="pv-chapo" src="/assets/chapo/chapo-corre.webp" alt="" />
         <div key={modo} className="pv-titulo">
           <div className="pv-suave" style={{ fontSize: 13, fontWeight: 600 }}>Punto de venta · estás en</div>
           <h1>{nombre}</h1>

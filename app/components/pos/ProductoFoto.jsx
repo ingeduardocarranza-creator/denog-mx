@@ -43,12 +43,12 @@ export function FotoGrande({ foto, onCerrar }) {
   return (
     <div className="pv-velo" role="dialog" aria-modal="true" aria-label={foto.descripcion} onClick={onCerrar}
       style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, cursor: 'zoom-out' }}>
-      <div className="pv-ventana" onClick={(e) => e.stopPropagation()} style={{ padding: 14, maxWidth: 'min(720px, 100%)', cursor: 'default' }}>
+      <div className="pv-ventana" onClick={(e) => e.stopPropagation()} style={{ padding: 14, width: 'min(600px, 100%)', cursor: 'default' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, padding: '0 4px 12px 6px' }}>
           <div style={{ fontSize: 17, fontWeight: 800, lineHeight: 1.3 }}>{foto.descripcion}</div>
           <button type="button" className="pv-claro pv-cant" aria-label="Cerrar" autoFocus onClick={onCerrar}><X size={19} aria-hidden /></button>
         </div>
-        <img src={foto.url} alt={foto.descripcion} style={{ display: 'block', margin: '0 auto', maxWidth: '100%', minWidth: 'min(440px, 100%)', maxHeight: '76vh', objectFit: 'contain', borderRadius: 18 }} />
+        <img src={foto.url} alt={foto.descripcion} style={{ display: 'block', width: '100%', maxHeight: '74vh', objectFit: 'contain', borderRadius: 18 }} />
       </div>
     </div>
   );

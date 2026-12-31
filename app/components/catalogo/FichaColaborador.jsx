@@ -98,7 +98,8 @@ export default function FichaColaborador({ p, textoInicial = '', productos, cate
     setGuardando(true);
     setError('');
     try {
-      await api(nuevo ? 'POST' : 'PATCH', nuevo ? cambios : { id: p.id, ...cambios });
+      // Si el admin entra a esta pantalla, lo que agregue también queda en revisión.
+      await api(nuevo ? 'POST' : 'PATCH', nuevo ? { ...cambios, costo: 0, precio_venta: 0, stock: 0, activo: false, mostrar_en_mercadito: false, pendiente_aprobacion: true } : { id: p.id, ...cambios });
       // El nombre del grupo es el de su cabeza: las demás opciones lo siguen.
       if (!nuevo && p.grupo_id == null && cambios.nombre) {
         for (const h of productos) if (h.grupo_id === p.id) await api('PATCH', { id: h.id, nombre: nombreCompleto(d.titulo.trim(), h.variante) });

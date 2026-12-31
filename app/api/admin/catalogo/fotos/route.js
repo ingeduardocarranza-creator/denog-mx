@@ -5,7 +5,7 @@ import { buscarFotos, guardarFoto, leerFotoPropia } from '@/lib/catalogo/fotos'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
-export const maxDuration = 60
+export const maxDuration = 120
 
 // Busca las fotos que le faltan a un artículo para completar 3.
 //   { codigo, nombre, tiene: [url, …] } → { ok, fotos: [url, …] }

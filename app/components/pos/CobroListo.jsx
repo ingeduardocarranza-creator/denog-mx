@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { Check, Volume2, VolumeX } from 'lucide-react';
-import { guardarSonido, sonarCobro, sonidoEncendido } from '../../../lib/pos/sonidoCobro';
+import { useEffect, useRef } from 'react';
+import { Check } from 'lucide-react';
+import { sonarCobro } from '../../../lib/pos/sonidoCobro';
 import { money } from './VentanaCobro';
 
 const contar = (lista) => lista.reduce((n, x) => n + (Number(x.cantidad) || 1), 0);
@@ -47,7 +47,6 @@ const Dato = ({ nombre, children }) => <div className="pv-listo-dato"><span>{nom
 // Pantalla al completar un cobro: el botón crece como gota de cristal hasta
 // llenarla. No se cierra sola, para que el cambio siga a la vista.
 export default function CobroListo({ venta, envio, puedeEnviar, onEnviar, onSiguiente }) {
-  const [sonido, setSonido] = useState(sonidoEncendido);
   const boton = useRef(null);
 
   useEffect(() => {
@@ -60,7 +59,6 @@ export default function CobroListo({ venta, envio, puedeEnviar, onEnviar, onSigu
     return () => { clearTimeout(t); document.body.style.overflow = antes; };
   }, []);
 
-  const cambiarSonido = () => { guardarSonido(!sonido); setSonido(!sonido); };
   const { encargo, nombre, total, pagos, recibido, piezas, seQuedan, desde } = venta;
   const titulo = !encargo ? 'Compra completa' : seQuedan > 0 ? 'Entrega parcial' : 'Entrega completa';
   const letreroTicket = !nombre ? 'Venta sin cliente: no se envía ticket'
@@ -71,9 +69,6 @@ export default function CobroListo({ venta, envio, puedeEnviar, onEnviar, onSigu
   return (
     <div className="pv-velo pv-listo" role="dialog" aria-modal="true" aria-label={titulo}
       style={desde ? { '--x': `${desde.x}px`, '--y': `${desde.y}px` } : undefined}>
-      <button type="button" className="pv-claro pv-listo-sonido" aria-pressed={sonido} onClick={cambiarSonido}>
-        {sonido ? <Volume2 size={18} aria-hidden /> : <VolumeX size={18} aria-hidden />} {sonido ? 'Con sonido' : 'Sin sonido'}
-      </button>
       <div className="pv-listo-marco">
         <div className="pv-listo-arte" aria-hidden="true">
           <i className="pv-listo-onda" /><i className="pv-listo-onda dos" />

@@ -368,7 +368,7 @@ export default function Anticipos() {
         )}
 
         {pestana === 'apartados' && (
-          <PestanaApartados clienteInicial={clienteInicial} apartados={apartados} bandeja={bandeja}
+          <PestanaApartados clienteInicial={clienteInicial} onError={t => notificar('error', t)} apartados={apartados} bandeja={bandeja}
             onGuardar={guardarApartado}
             onCancelar={p => { setCancelando(p); setMotivo('') }}
             onDescartar={descartarComprobante} />

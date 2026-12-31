@@ -1,5 +1,7 @@
 'use client'
 import { useState, useMemo, useEffect, useRef } from 'react'
+import { Clock, ShoppingBag } from 'lucide-react'
+import HistorialApartados from './HistorialApartados'
 import ProductoFoto from '@/app/components/pos/ProductoFoto'
 import { diasApartado, venceAviso, DIAS_PARA_LIBERAR } from '@/lib/pos/apartadosUtils'
 import {
@@ -11,7 +13,9 @@ import {
 // Pedidos (lista alfabética a la izquierda, comprobantes a la derecha), pero
 // sin entrega: el dinero se liga a cada artículo. Apartar, quitar y liberar
 // siguen en su sección, /admin/apartados.
-export default function PestanaApartados({ clienteInicial, apartados, bandeja, onGuardar, onCancelar, onDescartar }) {
+export default function PestanaApartados({ clienteInicial, onError, apartados, bandeja, onGuardar, onCancelar, onDescartar }) {
+  const [historial, setHistorial] = useState(null)
+  const [verHistorial, setVerHistorial] = useState(false)
   const [busqueda, setBusqueda] = useState('')
   const [filtro, setFiltro] = useState('todos')
   const [abierto, setAbierto] = useState(clienteInicial || null)
@@ -60,10 +64,23 @@ export default function PestanaApartados({ clienteInicial, apartados, bandeja, o
     return !q || [b.cliente_sugerido?.nombre, b.nombre_whatsapp, b.telefono_whatsapp].some(t => String(t || '').toLowerCase().includes(q))
   }).sort((a, b) => ids.has(b.cliente_sugerido?.id) - ids.has(a.cliente_sugerido?.id))
 
+  // Se pide cada vez que se abre: así trae lo que se acaba de entregar.
+  const abrirHistorial = async () => {
+    setVerHistorial(true)
+    const r = await fetch('/api/apartados?historial=1').then(r => r.json()).catch(() => ({ ok: false }))
+    if (r.ok) setHistorial(r.apartados)
+    else { setVerHistorial(false); onError(r.mensaje || 'No se pudo cargar el historial') }
+  }
+
   if (!apartados) return <div style={{ ...card, padding: 34, textAlign: 'center', color: 'var(--w60)', fontSize: 13 }}>Cargando…</div>
 
   return (
     <div className="contenido-pestana">
+      <div className="vista-apartados" role="group" aria-label="Qué ver">
+        <button type="button" aria-pressed={!verHistorial} onClick={() => setVerHistorial(false)}><ShoppingBag size={17} aria-hidden /> Vigentes</button>
+        <button type="button" aria-pressed={verHistorial} onClick={abrirHistorial}><Clock size={17} aria-hidden /> Historial</button>
+      </div>
+      {verHistorial ? <HistorialApartados lista={historial} /> : <>
       <div style={{ ...card, marginBottom: 16, overflow: 'hidden' }}>
         <div className="cifras">
           <Cifra etiqueta="Clientes" valor={roster.length} />
@@ -122,6 +139,7 @@ export default function PestanaApartados({ clienteInicial, apartados, bandeja, o
               onGuardar={onGuardar} onDescartar={() => onDescartar(b.id)} />
           )} />
       </div>
+      </>}
     </div>
   )
 }

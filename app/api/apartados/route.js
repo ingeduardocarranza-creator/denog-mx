@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { traerTodo } from '@/lib/traerTodo'
 import { requerirStaff, requerirAdmin } from '@/lib/auth/session'
 import { supabaseConSesion } from '@/lib/auth/supabaseConSesion'
 import {
@@ -21,6 +22,7 @@ const CAMPOS = 'id, cliente_id, producto_id, nombre_producto, categoria, cantida
 
 // GET /api/apartados?cliente_id=…        → apartados del cliente (por defecto solo los que siguen apartados)
 // GET /api/apartados?cliente_id=…&todos=1 → con entregados y liberados
+// GET /api/apartados?historial=1          → entregados y liberados de todos los clientes (solo admin)
 // GET /api/apartados?resumen=1            → todos los apartados vivos, con nombre de cliente y aviso de 30 días
 export async function GET(req) {
   const sesion = requerirStaff(req)
@@ -29,6 +31,11 @@ export async function GET(req) {
   const { searchParams } = new URL(req.url)
   const clienteId = searchParams.get('cliente_id')
   const todos = searchParams.get('todos') === '1'
+  if (searchParams.get('historial') === '1') {
+    // Trae a todos los clientes con su dinero: solo admin.
+    if (!requerirAdmin(req)) return NextResponse.json({ ok: false, mensaje: 'Solo admin' }, { status: 403 })
+    return historial(supabase)
+  }
 
   let q = supabase.from('apartados_tienda').select(CAMPOS + ', clientes!apartados_tienda_cliente_id_fkey(nombre), productos_tienda!apartados_tienda_producto_id_fkey(imagen_url)').order('creado_en', { ascending: true })
   if (clienteId) q = q.eq('cliente_id', clienteId)
@@ -51,6 +58,34 @@ export async function GET(req) {
     anticipos: pagos.filter(p => p.apartado_id === a.id),
   }))
   return NextResponse.json({ ok: true, apartados: lista, dias_para_liberar: DIAS_PARA_LIBERAR })
+}
+
+// Lo que ya se entregó o regresó a la tienda, con cada pago y su método. Se
+// lee paginado y con los ids por lotes: crece siempre y nunca debe cortarse.
+async function historial(supabase) {
+  try {
+    const apartados = await traerTodo((a, b) => supabase.from('apartados_tienda')
+      .select('id, cliente_id, nombre_producto, categoria, cantidad, precio_unitario, estado, creado_en, entregado_en, liberado_en, clientes!apartados_tienda_cliente_id_fkey(nombre), productos_tienda!apartados_tienda_producto_id_fkey(imagen_url)')
+      .in('estado', ['entregado', 'liberado']).order('creado_en').order('id').range(a, b))
+    const porApartado = {}
+    for (let i = 0; i < apartados.length; i += 100) {
+      const ids = apartados.slice(i, i + 100).map(a => a.id)
+      const pagos = await traerTodo((a, b) => supabase.from('pagos')
+        .select('id, apartado_id, monto, metodo, tipo, creado_en')
+        .neq('tipo', 'Envío').in('apartado_id', ids).order('creado_en').order('id').range(a, b))
+      for (const p of pagos) (porApartado[p.apartado_id] ||= []).push(p)
+    }
+    return NextResponse.json({ ok: true, apartados: apartados.map(({ clientes, productos_tienda, ...a }) => {
+      const anticipos = porApartado[a.id] || []
+      return {
+        ...a, cliente_nombre: clientes?.nombre || '', imagen_url: productos_tienda?.imagen_url || null,
+        total: totalApartado(a), anticipado: anticipadoApartado(a, anticipos), anticipos,
+      }
+    }) })
+  } catch (e) {
+    console.error('[apartados historial]', e?.message)
+    return NextResponse.json({ ok: false, mensaje: 'No se pudo cargar el historial' })
+  }
 }
 
 export async function POST(req) {
@@ -95,7 +130,7 @@ export async function POST(req) {
 
   // ── Anticipo de tienda: dinero que el cliente deja por un artículo ───────
   if (accion === 'anticipo') {
-    const { apartado_id, metodo } = body
+    const { apartado_id, metodo, pendiente_id, creado_en, confirmar_duplicado } = body
     const monto = Number(body.monto)
     if (!apartado_id || !(monto > 0)) return NextResponse.json({ ok: false, mensaje: 'Faltan el artículo o el monto' })
     if (!METODOS.includes(metodo)) return NextResponse.json({ ok: false, mensaje: 'Elige cómo pagó' })
@@ -104,17 +139,36 @@ export async function POST(req) {
     if (!a) return NextResponse.json({ ok: false, mensaje: 'El artículo no existe' })
     if (a.estado !== 'apartado') return NextResponse.json({ ok: false, mensaje: `Este artículo ya está ${a.estado}` })
 
-    const { data: previos } = await supabase.from('pagos').select('apartado_id, monto').neq('tipo', 'Envío').eq('apartado_id', apartado_id)
+    const { data: previos } = await supabase.from('pagos').select('apartado_id, monto, creado_en').neq('tipo', 'Envío').eq('apartado_id', apartado_id)
     const ya = anticipadoApartado(a, previos || [])
     const total = totalApartado(a)
     if (ya + monto > total + 0.01) {
       return NextResponse.json({ ok: false, mensaje: `El anticipo pasa del total del artículo. Todavía faltan $${(total - ya).toLocaleString('es-MX')}.` })
     }
+    // `confirmar_duplicado` solo lo manda Anticipos (false y luego true). Las
+    // demás pantallas no lo mandan y siguen igual que siempre.
+    if (confirmar_duplicado === false) {
+      const dia = String(creado_en || horaLocal()).slice(0, 10)
+      if ((previos || []).some(p => Number(p.monto) === monto && String(p.creado_en).slice(0, 10) === dia)) {
+        return NextResponse.json({
+          ok: false, requiere_confirmacion: true,
+          mensaje: `Este artículo ya tiene un anticipo de $${monto.toLocaleString('es-MX')} el mismo día. Confirma si de verdad son dos abonos distintos.`,
+        })
+      }
+    }
     const { data, error } = await supabase.from('pagos').insert({
       cliente_id: a.cliente_id, entrega_id: null, apartado_id: a.id,
       monto, metodo, tipo: TIPO_ANTICIPO_TIENDA, vendedor_id: sesion.id,
+      ...(pendiente_id ? { pendiente_id } : {}), ...(creado_en ? { creado_en } : {}),
     }).select('id').single()
     if (error) return NextResponse.json({ ok: false, mensaje: error.message })
+    // Si nace de un comprobante de WhatsApp, se cierra aquí mismo (igual que
+    // en /api/anticipos): nunca son dos acciones separadas.
+    if (pendiente_id) {
+      await supabase.from('pendientes')
+        .update({ estado: 'resuelto', resuelto_por: sesion.id, resuelto_en: new Date().toISOString() })
+        .eq('id', pendiente_id)
+    }
     return NextResponse.json({ ok: true, id: data.id })
   }
 

@@ -1,0 +1,33 @@
+.vista-apartados { display: inline-flex; gap: 6px; padding: 5px; margin-bottom: 16px; border-radius: 14px; background: var(--w05); border: 1px solid var(--w07); }
+.vista-apartados button { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 18px; border-radius: 10px; border: 1px solid transparent; background: transparent; font-size: 14px; font-weight: 700; color: var(--w60); cursor: pointer; }
+.vista-apartados button[aria-pressed='true'] { background: var(--sup); color: var(--marca-t); border-color: rgba(193,85,58,0.45); box-shadow: 0 2px 8px rgba(42,33,24,0.08); }
+.ha-barra { display: flex; flex-wrap: wrap; gap: 10px; }
+.ha-filtros { display: flex; gap: 7px; }
+.ha-filtros button { min-height: 42px; padding: 0 15px; border-radius: 10px; border: 1px solid var(--w09); background: var(--sup); font-size: 13.5px; font-weight: 700; color: var(--w60); cursor: pointer; }
+.ha-filtros button[aria-pressed='true'] { color: #fff; border-color: transparent; background: linear-gradient(165deg, #c1553a, #98391f); }
+.ha h3 { margin: 22px 0 10px; font-size: 17px; font-weight: 800; color: var(--tinta); }
+.ha h3::first-letter { text-transform: uppercase; }
+.ha-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 470px), 1fr)); gap: 14px; align-items: start; }
+.ha-item { overflow: hidden; }
+.ha-cab { display: flex; align-items: center; gap: 13px; padding: 14px 16px; }
+.ha-texto { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.35; color: var(--w60); overflow-wrap: anywhere; }
+.ha-texto strong { display: block; font-size: 16px; font-weight: 800; color: var(--tinta); }
+.ha-estado { flex: none; padding: 7px 13px; border-radius: 12px; text-align: center; font-size: 12.5px; font-weight: 700; background: rgba(11,110,79,0.12); color: #0b6e4f; }
+.ha-estado[data-estado='liberado'] { background: var(--ambar-suave); color: var(--ambar); }
+.ha-estado b { display: block; font-size: 13px; font-weight: 800; }
+.ha-pagos { padding: 4px 16px 13px; border-top: 1px solid var(--w07); font-size: 14px; color: var(--tinta); }
+.ha-pago { display: grid; grid-template-columns: 98px 84px 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--w06); }
+.ha-pago > span:first-child, .ha-apartado { color: var(--w60); }
+.ha-pago b, .ha-total b { font-variant-numeric: tabular-nums; }
+.ha-metodo { justify-self: start; padding: 3px 11px; border-radius: 99px; font-size: 12.5px; font-weight: 700; background: rgba(193,85,58,0.11); color: var(--marca-t); }
+.ha-total { display: flex; justify-content: space-between; padding-top: 10px; font-weight: 800; }
+.ha-total b { font-size: 17px; }
+@media (max-width: 640px) {
+  .vista-apartados { display: flex; }
+  .vista-apartados button { flex: 1; justify-content: center; }
+  .ha-filtros { width: 100%; }
+  .ha-filtros button { flex: 1; padding: 0 6px; }
+  .ha-cab { flex-wrap: wrap; }
+  .ha-estado { width: 100%; display: flex; justify-content: center; gap: 6px; }
+  .ha-pago { grid-template-columns: 86px 70px 1fr auto; gap: 7px; font-size: 13px; }
+}

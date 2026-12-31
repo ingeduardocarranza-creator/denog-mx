@@ -81,8 +81,27 @@ export async function POST(req) {
       activo: false, mostrar_en_mercadito: false, pendiente_aprobacion: true,
     })
   }
+  // La bitácora solo anota cambios, no altas. Para que quede registrado cuántas
+  // piezas entraron, cuándo y a qué costo, el artículo nace en 0 y enseguida se
+  // le ponen sus piezas. De ahí salen las compras del Análisis.
+  const piezas = Number(datos.stock) || 0
+  if (piezas > 0) datos.stock = 0
   const { data, error } = await supabase.from('productos_tienda').insert([datos]).select('id').single()
   if (error) return NextResponse.json({ ok: false, mensaje: error.message })
+  if (piezas > 0) {
+    const { error: e2 } = await supabase.from('productos_tienda').update({ stock: piezas }).eq('id', data.id)
+    if (e2) {
+      // No se deja un artículo a medias: se quita el que se acaba de crear.
+      await supabase.from('productos_tienda').delete().eq('id', data.id)
+      return NextResponse.json({ ok: false, mensaje: e2.message })
+    }
+    // Al recibir piezas, la base lo publica en el Mercadito. Si se pidió que
+    // no saliera, se respeta.
+    if (datos.mostrar_en_mercadito === false && !datos.pendiente_aprobacion) {
+      const { error: e3 } = await supabase.from('productos_tienda').update({ mostrar_en_mercadito: false }).eq('id', data.id)
+      if (e3) return NextResponse.json({ ok: false, mensaje: `Se guardó, pero salió en el Mercadito: ${e3.message}` })
+    }
+  }
   return NextResponse.json({ ok: true, id: data.id })
 }
 
@@ -158,6 +177,27 @@ export async function PATCH(req) {
   }
 
   if (!id) return NextResponse.json({ ok: false, mensaje: 'id requerido' })
+
+  // Llegaron más piezas de algo que ya existe: se suman a las que haya en ese
+  // momento, no a las que la pantalla cree que hay (pudo venderse una mientras).
+  if (rest.accion === 'sumar') {
+    if (!esAdmin) return NextResponse.json({ ok: false, mensaje: 'Solo el admin puede sumar piezas' }, { status: 403 })
+    const n = Math.round(Number(rest.piezas) || 0)
+    if (n < 1) return NextResponse.json({ ok: false, mensaje: 'Di cuántas piezas llegaron' })
+    const extra = Object.fromEntries(['costo', 'costo_usd', 'costo_tipo_cambio', 'costo_impuesto_pct', 'precio_venta', 'activo'].filter(k => k in rest).map(k => [k, rest[k]]))
+    for (let i = 0; i < 4; i++) {
+      const { data: hoy, error: e1 } = await supabase.from('productos_tienda').select('stock').eq('id', id).single()
+      if (e1) return NextResponse.json({ ok: false, mensaje: e1.message })
+      const nuevo = (Number(hoy.stock) || 0) + n
+      let q = supabase.from('productos_tienda').update({ ...extra, stock: nuevo }).eq('id', id)
+      q = hoy.stock == null ? q.is('stock', null) : q.eq('stock', hoy.stock)
+      const { data: hecho, error: e2 } = await q.select('id')
+      if (e2) return NextResponse.json({ ok: false, mensaje: e2.message })
+      if (hecho.length) return NextResponse.json({ ok: true, stock: nuevo })
+    }
+    return NextResponse.json({ ok: false, mensaje: 'Alguien más está moviendo este artículo. Intenta otra vez.' })
+  }
+
   const datos = Object.fromEntries((esAdmin ? CAMPOS_PERMITIDOS : CAMPOS_COLABORADOR).filter(k => k in rest).map(k => [k, rest[k]]))
   if (Object.keys(datos).length === 0) return NextResponse.json({ ok: false, mensaje: 'Nada que cambiar' })
   const { error } = await supabase.from('productos_tienda').update(datos).eq('id', id)

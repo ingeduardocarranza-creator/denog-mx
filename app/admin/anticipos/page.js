@@ -6,6 +6,7 @@ import {
   Cifra, BarraDinero, BarraEstados, Bandeja, Modal, Renglon, Comprobante,
 } from './piezas'
 import PestanaApartados from './PestanaApartados'
+import SelectorEntrega from './SelectorEntrega'
 import { RepartoCtx } from './Reparto'
 
 // ---------------------------------------------------------------------------
@@ -341,11 +342,6 @@ export default function Anticipos() {
               {pestana === 'pedidos' ? 'Elige la entrega y ve abonando en orden alfabético' : 'Artículos de tienda que el cliente va pagando. No dependen de una entrega'}
             </div>
           </div>
-          {pestana === 'pedidos' && entregaActual && (
-            <div style={{ color: tenue, fontSize: 12 }}>
-              Entrega <span style={{ color: 'var(--marca-t)', fontWeight: 700 }}>{fechaEntrega(entregaActual.fecha_entrega)}</span>
-            </div>
-          )}
         </div>
 
         {/* ── Pestañas ───────────────────────────────────────────────── */}
@@ -380,24 +376,8 @@ export default function Anticipos() {
 
         {pestana === 'pedidos' && <div className="contenido-pestana">
         {/* ── Selector de entrega ────────────────────────────────────── */}
-        <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginBottom: 16 }}>
-          {entregas.map(e => {
-            const activa = entregaId === e.id
-            return (
-              <button key={e.id} onClick={() => { setEntregaId(e.id); setAbierto(null); setFiltro('todos'); setBusqueda('') }}
-                style={{
-                  padding: '9px 15px', borderRadius: 11, cursor: 'pointer', fontSize: 12,
-                  fontWeight: activa ? 700 : 500, letterSpacing: 0.2, transition: 'all .15s',
-                  border: `1px solid ${activa ? 'rgba(193,85,58,0.65)' : 'var(--w09)'}`,
-                  background: activa ? 'rgba(193,85,58,0.22)' : 'var(--w025)',
-                  color: activa ? 'var(--marca-t)' : 'var(--w50)',
-                  boxShadow: activa ? '0 0 0 3px rgba(193,85,58,0.10)' : 'none',
-                }}>
-                {fechaEntrega(e.fecha_entrega)}
-              </button>
-            )
-          })}
-        </div>
+        <SelectorEntrega entregas={entregas} entregaId={entregaId}
+          onElegir={id => { setEntregaId(id); setAbierto(null); setFiltro('todos'); setBusqueda('') }} />
 
         {/* ── Panel de cuadre ────────────────────────────────────────── */}
         {c && (

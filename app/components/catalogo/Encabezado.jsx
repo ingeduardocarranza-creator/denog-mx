@@ -11,7 +11,7 @@ export const PESTANAS = [
   ['analisis', 'Análisis'],
 ];
 
-export default function Encabezado({ tab, cuenta, onTab, onAgregar }) {
+export default function Encabezado({ pestanas = PESTANAS, tab, cuenta, onTab, onAgregar }) {
   // La gota terracota se desliza a la pestaña elegida. En el celular las
   // pestañas van en dos renglones, por eso se mide también el alto.
   const tabs = useRef(null);
@@ -32,12 +32,12 @@ export default function Encabezado({ tab, cuenta, onTab, onAgregar }) {
       <div className="pv-cab-titulo">
         <div key={tab} className="pv-titulo">
           <p className="pv-suave" style={{ fontSize: 14, fontWeight: 600 }}>Catálogo · estás en</p>
-          <h1>{tab === 'aprobar' ? 'Pendientes' : PESTANAS.find((t) => t[0] === tab)[1]}</h1>
+          <h1>{tab === 'aprobar' ? 'Pendientes' : pestanas.find((t) => t[0] === tab)[1]}</h1>
         </div>
       </div>
       <nav className="pv-vidrio pv-tabs" aria-label="Secciones del catálogo" ref={tabs}>
         <span className="pv-gota ct-gota" ref={gota} aria-hidden />
-        {PESTANAS.map(([k, n]) => (
+        {pestanas.map(([k, n]) => (
           <button key={k} type="button" className="pv-tab" data-tab={k} aria-pressed={tab === k} onClick={() => onTab(k)}>
             {n}{k in cuenta && <i>{cuenta[k]}</i>}
           </button>

@@ -3,7 +3,7 @@ import dns from 'node:dns/promises'
 import net from 'node:net'
 import sharp from 'sharp'
 import { NextResponse } from 'next/server'
-import { requerirAdmin } from '@/lib/auth/session'
+import { requerirStaff } from '@/lib/auth/session'
 import { supabaseConSesion } from '@/lib/auth/supabaseConSesion'
 
 export const runtime = 'nodejs'
@@ -17,9 +17,10 @@ const MODELO = process.env.CATALOGO_MODELO || 'claude-opus-5-6'
 //   { codigo }     → lo busca en UPCitemdb (gratis, 100 al día) y, si no está o
 //                    ya se acabó la cuota, Claude lo busca en internet.
 //   { imagen_url } → Claude lee la foto (de nuestro almacenamiento).
-// No guarda el artículo: solo propone, y Lalo revisa antes de guardar.
+// No guarda el artículo: solo propone, y quien registra revisa antes de guardar.
+// También lo usa el colaborador; no regresa costos ni precios.
 export async function POST(req) {
-  const sesion = requerirAdmin(req)
+  const sesion = requerirStaff(req)
   if (!sesion) return NextResponse.json({ ok: false, mensaje: 'No autorizado' }, { status: 401 })
   const supabase = supabaseConSesion(sesion)
   const { codigo, imagen_url } = await req.json().catch(() => ({}))

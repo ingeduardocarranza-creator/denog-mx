@@ -8,9 +8,9 @@ import { Check, Loader2, Plus, ScanBarcode, X } from 'lucide-react';
 import CamaraLector from '@/app/components/CamaraLector';
 import { FotoGrande } from '@/app/components/pos/ProductoFoto';
 import { nombreCompleto, tituloDe } from '@/lib/mercadito/variantes';
-import { api, subirArchivo } from '@/lib/catalogo/api';
+import { api, masFotos, subirArchivo } from '@/lib/catalogo/api';
 import { codigoNuevo, mismoCodigo } from '@/lib/catalogo/costo';
-import { BotonArchivo, Categoria, Cerrar, Ventana } from './Piezas';
+import { BotonArchivo, BotonMasFotos, Categoria, Cerrar, Ventana } from './Piezas';
 
 const borrador = (p, codigo = '') => ({
   titulo: p ? tituloDe(p) : '', categoria: p?.categoria || '', codigo: p?.codigo_barras || codigo,
@@ -28,6 +28,7 @@ export default function FichaColaborador({ p, textoInicial = '', productos, cate
   const [subiendo, setSubiendo] = useState('');
   const [buscando, setBuscando] = useState('');
   const [nota, setNota] = useState(null);
+  const [conFotos, setConFotos] = useState(false);  // buscando las fotos que faltan
   const [ya, setYa] = useState(null);
   const [camara, setCamara] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -46,6 +47,19 @@ export default function FichaColaborador({ p, textoInicial = '', productos, cate
     seguir();
   };
 
+  const sumarFotos = (l) => setD((x) => {
+    const f = [...new Set([x.imagen, ...x.galeria, ...l].filter(Boolean))].slice(0, 3);
+    return { ...x, imagen: x.imagen || f[0] || '', galeria: f.filter((u) => u !== (x.imagen || f[0])) };
+  });
+  const completarFotos = async (codigo, r) => {
+    setConFotos(true);
+    try {
+      const l = await masFotos({ codigo, nombre: r.nombre, tiene: r.foto ? [r.foto] : [] });
+      if (mismoCodigo(actual.current.codigo, codigo)) sumarFotos(l);
+    } catch { /* Si fallan, se ponen a mano. */ }
+    setConFotos(false);
+  };
+
   // Llena solo lo que siga vacío: nunca pisa lo que ya se escribió.
   const llenar = async (cuerpo, de) => {
     setBuscando(de);
@@ -56,6 +70,7 @@ export default function FichaColaborador({ p, textoInicial = '', productos, cate
       if (r.encontrado) {
         setD((x) => ({ ...x, titulo: x.titulo.trim() ? x.titulo : r.nombre, categoria: x.categoria || r.categoria, descripcion: x.descripcion.trim() ? x.descripcion : r.descripcion, imagen: x.imagen || r.foto || '' }));
         setNota({ bien: true, texto: `Se llenó con ${de}. Revísalo.` });
+        if (cuerpo.codigo) completarFotos(cuerpo.codigo, r);
       } else setNota({ texto: r.aviso || (de === 'el código' ? 'Ese código no se encontró. Ponle una foto y se llena con ella, o escríbelo.' : 'No se alcanzó a reconocer en la foto. Escríbelo a mano.') });
     } catch (e) { setNota({ texto: e.message }); } finally { setBuscando(''); }
   };
@@ -139,6 +154,8 @@ export default function FichaColaborador({ p, textoInicial = '', productos, cate
             {d.galeria.map((u, i) => <div key={u}><img src={u} alt={`Foto ${i + 2}`} onClick={() => setGrande({ url: u, descripcion: d.titulo })} /><button type="button" aria-label={`Quitar foto ${i + 2}`} onClick={() => pon('galeria')(d.galeria.filter((x) => x !== u))}><X size={16} aria-hidden /></button></div>)}
             {d.galeria.length < 2 && <BotonArchivo varios className="ct-vacia" disabled={!!subiendo} onArchivos={subir('extra', 'mercadito', (u) => setD((x) => (x.galeria.length < 2 ? { ...x, galeria: [...x.galeria, u] } : x)))}><Plus size={20} aria-hidden />{subiendo === 'extra' ? 'Subiendo…' : 'Agregar'}</BotonArchivo>}
           </div>
+          {conFotos ? <p className="ct-masfotos" role="status"><Loader2 size={16} className="ct-gira" aria-hidden />Buscando más fotos, tarda hasta un minuto…</p>
+            : <BotonMasFotos codigo={d.codigo} nombre={d.titulo} fotos={[d.imagen, ...d.galeria].filter(Boolean)} onFotos={sumarFotos} />}
         </div>
         <label className="ct-ec">Nombre<textarea rows={2} placeholder="Ej. Termo Stanley 40 oz rosa" {...campo('titulo')} /></label>
         <Categoria valor={d.categoria} categorias={categorias} onCambiar={pon('categoria')} />

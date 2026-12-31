@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, Check, Loader2, ScanBarcode, Smartphone, X } from 'lucide-react';
 import CamaraLector from '@/app/components/CamaraLector';
-import { api, subirArchivo } from '@/lib/catalogo/api';
+import { api, masFotos, subirArchivo } from '@/lib/catalogo/api';
 import { codigoNuevo, costoDeUsd, impuestoDeCategoria, mismoCodigo, pesos, piezas, precioSugerido, redondo } from '@/lib/catalogo/costo';
 import { BotonArchivo, Categoria, Cerrar, Foto, Impuestos, Moneda, Paso, Ventana } from './Piezas';
 
@@ -25,12 +25,14 @@ export default function Alta({ productos, categorias, tcActual, multiplicador, c
   const [buscando, setBuscando] = useState('');      // qué se está buscando
   const [nota, setNota] = useState(null);            // { bien, texto }
   const [subiendo, setSubiendo] = useState(0);
+  const [conFotosDe, setConFotosDe] = useState(0);   // turno al que se le están buscando fotos
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
   const [tanda, setTanda] = useState([]);
   const [camara, setCamara] = useState(false);
   const [celular, setCelular] = useState(null);      // { t, qr }
   const turno = useRef(0);                           // para ignorar respuestas de un artículo anterior
+  const guardados = useRef({});                      // turno → { id, fotos } de lo que se guardó antes de que llegaran sus fotos
   const escaner = useRef(null);
   const montoRef = useRef(null);
   const tocados = useRef(new Set());                 // lo que Lalo ya escribió no se pisa
@@ -51,6 +53,25 @@ export default function Alta({ productos, categorias, tcActual, multiplicador, c
   };
   const otro = () => { empezar(); setPaso('espera'); setCodigo(''); setTimeout(() => escaner.current?.focus(), 30); };
 
+  // Completa 3 fotos sin detener el registro. Si el artículo se guarda antes de
+  // que lleguen, se le agregan ya guardado y se avisa en la tanda.
+  const completarFotos = useCallback(async (codigo, nombre, tiene, mio) => {
+    setConFotosDe(mio);
+    try {
+      const nuevas = await masFotos({ codigo, nombre, tiene });
+      const g = guardados.current[mio];
+      if (g && nuevas.length) {
+        const fotos = [...new Set([...g.fotos, ...nuevas])].slice(0, 3);
+        if (fotos.length > g.fotos.length) {
+          await api('PATCH', { id: g.id, imagen_url: fotos[0], galeria: fotos.slice(1) });
+          setTanda((t) => t.map((x) => (x.id === g.id ? { ...x, foto: fotos[0], texto: `${x.texto} · llegaron ${fotos.length - g.fotos.length} fotos, revísalas` } : x)));
+          onCambio();
+        }
+      } else if (!g && turno.current === mio) setA((x) => ({ ...x, fotos: [...new Set([...x.fotos, ...nuevas])].slice(0, 3) }));
+    } catch { /* Las fotos extra son un plus: si fallan, se ponen a mano. */ }
+    setConFotosDe((x) => (x === mio ? 0 : x));
+  }, [onCambio]);
+
   const llenar = useCallback(async (cuerpo, de, mio) => {
     setBuscando(de);
     try {
@@ -65,12 +86,13 @@ export default function Alta({ productos, categorias, tcActual, multiplicador, c
           fotos: r.foto && !x.fotos.length ? [r.foto] : x.fotos,
         }));
         setNota({ bien: true, texto: `Se llenó con ${de}. Revísalo.` });
+        if (cuerpo.codigo) completarFotos(cuerpo.codigo, r.nombre, r.foto ? [r.foto] : [], mio);
       } else setNota({ bien: false, texto: r.aviso || (de === 'el código' ? 'Ese código no se encontró. Tómale una foto y se llena con ella, o escríbelo.' : 'No se alcanzó a reconocer en la foto. Escríbelo a mano.') });
     } catch (e) {
       if (turno.current === mio) setNota({ bien: false, texto: e.message });
     }
     if (turno.current === mio) setBuscando('');
-  }, []);
+  }, [completarFotos]);
 
   const buscar = (texto) => {
     const t = String(texto || '').trim();
@@ -175,6 +197,7 @@ export default function Alta({ productos, categorias, tcActual, multiplicador, c
         costo, costo_usd: enUsd ? Number(a.monto) : null, costo_tipo_cambio: enUsd ? Number(compra.tc) : null, costo_impuesto_pct: enUsd ? Number(pct) || 0 : null,
         precio_venta: precio, stock: a.piezas, activo: true, mostrar_en_mercadito: !despues, pendiente_aprobacion: !!despues,
       });
+      guardados.current[turno.current] = { id: r.id, fotos: a.fotos };
       setTanda((t) => [{ id: r.id, foto: a.fotos[0], nombre: a.nombre.trim(), texto: despues ? 'En Pendientes de aprobar' : `${pesos(precio)} · ${piezas(a.piezas)}` }, ...t]);
       onCambio();
       otro();
@@ -257,6 +280,7 @@ export default function Alta({ productos, categorias, tcActual, multiplicador, c
                     <Categoria valor={a.categoria} categorias={categorias} onCambiar={(v) => pon('categoria', v)} />
                   </div>
                 </div>
+                {conFotosDe > 0 && a.fotos.length < 3 && <p className="ct-masfotos" role="status"><Loader2 size={16} className="ct-gira" aria-hidden />Buscando más fotos. Puedes guardar sin esperar.</p>}
                 {a.fotos.length > 0 && <div className="ct-minis">{a.fotos.map((u) => <span key={u}><img src={u} alt="" /><button type="button" aria-label="Quitar esta foto" onClick={() => setA((x) => ({ ...x, fotos: x.fotos.filter((y) => y !== u) }))}><X size={14} aria-hidden /></button></span>)}</div>}
                 <div className="ct-tres">
                   {monto}

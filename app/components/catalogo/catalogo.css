@@ -417,3 +417,4 @@
   .ct .pv-tabs .pv-tab { padding: 0 6px; gap: 4px; font-size: 12.5px; letter-spacing: -.2px; min-width: 0; }
 }
 .ct-tar .ct-aviso.ct-g { background: #efe9e2; }
+.ct-masfotos { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14px; font-weight: 600; color: var(--pv-suave); }

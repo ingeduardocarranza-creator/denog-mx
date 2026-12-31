@@ -6,7 +6,7 @@ import { FotoGrande } from '@/app/components/pos/ProductoFoto';
 import { nombreCompleto, tituloDe } from '@/lib/mercadito/variantes';
 import { api, subirArchivo } from '@/lib/catalogo/api';
 import { codigoNuevo, costoDeUsd, cotizacionDe, mismoCodigo, pesos, piezas, redondo } from '@/lib/catalogo/costo';
-import { BotonArchivo, Categoria, Cerrar, Foto, Impuestos, Interruptor, Moneda, Paso, Ventana } from './Piezas';
+import { BotonArchivo, BotonMasFotos, Categoria, Cerrar, Foto, Impuestos, Interruptor, Moneda, Paso, Ventana } from './Piezas';
 
 const ETIQUETAS = {
   stock: 'Piezas', costo: 'Costo', precio_venta: 'Precio', activo: 'A la venta', mostrar_en_mercadito: 'En el Mercadito', nombre: 'Nombre', categoria: 'Categoría',
@@ -160,6 +160,7 @@ export default function Ficha({ p, grupo, productos, categorias, tcActual, propu
           {!hijo && d.galeria.map((u, i) => <div key={u}><img src={u} alt={`Foto ${i + 2}`} onClick={() => setGrande({ url: u, descripcion: d.titulo })} /><button type="button" aria-label={`Quitar foto ${i + 2}`} onClick={() => pon('galeria')(d.galeria.filter((x) => x !== u))}><X size={16} aria-hidden /></button></div>)}
           {!hijo && d.galeria.length < 2 && <BotonArchivo varios className="ct-vacia" disabled={!!subiendo} onArchivos={subir('extra', 'mercadito', (u) => setD((x) => (x.galeria.length < 2 ? { ...x, galeria: [...x.galeria, u] } : x)))}><Plus size={20} aria-hidden />Agregar</BotonArchivo>}
         </div>
+        {!hijo && <BotonMasFotos codigo={d.codigo} nombre={d.titulo} fotos={[d.imagen, ...d.galeria].filter(Boolean)} onFotos={(l) => setD((x) => { const f = [...new Set([x.imagen, ...x.galeria, ...l].filter(Boolean))].slice(0, 3); return { ...x, imagen: x.imagen || f[0] || '', galeria: f.filter((u) => u !== (x.imagen || f[0])) }; })} />}
         {d.video
           ? <div className="ct-video"><video src={d.video} controls muted playsInline /><button type="button" className="ct-liga" onClick={() => pon('video')('')}>Quitar el video</button></div>
           : <BotonArchivo tipo="video/mp4,video/webm" className="pv-claro ct-ancho" disabled={!!subiendo} onArchivos={subir('video', 'videos', pon('video'))}>{subiendo === 'video' ? 'Subiendo el video…' : 'Agregar video para la pantalla de la tienda'}</BotonArchivo>}

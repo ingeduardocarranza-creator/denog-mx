@@ -2,7 +2,8 @@
 
 // Piezas chicas que comparten la vitrina, la ficha, el registro y el análisis.
 import { useEffect, useRef, useState } from 'react';
-import { Camera, X } from 'lucide-react';
+import { Camera, Images, X } from 'lucide-react';
+import { esCodigoReal, masFotos } from '@/lib/catalogo/api';
 import { IMPUESTOS } from '@/lib/catalogo/costo';
 
 export function Foto({ url, children = 'Sin foto' }) {
@@ -94,6 +95,27 @@ export function BotonArchivo({ onArchivos, varios = false, tipo = 'image/*', cla
       <input ref={ref} type="file" accept={tipo} multiple={varios} hidden
         onChange={(e) => { const l = [...e.target.files]; e.target.value = ''; if (l.length) onArchivos(l); }} />
     </>
+  );
+}
+
+// Busca con el código las fotos que faltan para completar 3. La portada que ya
+// tiene se respeta. Lo que llega se revisa antes de guardar.
+export function BotonMasFotos({ codigo, nombre, fotos, onFotos }) {
+  const [estado, setEstado] = useState('');
+  if (!esCodigoReal(codigo) || (fotos.length >= 3 && !estado)) return null;
+  const buscar = async () => {
+    setEstado('buscando');
+    try {
+      const l = await masFotos({ codigo, nombre, tiene: fotos });
+      if (l.length) onFotos(l);
+      setEstado(l.length ? `${l.length === 1 ? 'Llegó 1 foto' : `Llegaron ${l.length} fotos`}. Revísalas y guarda.` : 'No encontré otras fotos distintas de este artículo.');
+    } catch (e) { setEstado(e.message); }
+  };
+  return (
+    <div className="ct-masfotos">
+      {fotos.length < 3 && <button type="button" className="ct-liga ct-magia" disabled={estado === 'buscando'} onClick={buscar}><Images size={17} aria-hidden />{estado === 'buscando' ? 'Buscando fotos, tarda hasta un minuto…' : fotos.length ? 'Buscar más fotos con el código' : 'Buscar fotos con el código'}</button>}
+      {estado && estado !== 'buscando' && <p role="status">{estado}</p>}
+    </div>
   );
 }
 

@@ -32,10 +32,10 @@ button.em-ft { cursor:zoom-in }
 .em-ft img, .em-ft .ct-vacia { width:100%;height:100%;object-fit:cover;display:flex }
 .em-talla, .em-por { padding:4px 12px;border-radius:12px;color:#fff;font-size:20px;line-height:1.35;font-weight:800 }
 .em-talla { background:#2a2118 }
-.em-por { background:#a8402a;font-size:22px;line-height:1.25 }
+/* Amarillo con orilla oscura: se distingue sobre fotos claras, oscuras o rojas. */
+.em-por { background:#ffd21f;color:#2a2118;border:3px solid #2a2118;font-size:30px;line-height:1.15;font-weight:900;box-shadow:0 0 0 3px #fff, 0 6px 16px rgba(42,33,24,.45) }
 .em-ft .em-talla { position:absolute;left:9px;bottom:9px;max-width:calc(100% - 18px) }
-.em-ft .em-talla.corta { max-width:calc(100% - 80px) }
-.em-ft .em-por { position:absolute;right:9px;bottom:9px }
+.em-ft .em-por { position:absolute;left:11px;top:11px }
 .em-ya { position:absolute;right:9px;top:9px;width:42px;height:42px;border-radius:50%;background:#0b6e4f;color:#fff;display:grid;place-items:center;box-shadow:0 5px 14px rgba(11,110,79,.4) }
 .em-tx { display:flex;flex-direction:column;gap:4px;flex:1;padding:6px 6px 10px 13px }
 .em-tx b { font-size:16px;line-height:1.25;font-weight:800;overflow-wrap:anywhere;padding-right:6px }
@@ -49,8 +49,10 @@ button.em-ft { cursor:zoom-in }
 .em-otro svg { flex:none }
 .em-otro.ok { color:#0b6e4f }
 .em-pun { display:flex;gap:6px;padding:3px 7px 0 0 }
-.em-pun i { flex:1;max-width:44px;height:9px;border-radius:9px;background:rgba(193,85,58,.2) }
-.em-pun .si { background:#0b6e4f }
+.em-pun i { flex:1;max-width:44px;height:12px;border-radius:9px;background:#fff;border:2px solid #c1553a }
+.em-pun .si { background:#0b6e4f;border-color:#0b6e4f }
+.em .pv-tab i { background:#98391f;color:#fff }
+.em .pv-tab[aria-pressed=true] i { background:#fff;color:#8f3219 }
 .em-lst { display:flex;align-items:center;justify-content:center;gap:7px;min-height:56px;margin:0 9px 9px;padding:0 6px;border-radius:16px;border:2.5px solid #c1553a;background:#fff;color:#8f3219;font-size:16px;font-weight:800;text-align:center;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none }
 .em-lst svg { flex:none }
 .em-lst[aria-pressed=true] { border-color:transparent;background:linear-gradient(180deg,#178a66,#0a5a41);color:#fff }
@@ -165,7 +167,7 @@ button.em-ft { cursor:zoom-in }
   .em-tx b { font-size:15px }
   .em-lst, .em-sello { margin:0 7px 7px;font-size:15px }
   .em-ft .em-talla { font-size:17px;padding:3px 9px;left:7px;bottom:7px }
-  .em-ft .em-por { font-size:19px;padding:3px 9px;right:7px;bottom:7px }
+  .em-ft .em-por { font-size:27px;padding:1px 9px;left:9px;top:9px }
   .em-ap { grid-template-columns:minmax(0,1fr) }
   .em-apc .em-ft { width:92px;height:92px }
   .em-ops { grid-template-columns:repeat(2,minmax(0,1fr)) }

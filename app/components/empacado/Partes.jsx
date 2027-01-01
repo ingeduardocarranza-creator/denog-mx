@@ -31,7 +31,7 @@ export function BotonListo({ it, v, acc }) {
   )
 }
 
-export const Talla = ({ it }) => { const { talla } = separarTalla(it.descripcion); return talla && <span className={`em-talla ${piezasDe(it) > 1 ? 'corta' : ''}`}>Talla {talla}</span> }
+export const Talla = ({ it }) => { const { talla } = separarTalla(it.descripcion); return talla && <span className="em-talla">Talla {talla}</span> }
 export const Por = ({ it }) => piezasDe(it) > 1 && <span className="em-por">×{piezasDe(it)}</span>
 
 export function Tarjeta({ it, v, acc }) {

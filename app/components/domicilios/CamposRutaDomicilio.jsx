@@ -1,25 +1,73 @@
 'use client'
+import './domicilios.css'
 import { useEffect, useState } from 'react'
 import BuscadorDireccion from './BuscadorDireccion'
 import FechaHorario from './FechaHorario'
 import ConfirmarPunto from './ConfirmarPunto'
 
-// Datos de entrega del domicilio, ordenados en grupos (compartido por admin y
-// POS): buscador de dirección, calle y colonia, referencias, contacto, día y
-// horario, hora exacta, notas y el aviso de cercanía/capacidad. `form` es el
-// formNuevo de la pantalla; `onChange` recibe un parche { campo: valor }.
-const lbl = { color: 'var(--w40)', fontSize: 10, textTransform: 'uppercase', letterSpacing: 1, display: 'block', marginBottom: 5 }
-const inp = { width: '100%', background: 'var(--w05)', border: '1px solid var(--w10)', borderRadius: 10, padding: '9px 12px', color: 'var(--tinta)', fontSize: 13, outline: 'none', boxSizing: 'border-box' }
-const grupo = { color: 'var(--tinta)', fontSize: 12, fontWeight: 700, margin: '14px 0 8px', paddingBottom: 5, borderBottom: '1px solid var(--w06)' }
-const par = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10, marginBottom: 10 }
+// Datos de entrega del domicilio. `form` es el formNuevo de la pantalla y
+// `onChange` recibe un parche { campo: valor }. El punto de venta usa el
+// formulario completo (default); el admin usa cada parte en su paso.
+export const puntoDe = f => (f.lat_ok === `${f.direccion}|${f.colonia}` && f.lat !== '' && f.lng !== '' ? { lat: Number(f.lat), lng: Number(f.lng) } : null)
 
-export default function CamposRutaDomicilio({ form, onChange, ocultarContacto = false, ocultarNotas = false }) {
+export function Campo({ form, onChange, et, k, ...resto }) {
+  return <label className="dm-campo">{et}<input type="text" className="dm-tx" value={form[k] || ''} onChange={e => onChange({ [k]: e.target.value })} {...resto} /></label>
+}
+
+export function CamposDireccion({ form, onChange }) {
+  const { direccion, colonia } = form
+  const p = { form, onChange }
+  return (
+    <div className="dm-grupo">
+      {/* El buscador solo propone el punto: hay que confirmarlo en el mapa (lat_ok). */}
+      <BuscadorDireccion grande onSelect={l => onChange({
+        direccion: l.direccion || direccion, colonia: l.colonia || colonia, lat: l.lat, lng: l.lng, lat_ok: '',
+        ...(l.codigo_postal ? { codigo_postal: l.codigo_postal } : {}),
+      })} />
+      <div className="dm-campos">
+        <Campo {...p} et="Calle y número" k="direccion" placeholder="Blvd. Morelos 432" />
+        <Campo {...p} et="Colonia" k="colonia" placeholder="Villa del Real" />
+        <Campo {...p} et="Entre calles" k="entre_calles" placeholder="Pino y Cedro" />
+        <Campo {...p} et="Código postal" k="codigo_postal" inputMode="numeric" maxLength={5} placeholder="83000" onChange={x => onChange({ codigo_postal: x.codigo_postal.replace(/\D/g, '').slice(0, 5) })} />
+        <Campo {...p} et="Referencias" k="referencias" placeholder="Casa azul, portón negro" />
+        <Campo {...p} et="Cómo entrar" k="instrucciones_acceso" placeholder="Tocar timbre, avisar en la caseta" />
+      </div>
+      <ConfirmarPunto claro lat={form.lat} lng={form.lng} confirmado={!!puntoDe(form)}
+        direccion={direccion} colonia={colonia} cp={form.codigo_postal} entre_calles={form.entre_calles}
+        onConfirmar={x => onChange({ lat: x.lat, lng: x.lng, lat_ok: `${direccion}|${colonia}` })}
+        onMover={() => onChange({ lat_ok: '' })} />
+    </div>
+  )
+}
+
+export function CamposContacto({ form, onChange }) {
+  const [otro, setOtro] = useState(false)
+  const p = { form, onChange, type: 'tel' }
+  return (
+    <div className="dm-campos">
+      <Campo {...p} et="Celular" k="celular_contacto" placeholder="662 000 0000" />
+      {otro || form.celular_contacto_adicional
+        ? <Campo {...p} et="Otro celular" k="celular_contacto_adicional" placeholder="662 000 0001" />
+        : <button type="button" className="dm-liga" onClick={() => setOtro(true)}>Agregar otro celular</button>}
+    </div>
+  )
+}
+
+function avisoDe(a) {
+  if (!a.ubicada) return ['ojo', 'No pude ubicar la dirección en el mapa. Revisa calle, número y colonia; si no, saldrá sin ubicar en la ruta.']
+  if (!a.preciso) return ['ojo', 'Google solo ubicó la colonia, no la calle exacta. Revisa el número o llena "Entre calles".']
+  if (!a.alcanza) return ['mal', a.tarde_nueva ? 'Con este domicilio no alcanzas a llegar a tiempo a ese horario. Prueba otro horario u otro día.' : 'Ese día ya vas justo: si lo agregas, otra parada queda fuera de su horario.']
+  if (a.total_en_ventana === 0) return ['', 'Sí cabe. Sería el primero de ese horario.']
+  const cerca = a.cercanos > 0 ? `, ${a.cercanos} a menos de 2 km` : a.mas_cercano_km != null ? `, el más cercano a ${a.mas_cercano_km} km` : ''
+  return ['', `Sí cabe en ese horario. Ya llevas ${a.total_en_ventana}${cerca}.`]
+}
+
+export function CamposCuando({ form, onChange }) {
   const [resultado, setResultado] = useState(null)   // { clave, datos }
-  const [otroCel, setOtroCel] = useState(false)
-  const { direccion, colonia, fecha_preferida, horario, hora_exacta } = form
+  const { direccion, colonia, entre_calles, fecha_preferida, horario, hora_exacta } = form
   const completo = !!(direccion && colonia && fecha_preferida && horario)
-  const pin = form.lat_ok === `${direccion}|${colonia}` && form.lat !== '' && form.lng !== '' ? { lat: Number(form.lat), lng: Number(form.lng) } : null
-  const clave = [direccion, colonia, form.entre_calles, fecha_preferida, horario, hora_exacta, pin?.lat].join('|')
+  const pin = puntoDe(form)
+  const clave = [direccion, colonia, entre_calles, fecha_preferida, horario, hora_exacta, pin?.lat, pin?.lng].join('|')
 
   useEffect(() => {
     if (!completo) return
@@ -27,103 +75,35 @@ export default function CamposRutaDomicilio({ form, onChange, ocultarContacto = 
       try {
         const res = await fetch('/api/domicilios/cercania', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ direccion, colonia, entre_calles: form.entre_calles, fecha_preferida, horario, hora_exacta, lat: pin?.lat, lng: pin?.lng }),
-        }).then((r) => r.json())
+          body: JSON.stringify({ direccion, colonia, entre_calles, fecha_preferida, horario, hora_exacta, lat: pin?.lat, lng: pin?.lng }),
+        }).then(r => r.json())
         if (res.ok) setResultado({ clave, datos: res })
       } catch {}
     }, 800)
     return () => clearTimeout(t)
-  }, [clave, completo, direccion, colonia, form.entre_calles, fecha_preferida, horario, hora_exacta, pin?.lat, pin?.lng])
+  }, [clave, completo, direccion, colonia, entre_calles, fecha_preferida, horario, hora_exacta, pin?.lat, pin?.lng])
 
   // Solo se muestra el aviso si corresponde a lo que hay escrito ahora.
-  const aviso = completo && resultado?.clave === clave ? resultado.datos : null
-
-  let caja = null
-  if (aviso) {
-    let color = 'rgba(74,222,128,0.12)', borde = 'rgba(74,222,128,0.3)', texto = ''
-    if (!aviso.ubicada) {
-      color = 'rgba(251,191,36,0.12)'; borde = 'rgba(251,191,36,0.3)'
-      texto = 'No pude ubicar la dirección en el mapa. Revisa calle, número y colonia; si no, el domicilio se guarda pero saldrá como "sin ubicar" en la ruta.'
-    } else if (!aviso.preciso) {
-      color = 'rgba(251,191,36,0.12)'; borde = 'rgba(251,191,36,0.3)'
-      texto = 'Google solo ubicó la colonia, no la calle exacta. Revisa el número o llena "Entre calles" para que la ruta sea precisa.'
-    } else if (!aviso.alcanza) {
-      color = 'rgba(248,113,113,0.12)'; borde = 'rgba(248,113,113,0.3)'
-      texto = aviso.tarde_nueva
-        ? 'Con este domicilio no alcanzas a llegar a tiempo a esa ventana. Prueba otro horario o día.'
-        : 'Ese día ya vas justo de tiempo: agregarlo hace que otra parada llegue fuera de su horario.'
-    } else if (aviso.total_en_ventana === 0) {
-      texto = 'Sería el primer domicilio en esa ventana. Sí cabe en el horario.'
-    } else {
-      texto = `Ese día en esa ventana ya llevas ${aviso.total_en_ventana} domicilio${aviso.total_en_ventana === 1 ? '' : 's'}` +
-        (aviso.cercanos > 0 ? ` (${aviso.cercanos} a menos de 2 km)` : aviso.mas_cercano_km != null ? ` (el más cercano a ${aviso.mas_cercano_km} km)` : '') +
-        '. Sí cabe en el horario.'
-    }
-    caja = <div style={{ background: color, border: `1px solid ${borde}`, borderRadius: 10, padding: '9px 12px', fontSize: 12, color: 'var(--tinta)', marginBottom: 10 }}>{texto}</div>
-  }
-
-  const exige = !!form.exige_hora || !!form.hora_exacta
-  const campo = (etiqueta, key, placeholder) => (
-    <div>
-      <label style={lbl}>{etiqueta}</label>
-      <input type="text" value={form[key] || ''} placeholder={placeholder} onChange={(e) => onChange({ [key]: e.target.value })} style={inp} />
+  const aviso = completo && resultado?.clave === clave ? avisoDe(resultado.datos) : null
+  const exige = !!form.exige_hora || !!hora_exacta
+  return (
+    <div className="dm-grupo">
+      <FechaHorario form={form} onChange={onChange} />
+      <button type="button" className="dm-liga" aria-pressed={exige} onClick={() => onChange(exige ? { exige_hora: false, hora_exacta: '' } : { exige_hora: true })}>{exige ? 'Quitar la hora exacta' : 'El cliente pide hora exacta'}</button>
+      {exige && <input type="time" className="dm-tx" value={hora_exacta || ''} aria-label="Hora exacta" onChange={e => onChange({ hora_exacta: e.target.value })} />}
+      {aviso && <p className={`dm-msg ${aviso[0]}`} role="status">{aviso[1]}</p>}
     </div>
   )
+}
 
+export default function CamposRutaDomicilio({ form, onChange, ocultarContacto = false, ocultarNotas = false }) {
+  const p = { form, onChange }
   return (
-    <div style={{ marginBottom: 10 }}>
-      <div style={{ ...grupo, marginTop: 4 }}>📍 Dirección</div>
-      {/* El buscador solo propone el punto: hay que confirmarlo en el mapa (lat_ok). */}
-      <BuscadorDireccion onSelect={(l) => onChange({
-        direccion: l.direccion || direccion, colonia: l.colonia || colonia, lat: l.lat, lng: l.lng, lat_ok: '',
-        ...(l.codigo_postal ? { codigo_postal: l.codigo_postal } : {}),
-      })} />
-      <div style={par}>
-        {campo('Calle y número *', 'direccion', 'Blvd. Morelos #432')}
-        {campo('Colonia *', 'colonia', 'Villa del Real')}
-        <div>
-          <label style={lbl}>Código postal</label>
-          <input type="text" inputMode="numeric" maxLength={5} value={form.codigo_postal || ''} placeholder="83000"
-            onChange={(e) => onChange({ codigo_postal: e.target.value.replace(/\D/g, '').slice(0, 5) })} style={inp} />
-        </div>
-        {campo('Entre calles', 'entre_calles', 'Pino y Cedro')}
-        {campo('Referencias', 'referencias', 'Casa azul, portón negro')}
-      </div>
-      {campo('Instrucciones de acceso', 'instrucciones_acceso', 'Tocar timbre, dejar con el guardia…')}
-      <ConfirmarPunto lat={form.lat} lng={form.lng} confirmado={!!pin}
-        direccion={direccion} colonia={colonia} cp={form.codigo_postal} entre_calles={form.entre_calles}
-        onConfirmar={(p) => onChange({ lat: p.lat, lng: p.lng, lat_ok: `${direccion}|${colonia}` })}
-        onMover={() => onChange({ lat_ok: '' })} />
-
-      {!ocultarContacto && (<>
-      <div style={grupo}>📞 Contacto</div>
-      <div style={par}>
-        {campo('Celular', 'celular_contacto', '662 000 0000')}
-        {(otroCel || form.celular_contacto_adicional)
-          ? campo('Celular adicional', 'celular_contacto_adicional', '662 000 0001')
-          : <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-              <button type="button" onClick={() => setOtroCel(true)} style={{ background: 'transparent', border: '1px dashed var(--w20)', borderRadius: 10, padding: '9px 12px', color: 'var(--w50)', fontSize: 12, cursor: 'pointer', width: '100%' }}>+ Otro celular</button>
-            </div>}
-      </div>
-
-      </>)}
-
-      <div style={grupo}>🗓️ Cuándo</div>
-      <div style={{ marginBottom: 6 }}>
-        <FechaHorario form={form} onChange={onChange} />
-      </div>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--w60)', fontSize: 12, cursor: 'pointer', margin: '6px 0' }}>
-        <input type="checkbox" checked={exige}
-          onChange={(e) => onChange(e.target.checked ? { exige_hora: true } : { exige_hora: false, hora_exacta: '' })} />
-        El cliente exige hora exacta
-      </label>
-      {exige && <input type="time" value={hora_exacta || ''} onChange={(e) => onChange({ hora_exacta: e.target.value })} style={{ ...inp, maxWidth: 180, marginBottom: 10 }} />}
-      {caja}
-
-      {!ocultarNotas && (<>
-      <div style={grupo}>📝 Notas</div>
-      <input type="text" value={form.notas || ''} placeholder="Algo más que se deba saber de esta entrega…" onChange={(e) => onChange({ notas: e.target.value })} style={inp} />
-      </>)}
+    <div className="dm-suelto">
+      <h4>Dirección</h4><CamposDireccion {...p} />
+      {!ocultarContacto && <><h4>Contacto</h4><CamposContacto {...p} /></>}
+      <h4>Cuándo</h4><CamposCuando {...p} />
+      {!ocultarNotas && <Campo {...p} et="Notas" k="notas" placeholder="Algo más que se deba saber" />}
     </div>
   )
 }

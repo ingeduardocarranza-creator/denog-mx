@@ -16,19 +16,20 @@ const correr = (v, n, mes) => {
 }
 
 // Flechas para el día (o mes) de junto; tocando la fecha se abre el calendario.
-export function Fecha({ valor, hoy, mes, onCambiar }) {
+// `futuro` deja pasar de hoy (Domicilios agenda para otros días).
+export function Fecha({ valor, hoy, mes, futuro, onCambiar }) {
   const campo = useRef(null)
   const [a, m, d] = valor.split('-').map(Number)
-  const texto = mes ? `${MESES[m - 1]} de ${a}` : `${valor === hoy ? 'Hoy, ' : valor === correr(hoy, -1) ? 'Ayer, ' : ''}${d} de ${MESES[m - 1]}${valor.slice(0, 4) === hoy.slice(0, 4) ? '' : ` de ${a}`}`
+  const texto = mes ? `${MESES[m - 1]} de ${a}` : `${valor === hoy ? 'Hoy, ' : valor === correr(hoy, -1) ? 'Ayer, ' : futuro && valor === correr(hoy, 1) ? 'Mañana, ' : ''}${d} de ${MESES[m - 1]}${valor.slice(0, 4) === hoy.slice(0, 4) ? '' : ` de ${a}`}`
   const abrir = () => { try { campo.current.showPicker() } catch { campo.current.focus() } }
   return (
     <div className="cj-fecha">
       <button type="button" aria-label={mes ? 'Mes anterior' : 'Día anterior'} onClick={() => onCambiar(correr(valor, -1, mes))}><ChevronLeft size={21} aria-hidden /></button>
       <span>
         <button type="button" onClick={abrir} aria-label={`${texto}. Cambiar`}>{texto}</button>
-        <input ref={campo} type={mes ? 'month' : 'date'} tabIndex={-1} aria-hidden value={valor} max={hoy} onChange={e => { if (e.target.value && e.target.value <= hoy) onCambiar(e.target.value) }} />
+        <input ref={campo} type={mes ? 'month' : 'date'} tabIndex={-1} aria-hidden value={valor} max={futuro ? undefined : hoy} onChange={e => { if (e.target.value && (futuro || e.target.value <= hoy)) onCambiar(e.target.value) }} />
       </span>
-      <button type="button" aria-label={mes ? 'Mes siguiente' : 'Día siguiente'} disabled={valor >= hoy} onClick={() => onCambiar(correr(valor, 1, mes))}><ChevronRight size={21} aria-hidden /></button>
+      <button type="button" aria-label={mes ? 'Mes siguiente' : 'Día siguiente'} disabled={!futuro && valor >= hoy} onClick={() => onCambiar(correr(valor, 1, mes))}><ChevronRight size={21} aria-hidden /></button>
     </div>
   )
 }

@@ -2,10 +2,11 @@
 import { useEffect, useRef, useState } from 'react'
 
 // Barra de búsqueda de direcciones (Google Maps). Al elegir una opción llama
-// onSelect({ direccion, colonia, lat, lng }) con la ubicación exacta.
+// onSelect({ direccion, colonia, lat, lng }) con la ubicación exacta. `grande`
+// es el tamaño de las pantallas nuevas del personal.
 const nuevoToken = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random())
 
-export default function BuscadorDireccion({ onSelect }) {
+export default function BuscadorDireccion({ onSelect, grande = false }) {
   const [texto, setTexto] = useState('')
   const [sugerencias, setSugerencias] = useState([])
   const [abierto, setAbierto] = useState(false)
@@ -49,16 +50,16 @@ export default function BuscadorDireccion({ onSelect }) {
   }
 
   return (
-    <div style={{ position: 'relative', marginBottom: 12 }}>
-      <label style={{ color: 'var(--w40)', fontSize: 10, textTransform: 'uppercase', letterSpacing: 1, display: 'block', marginBottom: 5 }}>
+    <div style={{ position: 'relative', marginBottom: grande ? 0 : 12 }}>
+      <label style={grande ? { fontSize: 14, fontWeight: 700, color: '#63564a', display: 'block', marginBottom: 5 } : { color: 'var(--w40)', fontSize: 10, textTransform: 'uppercase', letterSpacing: 1, display: 'block', marginBottom: 5 }}>
         Buscar dirección en Google Maps
       </label>
       <input
-        type="text" value={texto} placeholder="Escribe la calle, número y colonia…"
+        type="text" value={texto} className={grande ? 'dm-tx' : undefined} aria-label="Buscar dirección en Google Maps" placeholder="Escribe la calle, número y colonia…"
         onChange={(e) => { setTexto(e.target.value); setAbierto(true) }}
         onFocus={() => sugerencias.length && setAbierto(true)}
         onBlur={() => setTimeout(() => setAbierto(false), 150)}
-        style={{ width: '100%', background: 'var(--w05)', border: '1px solid var(--w10)', borderRadius: 10, padding: '10px 12px', color: 'var(--tinta)', fontSize: 13, outline: 'none', boxSizing: 'border-box' }}
+        style={grande ? undefined : { width: '100%', background: 'var(--w05)', border: '1px solid var(--w10)', borderRadius: 10, padding: '10px 12px', color: 'var(--tinta)', fontSize: 13, outline: 'none', boxSizing: 'border-box' }}
       />
       {cargandoLugar && <div style={{ color: 'var(--w40)', fontSize: 11, marginTop: 4 }}>Cargando ubicación…</div>}
       {error && <div style={{ color: 'var(--w40)', fontSize: 11, marginTop: 4 }}>Buscador no disponible ({error}). Puedes escribir la dirección a mano abajo.</div>}

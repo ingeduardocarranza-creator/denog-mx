@@ -34,7 +34,7 @@ export async function crearPasos3D(el, { base, alAvanzar, alIrLento }) {
   await Promise.all([document.fonts.load(`800 40px ${letra}`), document.fonts.load(`500 30px ${texto}`)]).catch(() => {})
 
   const r = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' })
-  let ppp = Math.min(window.devicePixelRatio || 1, 2)
+  let ppp = Math.min(window.devicePixelRatio || 1, 3)
   r.setPixelRatio(ppp)
   r.shadowMap.enabled = true
   r.shadowMap.type = PCFShadowMap
@@ -202,11 +202,11 @@ export async function crearPasos3D(el, { base, alAvanzar, alIrLento }) {
   const enCarro = [[-0.55, 1.55, 0.05, 0.12], [0.02, 1.52, 0.2, -0.08], [0.1, 1.95, -0.12, 0.1], [0.66, 1.6, 0.02, -0.14]]
 
   // ---------- Chapo ----------
-  // Cada hoja trae cuadros de CELDA px en fila. `alto` es lo que mide Chapo
+  // Cada hoja trae cuadros cuadrados en fila; las medidas van en un cuadro de CELDA unidades. `alto` es lo que mide Chapo
   // parado dentro de la celda y `pies` dónde pisa, para que mida igual en todas.
   const CELDA = 280, TALLA = 2.35
   const actor = (img, alto, pies) => {
-    const n = Math.round(img.width / CELDA), tex = deImagen(img), lado = TALLA * CELDA / alto
+    const n = Math.round(img.width / img.height), tex = deImagen(img), lado = TALLA * CELDA / alto
     tex.repeat.set(1 / n, 1)
     const m = recorte(tex, lado, lado, escena), sube = lado / 2 - (CELDA - pies) * lado / CELDA
     m.castShadow = false
@@ -391,7 +391,7 @@ export async function crearPasos3D(el, { base, alAvanzar, alIrLento }) {
     if (dt > 0 && dt < 1 && ++muestras > 12) suma += dt
     if (muestras === 72) {
       const prom = suma / 60; muestras = 0; suma = 0
-      if (prom > 0.045) { if (ppp > 1) { ppp = 1; r.setPixelRatio(1); medir() } else { pausar(); alIrLento() } }
+      if (prom > 0.045) { if (ppp > 1) { ppp = ppp > 2 ? 2 : 1; r.setPixelRatio(ppp); medir() } else { pausar(); alIrLento() } }
     }
   }
   function pausar() { andandoYa = false; cancelAnimationFrame(cuadro) }

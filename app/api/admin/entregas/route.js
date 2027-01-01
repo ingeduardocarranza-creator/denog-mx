@@ -11,7 +11,8 @@ const supabase = createClient(
 export async function POST(req) {
   if (!requerirStaff(req)) return NextResponse.json({ ok: false, mensaje: 'No autorizado' }, { status: 401 })
   const { id, estado } = await req.json()
-  
+  if (!id || !['futura', 'en_tienda'].includes(estado)) return NextResponse.json({ ok: false, mensaje: 'Faltan datos' })
+
   const { error } = await supabase
     .from('entregas')
     .update({ estado })

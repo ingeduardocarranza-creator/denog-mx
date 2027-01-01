@@ -2,10 +2,10 @@
 // Ventana para cobrar en la puerta. Solo arma con qué se paga: el registro del
 // pago vive en admin/domicilios/page.js (registrarPago).
 import { useState } from 'react'
-import { Banknote, CircleCheck, CreditCard, Landmark } from 'lucide-react'
+import { Banknote, CircleCheck, Clock, CreditCard, Landmark } from 'lucide-react'
 import TransferenciasPorAplicar from '@/app/components/cobro/TransferenciasPorAplicar'
 import { diaCorto, pesos } from '@/app/components/caja/Piezas'
-import { anticiposDe, contar, nombreDe, plural, totalAPagar } from '@/lib/domicilios/cuentas'
+import { anticiposDe, contar, esperaPago, nombreDe, plural, totalAPagar } from '@/lib/domicilios/cuentas'
 import { Caja, Linea, Mini } from './Partes'
 
 const METODOS = [['Efectivo', Banknote, '#0b6e4f'], ['Transferencia', Landmark, '#3b5f8c'], ['Terminal', CreditCard, '#7a4a8c']]
@@ -16,8 +16,8 @@ const Metodos = ({ lista = METODOS, valor, onElegir }) => (
   </div>
 )
 
-export default function CobrarEntregar({ d, piezas, ocupado, onAplicado, onConfirmar, onCerrar }) {
-  const [metodo1, setMetodo1] = useState('Efectivo')
+export default function CobrarEntregar({ d, piezas, ocupado, onAplicado, onConfirmar, onDejar, onCerrar }) {
+  const [metodo1, setMetodo1] = useState(esperaPago(d) ? 'Transferencia' : 'Efectivo')
   const [metodo2, setMetodo2] = useState('Transferencia')
   const [dos, setDos] = useState(false)
   const [monto, setMonto] = useState('')
@@ -91,6 +91,7 @@ export default function CobrarEntregar({ d, piezas, ocupado, onAplicado, onConfi
         </button>
         {falta && <p className="cj-su dm-cen" role="status">{monto1 > total ? 'El primer pago no puede ser mayor al total' : 'Escribe cuánto es el primer pago'}</p>}
         {corto && !falta && <p className="cj-su dm-cen" role="status">{dos ? 'El efectivo no alcanza para el primer pago' : 'Si el resto es con otro método, toca Dividir en dos métodos'}</p>}
+        {total > 0 && metodo1 === 'Transferencia' && onDejar && <button type="button" className="pv-claro dm-g dm-dejar" disabled={ocupado} onClick={onDejar}><Clock size={22} aria-hidden />Todavía no llega, dejarlo pendiente</button>}
       </div>
     </Caja>
   )

@@ -6,6 +6,7 @@ import { supabaseConSesion } from '@/lib/auth/supabaseConSesion'
 import { enviarAvisoEnCamino } from '@/lib/whatsapp/enviarAvisosDomicilio'
 import { enviarTicketDeEntregaPorWhatsapp, enviarTicketPorWhatsapp } from '@/lib/whatsapp/enviarDocumentos'
 import { a10Digitos } from '@/lib/whatsapp/telefono'
+import { MARCA_PAGO } from '@/lib/domicilios/cuentas'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -57,6 +58,9 @@ export async function POST(req) {
   // Seguimiento en vivo: al salir se marca la hora; al terminar se borra la ubicación.
   if (estado === 'en_camino') {
     actualizacion.en_camino_at = new Date().toISOString()
+    // Si se vuelve a salir con él, ya no está solo esperando su pago.
+    const { data: marcas } = await supabase.from('domicilios').select('carga_ok').eq('id', id).maybeSingle()
+    if (Array.isArray(marcas?.carga_ok) && marcas.carga_ok.includes(MARCA_PAGO)) actualizacion.carga_ok = marcas.carga_ok.filter(c => c !== MARCA_PAGO)
     if (origen) Object.assign(actualizacion, { repartidor_lat: origen.lat, repartidor_lng: origen.lng, repartidor_ubicacion_at: actualizacion.en_camino_at })
   }
   else if (estado) Object.assign(actualizacion, { repartidor_lat: null, repartidor_lng: null, repartidor_ubicacion_at: null })

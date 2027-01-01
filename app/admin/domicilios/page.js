@@ -19,7 +19,7 @@ import Entregado from '@/app/components/domicilios/Entregado'
 import Agendar from '@/app/components/domicilios/Agendar'
 import { Caja, Entregas } from '@/app/components/domicilios/Partes'
 import { proximosDias } from '@/app/components/domicilios/FechaHorario'
-import { abierto, nombreDe, pagoAnticipado, primerNombre, totalAPagar } from '@/lib/domicilios/cuentas'
+import { MARCA_PAGO, abierto, esperaPago, nombreDe, pagoAnticipado, primerNombre, totalAPagar } from '@/lib/domicilios/cuentas'
 import { prepararSonido } from '@/lib/pos/sonidoCobro'
 
 const pedir = (url, cuerpo) => fetch(url, cuerpo && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) })
@@ -295,6 +295,18 @@ function Domicilios() {
     else if (estado === 'en_camino') avisar(r.avisoEnCamino?.ok ? `Le avisamos a ${primerNombre(d)} que vas en camino` : `Vas en camino con ${primerNombre(d)}`)
     await recargar()
     return r.ok
+  })
+
+  // Ya se pasó con él y su pago no llega: no se cierra ni se registra cobro,
+  // solo sale de la ruta para seguir con otro.
+  const dejarPendiente = (d, si) => conCandado(d.id, async () => {
+    const r = await pedir('/api/domicilios/carga', { domicilio_id: d.id, clave: MARCA_PAGO, marcado: si })
+    if (!r.ok) { avisar('No se guardó: ' + (r.mensaje || 'intenta de nuevo'), true); return }
+    if (si && compartiendo === d.id) detenerUbicacion()
+    setVentana(null)
+    avisar(si ? `${primerNombre(d)} quedó pendiente de pago` : `${primerNombre(d)} regresó a la ruta`)
+    await recargar()
+    if (si) window.scrollTo(0, 0)
   })
 
   const avisarLlegada = d => conCandado(d.id, async () => {
@@ -574,7 +586,8 @@ function Domicilios() {
   const lugar = d => paradas[d.id]?.orden ?? 999
   const de = estado => (domicilios || []).filter(d => d.estado === estado)
   const v = {
-    activos: (domicilios || []).filter(abierto).sort((a, b) => lugar(a) - lugar(b)),
+    activos: (domicilios || []).filter(x => abierto(x) && !esperaPago(x)).sort((a, b) => lugar(a) - lugar(b)),
+    porPagar: (domicilios || []).filter(esperaPago),
     entregados: de('entregado'), cancelados: de('cancelado'),
     prep, paradas, orden: datos?.paradas || [], enlaces: datos?.enlaces || [], sinUbicar: new Set(datos?.sin_ubicar || []),
     cobrado: panel?.fecha === fecha ? panel.cobrado : null,
@@ -584,7 +597,7 @@ function Domicilios() {
   }
   const abre = t => d => setVentana({ t, id: d?.id })
   const acc = {
-    costo: confirmarCosto, salir: d => cambiarEstado(d, 'en_camino'), llegue: avisarLlegada, cobrar: empezarCobro, ubicar,
+    costo: confirmarCosto, salir: d => cambiarEstado(d, 'en_camino'), llegue: avisarLlegada, cobrar: empezarCobro, pendiente: dejarPendiente, ubicar,
     compartir: (d, si) => (si ? iniciarUbicacion(d.id) : detenerUbicacion()),
     ver: abre('lleva'), mas: abre('mas'), orden: () => abre('orden')(), viejos: () => abre('viejos')(), reavisar: avisarAgendado,
     ticket: d => mostrarTicketDomicilio({ transaccionId: d.ticket_transaccion_id || null, clienteId: d.cliente_id, domicilioId: d.id, nombre: nombreDe(d), enServidor: false }),
@@ -633,7 +646,7 @@ function Domicilios() {
           <button type="button" className="pv-claro dm-g dm-rojo" disabled={ocupado.includes(d.id)} onClick={() => cancelar(d)}><X size={20} aria-hidden />Cancelar domicilio</button>
         </Caja>
       )}
-      {ventana?.t === 'cobro' && d && <CobrarEntregar key={d.id} d={d} piezas={v.piezas(d)} ocupado={ocupado.includes(d.id)} onAplicado={recargar} onCerrar={cerrar} onConfirmar={(m, b) => confirmarCobro(d, m, b)} />}
+      {ventana?.t === 'cobro' && d && <CobrarEntregar key={d.id} d={d} piezas={v.piezas(d)} ocupado={ocupado.includes(d.id)} onAplicado={recargar} onCerrar={cerrar} onConfirmar={(m, b) => confirmarCobro(d, m, b)} onDejar={d.estado === 'en_camino' && !esperaPago(d) ? () => dejarPendiente(d, true) : null} />}
       {venta && <Entregado venta={venta} sigue={sigue} orden={sigue && paradas[sigue.id]?.orden} ticket={venta.conTicket && ticket?.domicilioId === venta.id ? ticketEstado : null}
         onReenviar={() => reenviarTicketDomicilio(ticket)} onCerrar={() => { ventaRef.current = null; setVenta(null); window.scrollTo(0, 0) }} />}
       {mensajes}

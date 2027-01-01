@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { requerirStaff } from '@/lib/auth/session'
 import { geocodificar } from '@/lib/domicilios/geocodificar'
 import { ordenarPorCercania } from '@/lib/domicilios/ruta'
+import { esperaPago } from '@/lib/domicilios/cuentas'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -30,11 +31,11 @@ export async function POST(req) {
 
     const { data, error } = await supabase
       .from('domicilios')
-      .select('id, lat, lng, estado')
+      .select('id, lat, lng, estado, carga_ok')
       .eq('fecha_preferida', fecha)
       .in('estado', ['pendiente', 'confirmado', 'en_camino'])
     if (error) return NextResponse.json({ ok: false, mensaje: error.message })
-    const activos = data || []
+    const activos = (data || []).filter((d) => !esperaPago(d))
     if (activos.length === 0) return NextResponse.json({ ok: false, mensaje: 'No quedan paradas por hacer' })
 
     let desde = null

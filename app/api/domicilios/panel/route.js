@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { requerirStaff } from '@/lib/auth/session'
+import { esperaPago } from '@/lib/domicilios/cuentas'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -18,7 +19,7 @@ export async function GET(req) {
   const hoy = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Hermosillo' }).format(new Date())
 
   const [viejos, entregados] = await Promise.all([
-    supabase.from('domicilios').select('id, fecha_preferida, estado, colonia, es_externo, nombre_externo, clientes(nombre)')
+    supabase.from('domicilios').select('id, fecha_preferida, estado, carga_ok, colonia, es_externo, nombre_externo, clientes(nombre)')
       .in('estado', ['pendiente', 'confirmado', 'en_camino']).lt('fecha_preferida', hoy).order('fecha_preferida', { ascending: false }),
     supabase.from('domicilios').select('id, monto_cobrado_ext').eq('fecha_preferida', fecha).eq('estado', 'entregado'),
   ])
@@ -34,6 +35,6 @@ export async function GET(req) {
   }
   return NextResponse.json({
     ok: true, cobrado,
-    abiertos: viejos.data.map(d => ({ id: d.id, fecha: d.fecha_preferida, estado: d.estado, colonia: d.colonia, nombre: (d.es_externo ? d.nombre_externo : d.clientes?.nombre) || 'Cliente' })),
+    abiertos: viejos.data.map(d => ({ id: d.id, fecha: d.fecha_preferida, estado: d.estado, falta_pago: esperaPago(d), colonia: d.colonia, nombre: (d.es_externo ? d.nombre_externo : d.clientes?.nombre) || 'Cliente' })),
   })
 }

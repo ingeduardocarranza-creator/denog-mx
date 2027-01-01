@@ -3,16 +3,17 @@
 // lado, lo que falta atender, la ruta y lo ya entregado. Aquí no se cobra ni se
 // guarda nada: cada botón llama a una función de `acc` (admin/domicilios/page).
 import { useState } from 'react'
-import { ArrowUpDown, Bell, Check, ChevronDown, ChevronUp, CircleCheck, Clock, DoorOpen, Ellipsis, KeyRound, LocateFixed, MapPin, Navigation, Phone, StickyNote, Store, Truck, User } from 'lucide-react'
+import { ArrowUpDown, Bell, Check, ChevronDown, ChevronUp, CircleCheck, Clock, DoorOpen, Ellipsis, KeyRound, LocateFixed, MapPin, Navigation, Phone, StickyNote, Store, Truck, Undo2, User } from 'lucide-react'
 import { diaCorto, pesos } from '@/app/components/caja/Piezas'
 import { horaAMinutos, minutosATexto } from '@/lib/domicilios/horarios'
-import { nombreDe, pagoAnticipado, plural, porCobrar, primerNombre, sinEnvio, totalAPagar } from '@/lib/domicilios/cuentas'
+import { esperaPago, nombreDe, pagoAnticipado, plural, porCobrar, primerNombre, sinEnvio, totalAPagar } from '@/lib/domicilios/cuentas'
 import { Numero, Sello, Tira } from './Partes'
 
 const ESTADO_VIEJO = { pendiente: 'falta el costo', confirmado: 'confirmado', en_camino: 'en camino' }
 const hora = min => minutosATexto(min).replace(/([ap]m)$/, ' $1')
 
 function Estado({ d, v }) {
+  if (esperaPago(d)) return <Sello tono="ojo"><Clock size={15} aria-hidden />Falta su pago</Sello>
   if (d.estado === 'en_camino') return <Sello tono="ojo"><Truck size={15} aria-hidden />En camino</Sello>
   if (sinEnvio(d)) return <Sello tono="ojo">Falta el costo</Sello>
   if (!v.prep[d.id]) return <Sello tono="ok">Confirmado</Sello>
@@ -88,6 +89,14 @@ function Acciones({ d, v, acc }) {
   }
   const debe = pagoAnticipado(d) ? 0 : totalAPagar(d)
   const comparte = v.compartiendo === d.id
+  if (esperaPago(d)) {
+    return (
+      <>
+        <div className="dm-fac"><button type="button" className="pv-btn dm-g ve" disabled={ocupado} onClick={e => acc.cobrar(d, e.currentTarget)}><CircleCheck size={24} aria-hidden />{debe ? `Ya pagó ${pesos(debe)}, terminar` : 'Ya está pagado, terminar'}</button>{mas}</div>
+        <button type="button" className="dm-gps" disabled={ocupado} onClick={() => acc.pendiente(d, false)}><Undo2 size={18} aria-hidden />Regresarlo a la ruta</button>
+      </>
+    )
+  }
   return (
     <>
       {d.cliente_sale_at ? <p className="dm-aviso sale" role="status"><DoorOpen size={22} aria-hidden />{primerNombre(d)} ya sale</p>
@@ -96,6 +105,7 @@ function Acciones({ d, v, acc }) {
       <div className="dm-fac">
         <button type="button" className="pv-btn dm-g ve" disabled={ocupado} onClick={e => acc.cobrar(d, e.currentTarget)}><CircleCheck size={24} aria-hidden />{debe ? `Cobrar ${pesos(debe)} y entregar` : 'Entregar, ya está pagado'}</button>{mas}
       </div>
+      {debe > 0 && <button type="button" className="pv-claro dm-g" disabled={ocupado} onClick={() => acc.pendiente(d, true)}><Clock size={22} aria-hidden />Falta su pago, seguir con otro</button>}
       <button type="button" className={`dm-gps ${comparte ? 'on' : ''}`} onClick={() => acc.compartir(d, !comparte)}><LocateFixed size={18} aria-hidden />{comparte ? 'El cliente ve dónde vas. Toca para parar' : 'Compartir mi ubicación'}</button>
     </>
   )
@@ -137,7 +147,7 @@ function Fila({ d, v, acc, abierta, onAbrir }) {
   return (
     <div className="dm-fila">
       <button type="button" aria-expanded={abierta} onClick={onAbrir}>
-        <Numero n={p?.orden ?? '?'} />
+        <Numero n={esperaPago(d) ? '$' : p?.orden ?? '?'} />
         <span className="dm-q">
           <b>{nombreDe(d)}</b><span className="cj-su">{d.colonia}{cuando}</span>
           <span className="dm-ses"><Estado d={d} v={v} />{v.sinUbicar.has(d.id) && <Sello tono="mal">Sin ubicar</Sello>}{p?.tarde && <Sello tono="mal">Llegarías tarde</Sello>}</span>
@@ -152,13 +162,13 @@ function Fila({ d, v, acc, abierta, onAbrir }) {
 
 function Avance({ v }) {
   const hechos = v.entregados.length
-  const todos = hechos + v.activos.length
+  const todos = hechos + v.activos.length + v.porPagar.length
   return (
     <section className="pv-vidrio dm-av">
       <div className="dm-bar"><b>{hechos} de {todos} entregados</b><i aria-hidden>{Array.from({ length: todos }, (_, i) => <s key={i} className={i < hechos ? 'si' : ''} />)}</i></div>
-      <div className="dm-dt"><small>Por cobrar</small><b>{pesos(v.activos.reduce((s, d) => s + porCobrar(d), 0))}</b></div>
+      <div className="dm-dt"><small>Por cobrar</small><b>{pesos([...v.activos, ...v.porPagar].reduce((s, d) => s + porCobrar(d), 0))}</b></div>
       <div className="dm-dt"><small>Ya cobrado</small><b className="ok">{v.cobrado == null ? '…' : pesos(v.cobrado)}</b></div>
-      <div className="dm-dt"><small>Pagar al repartidor</small><b>{pesos([...v.activos, ...v.entregados].reduce((s, d) => s + (d.costo_envio || 0), 0))}</b></div>
+      <div className="dm-dt"><small>Pagar al repartidor</small><b>{pesos([...v.activos, ...v.porPagar, ...v.entregados].reduce((s, d) => s + (d.costo_envio || 0), 0))}</b></div>
     </section>
   )
 }
@@ -168,12 +178,13 @@ const Pendiente = ({ t, s, b, ocupado, f }) => (
 )
 
 function PorAtender({ v, acc }) {
+  const deben = v.viejos.filter(d => d.falta_pago).length
   const todo = [
     v.avisoFallo && { k: 'aviso', t: `${v.avisoFallo.nombre} no recibió el aviso`, s: 'No se le pudo decir que su domicilio quedó agendado', b: 'Reintentar', f: () => acc.reavisar(v.avisoFallo) },
     ...v.entregados.filter(d => ['error', 'sin_envio'].includes(d.ticket_estado) && v.enviando !== d.id).map(d => ({
       k: d.id, t: `El ticket de ${primerNombre(d)} no ${d.ticket_estado === 'error' ? 'llegó' : 'ha salido'}`, s: d.ticket_estado === 'error' ? 'WhatsApp no lo entregó' : 'No se ha mandado por WhatsApp', b: 'Reenviar', f: () => acc.ticket(d),
     })),
-    v.viejos.length && { k: 'viejos', t: `${v.viejos.length} de otros días ${v.viejos.length === 1 ? 'sigue abierto' : 'siguen abiertos'}`, s: 'No se marcaron entregados', b: 'Ver', f: acc.viejos },
+    v.viejos.length && { k: 'viejos', t: `${v.viejos.length} de otros días ${v.viejos.length === 1 ? 'sigue abierto' : 'siguen abiertos'}`, s: deben ? `${deben === 1 ? 'A 1 le falta' : `A ${deben} les falta`} su pago` : 'No se marcaron entregados', b: 'Ver', f: acc.viejos },
   ].filter(Boolean)
   return (
     <section className="pv-vidrio cj-ta">
@@ -193,7 +204,7 @@ export function Viejos({ lista, onDia }) {
         {dias.map(([f, l]) => (
           <button key={f} type="button" className="dm-viejo" onClick={() => onDia(f)}>
             <b>{diaCorto(f)} {f.slice(0, 4)}</b>
-            <span>{l.map(d => <span key={d.id}>{d.nombre}, {ESTADO_VIEJO[d.estado]}</span>)}</span>
+            <span>{l.map(d => <span key={d.id}>{d.nombre}, {d.falta_pago ? 'falta su pago' : ESTADO_VIEJO[d.estado]}</span>)}</span>
             <ChevronDown size={20} aria-hidden />
           </button>
         ))}
@@ -211,11 +222,17 @@ export default function Reparto({ v, acc }) {
   const hechos = [...v.entregados, ...v.cancelados]
   return (
     <div className="pv-entra cj-col">
-      {v.activos.length + v.entregados.length > 0 && <Avance v={v} />}
+      {v.activos.length + v.porPagar.length + v.entregados.length > 0 && <Avance v={v} />}
       <div className="cj-dos dm-dos">
         <div className="cj-col">
           {sigue ? <LaQueSigue key={sigue.id} d={sigue} v={v} acc={acc} />
-            : <section className="pv-vidrio cj-ta">{hechos.length ? <div className="cj-bien"><Check size={21} aria-hidden /> Ya no falta ningún domicilio</div> : <p className="ct-nada">No hay domicilios para este día</p>}</section>}
+            : <section className="pv-vidrio cj-ta">{v.porPagar.length ? <div className="cj-bien"><Check size={21} aria-hidden /> Ya pasaste con todos. Solo falta que paguen.</div> : hechos.length ? <div className="cj-bien"><Check size={21} aria-hidden /> Ya no falta ningún domicilio</div> : <p className="ct-nada">No hay domicilios para este día</p>}</section>}
+          {v.porPagar.length > 0 && (
+            <section className="pv-vidrio cj-ta dm-lista">
+              <h2>Falta su pago, {v.porPagar.length}</h2>
+              <div>{v.porPagar.map(d => <Fila key={d.id} d={d} v={v} acc={acc} abierta={abierta === d.id} onAbrir={() => setAbierta(abierta === d.id ? null : d.id)} />)}</div>
+            </section>
+          )}
           {resto.length > 0 && (
             <section className="pv-vidrio cj-ta dm-lista">
               <h2>Después</h2>

@@ -1,0 +1,103 @@
+/* Menú "Riel" en vidrio crema. Lo usan el admin y las pantallas del
+   colaborador. El fondo es el mismo degradado fijo de .pv (pos/vidrio.css):
+   así el riel y la pantalla se ven como una sola pieza. */
+
+.mn {
+  --mn-suave: #63564a;
+  min-height: 100vh;
+  color: var(--tinta);
+  background:
+    radial-gradient(48% 46% at 6% 4%, rgba(138,172,221,0.42), transparent 72%),
+    radial-gradient(46% 50% at 98% 30%, rgba(221,138,108,0.42), transparent 72%),
+    radial-gradient(50% 44% at 40% 104%, rgba(244,211,108,0.30), transparent 72%),
+    linear-gradient(175deg, #fdfaf5, #f5ecdf);
+  background-attachment: fixed;
+}
+/* Lo que flota pegado a la izquierda o abajo en cada pantalla se recorre estas
+   medidas para no quedar tapado por el menú. */
+html:has(.mn-riel) { --menu-izq: 148px; }
+.mn-contenido { margin-left: 148px; min-width: 0; overflow-x: clip; }
+.mn-tope, .mn-cel { display: none; }
+
+.mn-riel {
+  position: fixed; z-index: 100; left: 12px; top: 12px; width: 136px; max-height: calc(100vh - 24px);
+  display: flex; flex-direction: column; gap: 2px; padding: 12px 10px 10px; overflow-y: auto; scrollbar-width: none;
+  background: linear-gradient(155deg, rgba(255,255,255,0.90), rgba(255,255,255,0.58));
+  border: 1px solid rgba(255,255,255,0.95); border-radius: 26px;
+  box-shadow: 0 18px 44px rgba(120,80,50,0.16), inset 0 1.5px 0 #fff;
+}
+.mn-riel::-webkit-scrollbar { display: none; }
+.mn-riel > img { width: 114px; height: auto; flex: none; margin: 0 auto 8px; }
+
+.mn-boton {
+  position: relative; flex: 0 1 62px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  border-radius: 18px; font-size: 13px; line-height: 1.15; font-weight: 700; text-align: center; color: var(--tinta); cursor: pointer;
+}
+.mn-boton svg { color: #98391f; flex: none; }
+.mn-boton:hover { background: rgba(255,255,255,0.85); }
+.mn-boton[aria-expanded='true'] { background: #fff; box-shadow: 0 6px 16px rgba(120,80,50,0.18); }
+.mn-boton[aria-current], .mn-aqui:not([aria-expanded='true']), .mn-tarjeta[aria-current] {
+  color: #fff; font-weight: 800; background: linear-gradient(180deg, #c65f42, #983c26);
+  box-shadow: 0 8px 18px rgba(143,50,25,0.30), inset 0 1.5px 0 rgba(255,255,255,0.5);
+}
+.mn-boton[aria-current] svg, .mn-aqui:not([aria-expanded='true']) svg { color: #fff; }
+
+.mn-num { border-radius: 999px; padding: 4px 7px; font-size: 12px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; background: #f6dca0; color: #6d4104; }
+.mn-boton .mn-num { position: absolute; top: 4px; left: calc(50% + 7px); }
+
+.mn-velo { position: fixed; inset: 0; z-index: 99; background: rgba(120,84,60,0.18); }
+.mn-panel {
+  position: fixed; z-index: 101; left: 160px; top: 12px; width: min(820px, calc(100vw - 184px)); max-height: calc(100vh - 24px);
+  overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px 10px; border-radius: 26px; border: 1px solid #fff;
+  background: linear-gradient(160deg, #fffdfa, #fdf3ea); box-shadow: 0 30px 70px rgba(90,50,25,0.32);
+  animation: mn-abre 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@keyframes mn-abre { from { opacity: 0; transform: translateX(-18px); } }
+.mn-panel section { margin-bottom: 9px; }
+.mn-panel h2 { margin: 2px 6px 6px; font-size: 13px; font-weight: 700; color: var(--mn-suave); }
+.mn-tarjetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 7px; }
+.mn-tarjeta {
+  display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 5px 9px 5px 5px; border-radius: 16px;
+  font-size: 13.5px; line-height: 1.2; font-weight: 700; color: var(--tinta);
+  background: rgba(255,255,255,0.8); border: 1px solid #fff; box-shadow: 0 4px 12px rgba(120,80,50,0.10);
+}
+.mn-tarjeta:hover { background: #fff; }
+.mn-tarjeta > i { flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; color: #5a2412; box-shadow: inset 0 1px 0 rgba(255,255,255,0.7); }
+.mn-tarjeta > span:first-of-type { flex: 1; min-width: 0; }
+.mn-salir { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border-radius: 14px; font-size: 14px; font-weight: 600; color: var(--mn-suave); cursor: pointer; }
+.mn-salir:hover { background: #fff; }
+.mn a:focus-visible, .mn-riel button:focus-visible, .mn-salir:focus-visible { outline: 3px solid #466d9b; outline-offset: 2px; }
+
+/* ── Celular ─────────────────────────────────────────────────────────── */
+@media (max-width: 860px) {
+  html:has(.mn-riel) { --menu-izq: 0px; --barra-inf: calc(80px + env(safe-area-inset-bottom)); }
+
+  .mn-compu { display: none; }
+  .mn-cel { display: block; }
+  .mn-tope {
+    position: fixed; z-index: 98; top: 0; left: 0; right: 0; height: 56px; padding: 0 16px;
+    display: flex; align-items: center; gap: 11px; font-size: 14px; font-weight: 700;
+    background: rgba(255,253,250,0.96); border-bottom: 1px solid var(--w06);
+  }
+  .mn-tope img { height: 42px; width: auto; }
+  .mn-contenido { margin-left: 0; padding-top: 56px; padding-bottom: var(--barra-inf); }
+
+  .mn-riel {
+    left: 8px; right: 8px; top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); width: auto; max-height: none; z-index: 110;
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 5px; border-radius: 24px; overflow: visible;
+    background: rgba(255,253,250,0.98); box-shadow: 0 10px 30px rgba(120,80,50,0.24);
+  }
+  .mn-riel > img, .mn-boton:nth-of-type(n+5):not(.mn-mas) { display: none; }
+  .mn-boton { min-height: 54px; }
+  .mn-aqui-cel:not([aria-expanded='true']) { color: #fff; background: linear-gradient(180deg, #c65f42, #983c26); }
+  .mn-aqui-cel:not([aria-expanded='true']) svg { color: #fff; }
+
+  .mn-velo { z-index: 105; background: rgba(90,60,40,0.42); }
+  .mn-panel {
+    z-index: 106; left: 8px; right: 8px; top: auto; bottom: calc(80px + env(safe-area-inset-bottom)); width: auto;
+    max-height: calc(100dvh - 148px - env(safe-area-inset-bottom)); padding: 14px 12px 8px;
+  }
+  @keyframes mn-abre { from { opacity: 0; transform: translateY(24px); } }
+  .mn-tarjetas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .mn-panel { animation: none; } }

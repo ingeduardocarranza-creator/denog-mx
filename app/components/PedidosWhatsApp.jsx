@@ -396,7 +396,7 @@ export default function PedidosWhatsApp({ embebido = false }) {
           nada visible, y asume que quedó — que es justo como se acumularon 39
           comprobantes resueltos con el dinero fuera del sistema. */}
       {avisoAccion && (
-        <div style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 60, display: 'flex', alignItems: 'flex-start', gap: 12, background: '#2a1a16', border: '1px solid rgba(193,85,58,0.5)', borderRadius: 12, padding: '13px 16px', boxShadow: '0 8px 28px rgba(0,0,0,0.55)', maxWidth: 'min(520px, calc(100vw - 32px))' }}>
+        <div style={{ position: 'fixed', left: '50%', bottom: 'calc(24px + var(--barra-inf, 0px))', transform: 'translateX(-50%)', zIndex: 60, display: 'flex', alignItems: 'flex-start', gap: 12, background: '#2a1a16', border: '1px solid rgba(193,85,58,0.5)', borderRadius: 12, padding: '13px 16px', boxShadow: '0 8px 28px rgba(0,0,0,0.55)', maxWidth: 'min(520px, calc(100vw - 32px))' }}>
           <span style={{ fontSize: 15, lineHeight: 1.2, flexShrink: 0 }}>⚠️</span>
           <span style={{ color: 'var(--w80)', fontSize: 12.5, lineHeight: 1.5 }}>{avisoAccion}</span>
           <button onClick={() => setAvisoAccion('')}
@@ -405,7 +405,7 @@ export default function PedidosWhatsApp({ embebido = false }) {
       )}
 
       {descarteReciente && (
-        <div style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 50, display: 'flex', alignItems: 'center', gap: 14, background: '#1c1c22', border: '1px solid var(--w14)', borderRadius: 12, padding: '11px 16px', boxShadow: '0 8px 28px rgba(0,0,0,0.5)', maxWidth: 'calc(100vw - 32px)' }}>
+        <div style={{ position: 'fixed', left: '50%', bottom: 'calc(24px + var(--barra-inf, 0px))', transform: 'translateX(-50%)', zIndex: 50, display: 'flex', alignItems: 'center', gap: 14, background: '#1c1c22', border: '1px solid var(--w14)', borderRadius: 12, padding: '11px 16px', boxShadow: '0 8px 28px rgba(0,0,0,0.5)', maxWidth: 'calc(100vw - 32px)' }}>
           <span style={{ color: 'var(--w75)', fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 320 }}>
             🚫 Descartado{descarteReciente.resumen ? `: ${descarteReciente.resumen}` : ''}
           </span>

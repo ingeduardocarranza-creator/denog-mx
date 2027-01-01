@@ -1,7 +1,7 @@
 'use client'
 import MenuLateral from '../../components/MenuLateral'
-import { GRUPOS_COLABORADOR } from '../../../lib/menuColaborador'
+import { FIJOS_COLABORADOR, GRUPOS_COLABORADOR } from '../../../lib/menuColaborador'
 
 export default function CatalogoColaboradorLayout({ children }) {
-  return <MenuLateral grupos={GRUPOS_COLABORADOR}>{children}</MenuLateral>
+  return <MenuLateral fijos={FIJOS_COLABORADOR} grupos={GRUPOS_COLABORADOR}>{children}</MenuLateral>
 }

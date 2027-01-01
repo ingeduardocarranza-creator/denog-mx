@@ -9,6 +9,7 @@ import { prepararSonido } from '../../../lib/pos/sonidoCobro';
 import EncabezadoPos, { AvisosPos, SeccionPos } from '../../components/pos/EncabezadoPos';
 import { calcularCuentaEntrega, indicePrimerBloqueCobrable } from '../../../lib/pos/cuentaEntrega';
 import { calcularTotalesCarrito, evaluarDescuento } from '../../../lib/pos/tiendaUtils';
+import AvisoRetiro from '../../components/caja/AvisoRetiro';
 import PantallaClienteEnlace from '../../components/pos/PantallaClienteEnlace';
 import { armarEstadoPantalla } from '../../../lib/pantallaCliente/estado';
 import { useLectorCliente } from '../../../lib/pos/lectorCliente';
@@ -33,9 +34,7 @@ export default function PuntoDeVenta() {
   const [turnoInfo, setTurnoInfo] = useState(null)
   const [turnoOcupado, setTurnoOcupado] = useState(null)
   const [colaborador, setColaborador] = useState(null)
-  const [retiroPendiente, setRetiroPendiente] = useState(null)
   const [horaActual, setHoraActual] = useState('')
-  const [confirmandoRetiro, setConfirmandoRetiro] = useState(false)
   const [vendedorTienda, setVendedorTienda] = useState(null)
   const [vendedores, setVendedores] = useState([])
   const [ventaPropia, setVentaPropia] = useState(false)
@@ -86,14 +85,6 @@ export default function PuntoDeVenta() {
     return () => clearInterval(intervalo)
   }, [])
 
-  useEffect(() => {
-    if (turnoEstado === 'activo') {
-      verificarRetiroPendiente()
-      const intervalo = setInterval(verificarRetiroPendiente, 10000)
-      return () => clearInterval(intervalo)
-    }
-  }, [turnoEstado])
-
   // Ojo: esto NO debe filtrar por fecha. El turno abierto puede ser de un
   // día anterior (se abrió y no se cerró antes de medianoche); si aquí se
   // preguntara solo por "hoy" la pantalla diría "sin turno" mientras el
@@ -118,25 +109,6 @@ export default function PuntoDeVenta() {
     } else {
       setTurnoEstado('sin_turno')
     }
-  }
-
-  const verificarRetiroPendiente = async () => {
-    const res = await fetch('/api/retiros?estado=pendiente')
-    const data = await res.json()
-    if (data.ok && data.retiros?.length > 0) setRetiroPendiente(data.retiros[0])
-    else setRetiroPendiente(null)
-  }
-
-  const confirmarRetiro = async () => {
-    if (!retiroPendiente) return
-    setConfirmandoRetiro(true)
-    await fetch('/api/retiros/confirmar', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: retiroPendiente.id })
-    })
-    setConfirmandoRetiro(false)
-    setRetiroPendiente(null)
   }
 
   const getDiaSemana = () => {
@@ -609,22 +581,7 @@ export default function PuntoDeVenta() {
               detalle={`Turno abierto ${getTiempoTurno()}`}
               onSalir={async () => { await fetch('/api/auth/logout', { method: 'POST' }); localStorage.removeItem('cliente'); window.location.href = '/' }} />
 
-          {/* Retiro pendiente */}
-          {retiroPendiente && (
-            <div className="pv-vidrio" style={{ padding: '12px 20px', display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{ fontSize: 16 }}>📤</span>
-                <div>
-                  <div style={{ color: '#98391f', fontSize: 15, fontWeight: 600 }}>Retiro pendiente de confirmar</div>
-                  <div style={{ color: 'var(--pv-suave)', fontSize: 13.5 }}>El admin solicitó retirar ${retiroPendiente.monto?.toLocaleString('es-MX')} · {retiroPendiente.motivo}</div>
-                </div>
-              </div>
-              <button onClick={confirmarRetiro} disabled={confirmandoRetiro}
-                className="pv-btn">
-                {confirmandoRetiro ? 'Confirmando...' : 'Confirmar retiro →'}
-              </button>
-            </div>
-          )}
+            <AvisoRetiro ocupado={mostrarModalCobro || !!cobroListo} />
 
             {!cobroListo && <AvisosPos mensaje={mensaje} ticketListo={ticketListo} envio={envioTicketEstado} onEnviar={enviarWhatsApp} />}
 

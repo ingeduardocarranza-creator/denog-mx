@@ -1,0 +1,146 @@
+/* Caja del admin: El día, El mes y Sacar dinero. Se apoya en pos/vidrio.css
+   (.pv-*) y catalogo/catalogo.css (.ct-*); aquí todo empieza con .cj. */
+.cj { font-variant-numeric:tabular-nums }
+.cj-col { display:flex;flex-direction:column;gap:18px;min-width:0 }
+.cj-dos { display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px }
+.cj-suelto { align-items:start }
+.cj-par { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px }
+.cj-ta { padding:20px 22px;display:flex;flex-direction:column;gap:12px;min-width:0 }
+.cj-ta h2 { font-size:19px;font-weight:800;letter-spacing:-.4px }
+.cj-su { color:var(--pv-suave);font-weight:600;font-size:14px;overflow-wrap:anywhere }
+.cj-espera { padding:44px 22px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;font-weight:700 }
+/* Encabezado: fecha y botones */
+.cj-fecha { display:flex;align-items:center;gap:4px;font-weight:700 }
+.cj-fecha>button { width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#98391f;background:rgba(255,255,255,.7);cursor:pointer }
+.cj-fecha>button:disabled { opacity:.35;cursor:default }
+.cj-fecha span { position:relative }
+.cj-fecha span button { min-height:44px;min-width:170px;padding:0 8px;font-weight:700;font-size:15px;text-align:center;cursor:pointer }
+.cj-fecha span button::first-letter { text-transform:uppercase }
+.cj-fecha input { position:absolute;left:50%;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none }
+.cj-acc { display:flex;gap:9px;flex-wrap:wrap }
+.cj-acc>* { min-height:52px;font-size:16px;padding:0 20px }
+/* Cuánto debe haber */
+.cj-gran { font-size:clamp(64px,6.4vw,96px);line-height:1;font-weight:800;letter-spacing:-.046em;color:#8f3219 }
+.cj-gran.cj-m { font-size:54px }
+.cj-hero { display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:20px }
+.cj-hl { display:flex;flex-direction:column;justify-content:space-between;gap:16px;min-width:0;flex:1 }
+.cj-ec { display:flex;flex-wrap:wrap;align-items:center;gap:8px }
+.cj-ec div { padding:10px 16px;border-radius:18px;background:rgba(255,255,255,.78);font-size:13px;font-weight:700;color:var(--pv-suave) }
+.cj-ec b { display:block;font-size:21px;font-weight:800;letter-spacing:-.5px;color:var(--tinta) }
+.cj-ec>i { font-style:normal;font-size:24px;font-weight:800;color:#98391f }
+.cj-ec .mas b { color:#0b6e4f }
+.cj-ec .men b { color:#a3241b }
+.cj-deja { display:flex;flex-direction:column;justify-content:space-between;gap:12px;padding:20px;border-radius:22px;background:rgba(11,110,79,.11);color:#0a5a41;font-weight:700;font-size:16px }
+.cj-deja b { display:block;font-size:42px;font-weight:800;letter-spacing:-1.6px;line-height:1.15 }
+.cj-deja small { display:block;font-size:14px;font-weight:600 }
+.cj-deja .pv-btn { width:100%;min-height:52px;font-size:16px }
+.cj-deja.poco { background:rgba(244,196,92,.32);color:#7a4a05 }
+.cj-falto { justify-content:space-between }
+.cj-falto .cj-deja { padding:14px 18px }
+/* Por atender */
+.cj-pen { display:flex;align-items:center;gap:12px;padding:11px 12px 11px 14px;border-radius:18px;background:rgba(255,255,255,.75) }
+.cj-pen>div { flex:1;min-width:0 }
+.cj-pen b { display:block;font-weight:800 }
+.cj-pen .cj-su { display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden }
+.cj-pen .pv-claro { padding:0 14px;flex:none }
+.cj-bien { display:flex;gap:10px;align-items:center;padding:14px;border-radius:18px;background:rgba(11,110,79,.1);color:#0b6e4f;font-weight:700 }
+/* Métodos de pago */
+.cj-me { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px }
+.cj-me>section { padding:15px 18px;display:flex;align-items:center;gap:13px;min-width:0 }
+.cj-pi { flex:none;width:46px;height:46px;border-radius:15px;display:grid;place-items:center;color:#fff;background:var(--c) }
+.cj-me b { display:block;font-size:25px;line-height:1.15;font-weight:800;letter-spacing:-.8px;color:var(--c) }
+/* Turnos y retiros */
+.cj-turno { border-radius:20px;background:rgba(255,255,255,.66);border:1px solid #fff;padding:13px 14px;display:flex;flex-direction:column;gap:11px }
+.cj-quien { display:flex;align-items:center;gap:11px;flex-wrap:wrap }
+.cj-quien>div { flex:1;min-width:120px }
+.cj-quien b { display:block;font-size:16px;font-weight:800 }
+.cj-ini { width:42px;height:42px;flex:none;border-radius:14px;display:grid;place-items:center;color:#fff;font-weight:800;background:linear-gradient(165deg,#c1553a,#8f3219) }
+.cj-sello { display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:99px;font-size:13px;font-weight:700;white-space:nowrap;background:rgba(42,33,24,.08);color:#54483d }
+.cj-sello.ok { background:rgba(11,110,79,.14);color:#0b6e4f }
+.cj-sello.ojo { background:#fbe3ab;color:#6d4204 }
+.cj-tres { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px }
+.cj-tres div { padding:9px 12px;border-radius:14px;background:rgba(193,85,58,.07);font-size:13px;font-weight:600;color:var(--pv-suave);display:flex;flex-direction:column;justify-content:space-between }
+.cj-tres b { font-size:18px;font-weight:800;color:var(--tinta) }
+.cj-pie { display:flex;align-items:center;justify-content:space-between;gap:10px }
+.cj-pie .cj-su { min-width:0 }
+.cj-pie .pv-claro { flex:none }
+.cj-re { display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0 }
+.cj-re+.cj-re, .cj-li+.cj-li { border-top:1px solid rgba(42,33,24,.1) }
+.cj-re b { font-size:17px;font-weight:800 }
+/* El mes */
+.cj-ba { display:grid;grid-template-columns:minmax(0,212px) minmax(0,1fr) 92px 20px;gap:14px;align-items:center;width:100%;min-height:54px;padding:5px 8px;border-radius:16px;font-weight:700;text-align:left;cursor:pointer }
+.cj-ba:not(:disabled):hover { background:rgba(255,255,255,.7) }
+.cj-ba:disabled { cursor:default }
+.cj-ba small, .cj-li small { display:block;font-size:13px;font-weight:600;color:var(--pv-suave) }
+.cj-riel i { display:block;height:22px;border-radius:9px;background:var(--c) }
+.cj-ba strong { text-align:right;font-size:18px;font-weight:800 }
+.cj-li { display:flex;justify-content:space-between;gap:12px;padding:10px 0;font-weight:700 }
+.cj-li>span:first-child { min-width:0;overflow-wrap:anywhere }
+.cj-pagan { display:flex;gap:4px;height:56px }
+.cj-pagan i { flex-basis:0;min-width:3px;border-radius:14px }
+.cj-ley { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px }
+.cj-ley div { font-size:14px;font-weight:600;color:var(--pv-suave) }
+.cj-ley b { display:block;font-size:23px;font-weight:800;letter-spacing:-.7px;color:var(--c) }
+.cj-sem { display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:9px;height:190px }
+.cj-sem div { display:flex;flex-direction:column;justify-content:flex-end;text-align:center;font-size:13px;font-weight:700;gap:4px }
+.cj-sem i { border-radius:12px 12px 6px 6px;background:rgba(193,85,58,.28);min-height:3px }
+.cj-sem .fuerte i { background:linear-gradient(180deg,#c65f42,#983c26) }
+/* Ventanas y motivos (los motivos también salen en /pos/caja) */
+.cj-lista { max-height:52vh;overflow:auto }
+.cj-h3 { font-size:16px;font-weight:800 }
+.cj-chips { display:flex;gap:7px;flex-wrap:wrap }
+.cj-din { display:flex;align-items:center;gap:6px;padding:4px 18px;border-radius:20px;background:#fff;border:2px solid rgba(42,33,24,.14);font-size:42px;font-weight:800;color:#98391f }
+.cj-din:focus-within { border-color:#c1553a;box-shadow:0 0 0 4px rgba(193,85,58,.15) }
+.cj-din input { width:100%;min-width:0;height:66px;border:0;outline:0;background:none;font-weight:800;letter-spacing:-1.4px;color:var(--tinta);appearance:textfield }
+.cj-din input::-webkit-inner-spin-button { appearance:none;margin:0 }
+.cj-tx { width:100%;min-height:50px;border-radius:16px;border:1.5px solid rgba(42,33,24,.14);background:#fff;padding:0 15px;font-size:16px;font-weight:600;outline:0 }
+.cj-tx:focus { border-color:#c1553a;box-shadow:0 0 0 4px rgba(193,85,58,.15) }
+
+@media (min-width:641px) and (max-width:1480px) {
+  .cj-hero { grid-template-columns:minmax(0,1fr) 224px }
+  .cj-gran { font-size:60px }
+  .cj-deja { padding:16px }
+  .cj-deja b { font-size:36px }
+  .cj-ec { display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .cj-ec>i { display:none }
+  .cj-ec div { padding:9px 10px }
+  .cj-ec b { font-size:18px }
+}
+@media (max-width:1200px) {
+  .cj-dos, .cj-par { grid-template-columns:minmax(0,1fr) }
+}
+@media (max-width:640px) {
+  .cj .pv-marco, .cj-col, .cj-dos, .cj-par { gap:13px }
+  .cj .pv-tabs { display:flex;border-radius:999px }
+  .cj-ta { padding:17px 15px }
+  .cj-hero { grid-template-columns:minmax(0,1fr) }
+  .cj-gran { font-size:60px }
+  .cj-fecha { justify-content:space-between;width:100% }
+  .cj-acc { width:100% }
+  .cj-acc>* { flex:1;padding:0 10px;font-size:15px }
+  .cj-ec { display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .cj-ec>i { display:none }
+  .cj-ec div { padding:9px 10px }
+  .cj-ec b { font-size:18px }
+  .cj-me { gap:8px }
+  .cj-me>section { flex-direction:column;align-items:flex-start;padding:12px;gap:8px }
+  .cj-pi { width:38px;height:38px }
+  .cj-me b { font-size:19px }
+  .cj-me .cj-su { font-size:13px }
+  .cj-tres div { padding:8px 9px }
+  .cj-tres b { font-size:16px }
+  .cj-ba { grid-template-columns:minmax(0,1fr) auto 20px;gap:5px 10px }
+  .cj-riel { grid-area:2/1/3/4 }
+  .cj-riel i { height:12px }
+  .cj-ley b { font-size:18px }
+  .cj-ley div { font-size:13px }
+  .cj-sem { gap:5px;height:160px }
+}
+
+/* Aviso de retiro en el punto de venta */
+.cj-aviso { align-items:center;text-align:center;padding:26px 22px }
+.cj-aviso .cj-pi { width:58px;height:58px;border-radius:19px }
+.cj-aviso .pv-claro { width:100%;min-height:50px }
+.cj-franja { padding:12px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between }
+.cj-franja b { display:block;font-size:15px;color:#98391f }
+.cj .pv-tabs:not(:has(>:nth-child(3))) { display:none }

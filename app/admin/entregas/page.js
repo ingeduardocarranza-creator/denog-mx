@@ -426,7 +426,7 @@ export default function Entregas() {
                     style={{ flex: 1, background: 'rgba(193,85,58,0.08)', border: '1px solid rgba(193,85,58,0.15)', borderRadius: 8, padding: '8px', color: 'var(--marca-t)', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
                     📝 Capturar pedidos
                   </button>
-                  <button onClick={() => window.location.href = `/admin/reportes`}
+                  <button onClick={() => window.location.href = `/admin/reportes#entrega=${e.id}`}
                     style={{ flex: 1, background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.15)', borderRadius: 8, padding: '8px', color: 'var(--verde)', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
                     📊 Ver reporte
                   </button>

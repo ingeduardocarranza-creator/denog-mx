@@ -26,10 +26,12 @@ export default function AdminCaja() {
 }
 
 function Caja() {
-  const [tab, setTab] = useState('dia')
+  // Reportes abre un mes con /admin/caja#mes=2026-12.
+  const [pedido] = useState(() => /^#mes=(\d{4}-\d{2})$/.exec(window.location.hash)?.[1])
+  const [tab, setTab] = useState(pedido ? 'mes' : 'dia')
   const [hoy, setHoy] = useState(hoyLocal)
   const [fecha, setFecha] = useState(hoyLocal)
-  const [mes, setMes] = useState(() => hoyLocal().slice(0, 7))
+  const [mes, setMes] = useState(() => pedido || hoyLocal().slice(0, 7))
   const [panel, setPanel] = useState(null)
   const [delMes, setDelMes] = useState(null)
   const [sacar, setSacar] = useState(null) // null o el monto con que abre

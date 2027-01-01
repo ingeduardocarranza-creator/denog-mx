@@ -60,6 +60,8 @@ export default function CatalogoTienda() {
     setVersion((v) => v + 1);
   }, []);
   useEffect(() => { const t = setTimeout(cargar, 0); return () => clearTimeout(t); }, [cargar]);
+  // Reportes manda a Análisis con /admin/catalogo#analisis.
+  useEffect(() => { const t = setTimeout(() => { if (window.location.hash === '#analisis') setTab('analisis'); }, 0); return () => clearTimeout(t); }, []);
 
   const reloj = useRef(0);
   const avisar = useCallback((texto, mal) => {

@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
 import {
@@ -21,6 +21,41 @@ const ICONOS = {
 // los fijos aparece al abrir "Menú".
 const EN_BARRA = 4
 
+// Dónde quedó la gota la última vez. Vive fuera del componente porque /admin y
+// /pos montan cada uno su menú: así la gota también se desliza entre los dos.
+let ultimaGota = null
+
+// Mueve la gota al botón activo. Se estira a medio camino, como líquido, y
+// llega con un rebote corto.
+function moverGota(nav, gota, conAnimacion) {
+  const visibles = [...nav.querySelectorAll('[data-activo]')].filter(b => b.offsetWidth > 0)
+  const boton = visibles[0]
+  gota.hidden = !boton
+  if (!boton) return
+  const fin = { left: boton.offsetLeft, top: boton.offsetTop, width: boton.offsetWidth, height: boton.offsetHeight }
+  const ini = ultimaGota
+  ultimaGota = fin
+  const px = (r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, `${v}px`]))
+  Object.assign(gota.style, px(fin))
+  gota.getAnimations().forEach(a => a.cancel())
+  if (!conAnimacion || !ini || (ini.left === fin.left && ini.top === fin.top)) return
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const vertical = Math.abs(fin.top - ini.top) >= Math.abs(fin.left - ini.left)
+  const [pos, largo, ancho, lado] = vertical ? ['top', 'height', 'width', 'left'] : ['left', 'width', 'height', 'top']
+  const dist = fin[pos] - ini[pos]
+  const estira = Math.min(Math.abs(dist) * 0.4, 80)
+  const medio = {
+    ...fin,
+    [largo]: fin[largo] + estira, [pos]: ini[pos] + dist * 0.55 - estira / 2,
+    [ancho]: fin[ancho] * 0.86, [lado]: fin[lado] + fin[ancho] * 0.07,
+  }
+  const pasado = { ...fin, [pos]: fin[pos] + Math.sign(dist) * 4 }
+  gota.animate(
+    [{ ...px(ini), easing: 'ease-in' }, { ...px(medio), offset: 0.42, easing: 'ease-out' }, { ...px(pasado), offset: 0.8, easing: 'ease-in-out' }, px(fin)],
+    { duration: 480 },
+  )
+}
+
 // Menú "Riel", compartido por app/admin/layout.js y por las pantallas del
 // colaborador en /pos. Una sola fuente de verdad para los dos.
 //
@@ -34,10 +69,19 @@ const EN_BARRA = 4
 export default function MenuLateral({ grupos, fijos, children }) {
   const router = useRouter()
   const pathname = usePathname()
-  // Guarda en qué pantalla se abrió el panel: al cambiar de pantalla (también
-  // con "atrás" del navegador) queda cerrado solo.
-  const [abiertoEn, setAbiertoEn] = useState(null)
-  const abierto = abiertoEn === pathname
+  const [abierto, setAbierto] = useState(false)
+  // A dónde se tocó: la gota sale en el momento, sin esperar a que cargue.
+  const [destino, setDestino] = useState(null)
+  const [ruta, setRuta] = useState(pathname)
+  if (ruta !== pathname) {
+    // Cambió la pantalla (también con "atrás" del navegador).
+    setRuta(pathname)
+    setAbierto(false)
+    setDestino(null)
+  }
+  const nav = useRef(null)
+  const gota = useRef(null)
+  const contenido = useRef(null)
   const botonMas = useRef(null)
   const panel = useRef(null)
 
@@ -49,7 +93,7 @@ export default function MenuLateral({ grupos, fijos, children }) {
     const onTouchMove = (e) => { if (!panel.current?.contains(e.target)) e.preventDefault() }
     const onKey = (e) => {
       if (e.key !== 'Escape') return
-      setAbiertoEn(null)
+      setAbierto(false)
       botonMas.current?.focus()
     }
     document.addEventListener('touchmove', onTouchMove, { passive: false })
@@ -93,16 +137,42 @@ export default function MenuLateral({ grupos, fijos, children }) {
   const cuantos = (items) => items.reduce((n, i) => n + ((i.badgeKey && badges[i.badgeKey]) || 0), 0)
   const numero = (n, clase = '') => n > 0 && <span className={`mn-num ${clase}`}>{n > 99 ? '99+' : n}</span>
   const actual = (item) => (pathname === item.href ? 'page' : undefined)
-  const cerrar = () => setAbiertoEn(null)
+  const cerrar = () => setAbierto(false)
+  const irA = (e, item) => {
+    // Con ⌘, Ctrl o Shift se abre en otra pestaña: aquí no cambia nada.
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return
+    setDestino(item.href)
+    setAbierto(false)
+  }
 
-  const enGrupos = grupos.some(g => g.items.some(i => i.href === pathname))
-  const enFijosOcultos = fijos.slice(EN_BARRA).some(i => i.href === pathname)
+  const activa = destino || pathname
+  const enGrupos = grupos.some(g => g.items.some(i => i.href === activa))
+  const enFijosOcultos = fijos.slice(EN_BARRA).some(i => i.href === activa)
+  const claveActiva = `${activa}|${enGrupos}`
   const pendGrupos = cuantos(grupos.flatMap(g => g.items))
+
+  useLayoutEffect(() => { moverGota(nav.current, gota.current, true) }, [claveActiva])
+  useEffect(() => {
+    // Cambio de tamaño, giro del celular o paso de riel a barra.
+    const ro = new ResizeObserver(() => {
+      const b = [...nav.current.querySelectorAll('[data-activo]')].find(x => x.offsetWidth > 0)
+      if (b && (b.offsetTop !== ultimaGota?.top || b.offsetLeft !== ultimaGota?.left || b.offsetWidth !== ultimaGota?.width || b.offsetHeight !== ultimaGota?.height)) {
+        moverGota(nav.current, gota.current, false)
+      }
+    })
+    ro.observe(nav.current)
+    return () => ro.disconnect()
+  }, [])
+  useEffect(() => {
+    // Sólo opacidad: un transform aquí movería lo que cada pantalla fija abajo.
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    contenido.current.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' })
+  }, [pathname])
 
   const tarjeta = (item, tono) => {
     const Icono = ICONOS[item.icono] || Package
     return (
-      <Link key={item.href} href={item.href} prefetch={false} onClick={cerrar} className="mn-tarjeta" aria-current={actual(item)}>
+      <Link key={item.href} href={item.href} prefetch={false} onClick={e => irA(e, item)} className="mn-tarjeta" aria-current={actual(item)}>
         <i style={{ background: tono }}><Icono size={19} strokeWidth={2} /></i>
         <span>{item.label}</span>
         {numero(cuantos([item]))}
@@ -118,25 +188,27 @@ export default function MenuLateral({ grupos, fijos, children }) {
         Denog USA Compras
       </header>
 
-      <nav className="mn-riel" aria-label="Menú principal">
+      <nav ref={nav} className="mn-riel" aria-label="Menú principal">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/logo-menu.webp" alt="Denog USA Compras" width={420} height={264} className="logo-saluda" />
+        <span ref={gota} className="mn-gota" aria-hidden="true" hidden />
         {fijos.map(item => {
           const Icono = ICONOS[item.icono] || Package
           return (
-            <Link key={item.href} href={item.href} prefetch={false} onClick={cerrar} className="mn-boton" aria-current={actual(item)}>
-              <Icono size={22} strokeWidth={2} />
+            <Link key={item.href} href={item.href} prefetch={false} onClick={e => irA(e, item)} className="mn-boton" aria-current={actual(item)} data-activo={activa === item.href || undefined}>
+              <Icono size={26} strokeWidth={2} />
               <span>{item.corto || item.label}</span>
               {numero(cuantos([item]))}
             </Link>
           )
         })}
         <button
-          ref={botonMas} type="button" onClick={() => setAbiertoEn(abierto ? null : pathname)}
+          ref={botonMas} type="button" onClick={() => setAbierto(a => !a)}
           aria-expanded={abierto} aria-controls="mn-panel"
+          data-activo={enGrupos || enFijosOcultos || undefined}
           className={`mn-boton mn-mas ${enGrupos ? 'mn-aqui' : ''} ${enFijosOcultos ? 'mn-aqui-cel' : ''}`}
         >
-          <LayoutGrid size={22} strokeWidth={2} />
+          <LayoutGrid size={26} strokeWidth={2} />
           <span>Más</span>
           {numero(pendGrupos, 'mn-compu')}
           {numero(pendGrupos + cuantos(fijos.slice(EN_BARRA)), 'mn-cel')}
@@ -151,8 +223,8 @@ export default function MenuLateral({ grupos, fijos, children }) {
               <h2>Todos los días</h2>
               <div className="mn-tarjetas">{fijos.map(i => tarjeta(i, '#f3c3ae'))}</div>
             </section>
-            {grupos.map(g => (
-              <section key={g.label}>
+            {grupos.map((g, i) => (
+              <section key={g.label} style={{ animationDelay: `${i * 28}ms` }}>
                 <h2>{g.label}</h2>
                 <div className="mn-tarjetas">{g.items.map(i => tarjeta(i, g.tono))}</div>
               </section>
@@ -162,7 +234,7 @@ export default function MenuLateral({ grupos, fijos, children }) {
         </>
       )}
 
-      <div className="mn-contenido">{children}</div>
+      <div ref={contenido} className="mn-contenido">{children}</div>
     </div>
   )
 }

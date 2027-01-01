@@ -34,10 +34,10 @@ export function Fecha({ valor, hoy, mes, onCambiar }) {
 }
 
 // Mientras carga, o si falló: nunca un cero que parezca dato.
-export function Espera({ error, onReintentar }) {
+export function Espera({ error, onReintentar, texto = 'Cargando la caja…' }) {
   return (
     <section className="pv-vidrio cj-espera" role={error ? 'alert' : 'status'}>
-      {error || 'Cargando la caja…'}
+      {error || texto}
       {error && <button type="button" className="pv-claro" onClick={onReintentar}><RefreshCw size={17} aria-hidden /> Reintentar</button>}
     </section>
   )

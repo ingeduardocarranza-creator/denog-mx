@@ -4,7 +4,8 @@ import { ChevronRight } from 'lucide-react'
 import { Cerrar, Ventana } from '@/app/components/catalogo/Piezas'
 import { Espera, diaCorto, nombreCorto, pesos } from './Piezas'
 
-const RENGLON = {
+// También lo usa Reportes, en Control.
+export const RENGLON = {
   registrado: ['Retiros registrados', 'Con el botón Sacar dinero', '#0b6e4f'],
   retiro: ['Retiros sin registrar', 'Salieron como faltante', '#c1553a'],
   domicilio: ['Domicilios cobrados aparte', 'Ese efectivo no entró a la caja', '#3b5f8c'],

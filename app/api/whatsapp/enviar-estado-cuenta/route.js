@@ -12,7 +12,7 @@ const supabase = createClient(
   { auth: { persistSession: false } }
 )
 
-// POST /api/whatsapp/enviar-estado-cuenta   { entrega_id, cliente_id }
+// POST /api/whatsapp/enviar-estado-cuenta   { entrega_id, cliente_id, solo_si_falta? }
 // Manda el estado de cuenta de ese cliente en esa entrega por WhatsApp:
 // imagen libre si escribió en las últimas 24h, o la plantilla aprobada si no.
 export async function POST(req) {
@@ -29,6 +29,7 @@ export async function POST(req) {
       entregaId,
       clienteId,
       enviadoPor: sesion?.id || null,
+      soloSiFalta: body?.solo_si_falta === true,
     })
     return NextResponse.json(resultado, { status: resultado.ok ? 200 : 400 })
   } catch (e) {

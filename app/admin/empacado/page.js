@@ -55,6 +55,8 @@ export default function Empacado() {
   const rtOk = useRef(false)
   const tickRef = useRef(() => {})
   const [faltaContar, setFaltaContar] = useState(false)
+  const [avisoEmpaque, setAvisoEmpaque] = useState(false) // tocó "Cliente empacado" sin elegir bolsa
+  const selectorEmpaqueRef = useRef(null)
   const [editando, setEditando] = useState(null)   // { id, texto, guardando, error }
   const [editPiezas, setEditPiezas] = useState(null) // { id, n, guardando, error }
   const [etiquetasAbierto, setEtiquetasAbierto] = useState(false)
@@ -374,6 +376,10 @@ export default function Empacado() {
   }
   const faltanRecoger = cliente ? cliente.items.filter(it => !recogidos[it.id] && it.estado !== 'empacado' && it.estado !== 'Entregado').length : 0
   const faltanPiezas = cliente ? cliente.items.reduce((s, it) => s + ((it.cantidad || 1) - piezasContadas(it)), 0) : 0
+  // Sin tipo de empaque no se puede dar "Cliente empacado": la etiqueta y el
+  // conteo de bolsas dependen de él. Si no hay artículos de bolsa no aplica.
+  const faltaEmpaque = !!cliente && cliente.items.length > 0 && !cliente.tipoEmpaque
+  useEffect(() => { setAvisoEmpaque(false) }, [cliente?.cliente_id])
   useEffect(() => { vivoRef.current = { cliente, pedidos, miTramo, pareja, debeElegir } })
 
   // El empacador de un equipo avisa en cuanto cambia de cliente, para que su
@@ -559,6 +565,7 @@ export default function Empacado() {
   const setTipoEmpaqueCliente = async (tipo) => {
     if (!cliente || procesando) return
     const nuevoTipo = cliente.tipoEmpaque === tipo ? null : tipo
+    if (nuevoTipo) setAvisoEmpaque(false)
     setProcesando(true)
     await actualizarTodos(cliente.items.filter(it => it.estado !== 'Entregado'), { tipo_empaque: nuevoTipo })
     setProcesando(false)
@@ -567,6 +574,11 @@ export default function Empacado() {
   const marcarClienteEmpacado = async () => {
     if (!cliente || procesando || cliente.status === 'entregado') return
     if (cliente.status !== 'empacado' && faltanPiezas > 0) { setFaltaContar(true); return }
+    if (cliente.status !== 'empacado' && faltaEmpaque) {
+      setAvisoEmpaque(true)
+      selectorEmpaqueRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      return
+    }
     setProcesando(true)
     const nuevoEstado = cliente.status === 'empacado' ? 'comprado' : 'empacado'
     // Nunca se reescribe el estado de lo ya entregado.
@@ -1242,7 +1254,11 @@ export default function Empacado() {
                       <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: '#f97316', padding: '0 6px 2px' }}>⏸ Artículos pendientes</div>
                       {cliente.pendienteItems.map(it => (
                         <div key={it.id} style={{ background: 'rgba(249,115,22,0.08)', border: '1px solid rgba(249,115,22,0.3)', borderRadius: 10, padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                          <div style={{ fontSize: 14, color: '#f97316', fontWeight: 600 }}>{it.descripcion} · ×{it.cantidad || 1}</div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                            <FotoPedido url={fotos[it.id]} descripcion={it.descripcion} tam={44}
+                              onAmpliar={fotos[it.id] ? () => setFotoModal({ url: fotos[it.id], descripcion: it.descripcion }) : null} />
+                            <div style={{ fontSize: 14, color: '#f97316', fontWeight: 600 }}>{it.descripcion} · ×{it.cantidad || 1}</div>
+                          </div>
                           <button onClick={() => togglePendiente(it)}
                             style={{ background: 'transparent', color: 'var(--w60)', border: '1px solid var(--w20)', borderRadius: 8, padding: '6px 12px', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
                             ↩ Regresar
@@ -1258,8 +1274,12 @@ export default function Empacado() {
                       <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--rojo)', padding: '0 6px 2px' }}>❌ Sin llegar</div>
                       {cliente.noLlegoItems.map(it => (
                         <div key={it.id} style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 10, padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                          <div style={{ fontSize: 14, color: 'var(--w70)' }}>
-                            <span style={{ textDecoration: 'line-through' }}>{it.descripcion}</span> · ×{it.cantidad || 1}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                            <FotoPedido url={fotos[it.id]} descripcion={it.descripcion} tam={44}
+                              onAmpliar={fotos[it.id] ? () => setFotoModal({ url: fotos[it.id], descripcion: it.descripcion }) : null} />
+                            <div style={{ fontSize: 14, color: 'var(--w70)' }}>
+                              <span style={{ textDecoration: 'line-through' }}>{it.descripcion}</span> · ×{it.cantidad || 1}
+                            </div>
                           </div>
                           <button onClick={() => toggleNoLlego(it)}
                             style={{ background: 'transparent', color: 'var(--w60)', border: '1px solid var(--w20)', borderRadius: 8, padding: '6px 12px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
@@ -1271,8 +1291,10 @@ export default function Empacado() {
                   )}
 
                   {/* Selector de tipo de empaque (al final: primero se recolecta, luego se elige la bolsa) */}
-                  <div style={{ padding: movil ? '4px 10px 14px' : '4px 20px 14px' }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--w50)', marginBottom: 8 }}>Ahora elige el tipo de empaque de esta bolsa</div>
+                  <div ref={selectorEmpaqueRef} style={{ padding: movil ? '4px 10px 14px' : '4px 20px 14px' }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: avisoEmpaque ? 'var(--rojo)' : 'var(--w50)', marginBottom: 8 }}>
+                      {avisoEmpaque ? '⚠️ Elige el tipo de empaque para poder marcar al cliente' : 'Ahora elige el tipo de empaque de esta bolsa'}
+                    </div>
                     <div style={{ display: 'flex', gap: 8 }}>
                       {Object.entries(TIPO_EMPAQUE).map(([key, meta]) => {
                         const activo = cliente.tipoEmpaque === key
@@ -1282,7 +1304,7 @@ export default function Empacado() {
                               flex: 1, minWidth: 0, display: 'flex', flexDirection: movil ? 'column' : 'row', alignItems: 'center', justifyContent: 'center', gap: movil ? 2 : 8,
                               padding: movil ? '10px 4px' : '12px 10px', minHeight: movil ? 72 : undefined, borderRadius: 12, cursor: 'pointer',
                               background: activo ? `${meta.color}26` : 'var(--w04)',
-                              border: `1.5px solid ${activo ? meta.color : 'var(--w14)'}`,
+                              border: `1.5px solid ${activo ? meta.color : (avisoEmpaque ? 'var(--rojo)' : 'var(--w14)')}`,
                               color: activo ? meta.color : 'var(--w70)',
                             }}>
                             <span style={{ fontSize: movil ? 22 : 18 }}>{meta.icon}</span>
@@ -1311,12 +1333,12 @@ export default function Empacado() {
                     <button onClick={marcarClienteEmpacado} disabled={procesando}
                       style={{
                         width: '100%', border: 'none', borderRadius: 12, padding: 18, fontSize: 18, fontWeight: 800, cursor: procesando ? 'wait' : 'pointer',
-                        background: cliente.status === 'empacado' ? 'rgba(52,211,153,0.15)' : faltanPiezas > 0 ? 'var(--w14)' : 'var(--verde)',
-                        color: cliente.status === 'empacado' ? 'var(--verde)' : faltanPiezas > 0 ? 'var(--w60)' : '#ffffff',
+                        background: cliente.status === 'empacado' ? 'rgba(52,211,153,0.15)' : (faltanPiezas > 0 || faltaEmpaque) ? 'var(--w14)' : 'var(--verde)',
+                        color: cliente.status === 'empacado' ? 'var(--verde)' : (faltanPiezas > 0 || faltaEmpaque) ? 'var(--w60)' : '#ffffff',
                         boxShadow: cliente.status === 'empacado' ? 'none' : '0 6px 20px rgba(52,211,153,0.25)',
                         opacity: procesando ? 0.6 : 1,
                       }}>
-                      {cliente.status === 'empacado' ? '✅ Cliente empacado — clic para desmarcar' : faltanPiezas > 0 ? `Faltan ${faltanPiezas} pieza${faltanPiezas === 1 ? '' : 's'} por tocar` : '✅ Cliente empacado'}
+                      {cliente.status === 'empacado' ? '✅ Cliente empacado — clic para desmarcar' : faltanPiezas > 0 ? `Faltan ${faltanPiezas} pieza${faltanPiezas === 1 ? '' : 's'} por tocar` : faltaEmpaque ? '📦 Elige el tipo de empaque' : '✅ Cliente empacado'}
                     </button>
                     )}
                   </div>}
@@ -1343,11 +1365,11 @@ export default function Empacado() {
                       <button onClick={marcarClienteEmpacado} disabled={procesando}
                         style={{
                           flex: 1, minHeight: 54, border: 'none', borderRadius: 12, padding: '0 10px', fontSize: 16, fontWeight: 800, cursor: procesando ? 'wait' : 'pointer',
-                          background: cliente.status === 'empacado' ? 'rgba(52,211,153,0.15)' : faltanPiezas > 0 ? 'var(--w14)' : 'var(--verde)',
-                          color: cliente.status === 'empacado' ? 'var(--verde)' : faltanPiezas > 0 ? 'var(--w60)' : '#ffffff',
+                          background: cliente.status === 'empacado' ? 'rgba(52,211,153,0.15)' : (faltanPiezas > 0 || faltaEmpaque) ? 'var(--w14)' : 'var(--verde)',
+                          color: cliente.status === 'empacado' ? 'var(--verde)' : (faltanPiezas > 0 || faltaEmpaque) ? 'var(--w60)' : '#ffffff',
                           opacity: procesando ? 0.6 : 1,
                         }}>
-                        {procesando ? 'Guardando…' : cliente.status === 'empacado' ? '✅ Empacado · tocar para desmarcar' : faltanPiezas > 0 ? `Faltan ${faltanPiezas} pieza${faltanPiezas === 1 ? '' : 's'}` : '✅ Cliente empacado'}
+                        {procesando ? 'Guardando…' : cliente.status === 'empacado' ? '✅ Empacado · tocar para desmarcar' : faltanPiezas > 0 ? `Faltan ${faltanPiezas} pieza${faltanPiezas === 1 ? '' : 's'}` : faltaEmpaque ? '📦 Elige empaque' : '✅ Cliente empacado'}
                       </button>
                     )}
                     <button type="button" onClick={() => { if (recolector) setSeguir(false); irA(indice + 1) }} disabled={indice >= total - 1} aria-label="Cliente siguiente"
@@ -1413,7 +1435,7 @@ export default function Empacado() {
               {pendienteTodos.map(row => (
                 <div key={row.id} style={{ background: 'rgba(249,115,22,0.06)', border: '1px solid rgba(249,115,22,0.28)', borderRadius: 12, padding: movil ? '12px' : '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: movil ? 10 : 20, flexWrap: 'wrap' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: movil ? 12 : 14, minWidth: movil ? '100%' : 0, flex: 1 }}>
-                    <FotoPedido url={fotos[row.id]} descripcion={row.descripcion} tam={60}
+                    <FotoPedido url={fotos[row.id]} descripcion={row.descripcion} tam={movil ? 76 : 80}
                       style={{ border: '1px solid rgba(249,115,22,0.4)' }}
                       onAmpliar={fotos[row.id] ? () => setFotoModal({ url: fotos[row.id], descripcion: row.descripcion }) : null} />
                     <div style={{ minWidth: 0 }}>
@@ -1474,20 +1496,25 @@ export default function Empacado() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {noLlegoTodos.map(row => (
                 <div key={row.id} style={{ background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.28)', borderRadius: 12, padding: movil ? '12px' : '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: movil ? 10 : 20, flexWrap: 'wrap' }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 16, fontWeight: 700 }}>{row.descripcion}</div>
-                    <div style={{ fontSize: 14, color: 'var(--w55)', marginTop: 3 }}>
-                      <span style={{ color: 'var(--rojo)', fontWeight: 600 }}>Cliente:</span> {row.clienteNombre} · Cant. {row.cantidad || 1}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: movil ? 12 : 14, minWidth: movil ? '100%' : 0, flex: 1 }}>
+                    <FotoPedido url={fotos[row.id]} descripcion={row.descripcion} tam={movil ? 76 : 80}
+                      style={{ border: '1px solid rgba(239,68,68,0.4)' }}
+                      onAmpliar={fotos[row.id] ? () => setFotoModal({ url: fotos[row.id], descripcion: row.descripcion }) : null} />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 16, fontWeight: 700 }}>{row.descripcion}</div>
+                      <div style={{ fontSize: 14, color: 'var(--w55)', marginTop: 3 }}>
+                        <span style={{ color: 'var(--rojo)', fontWeight: 600 }}>Cliente:</span> {row.clienteNombre} · Cant. {row.cantidad || 1}
+                      </div>
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 10, flex: 'none' }}>
+                  <div style={{ display: 'flex', gap: 10, flex: movil ? '1 1 100%' : 'none' }}>
                     <button onClick={() => cancelarPedido(row)}
-                      style={{ background: 'rgba(239,68,68,0.14)', color: 'var(--rojo)', border: '1px solid rgba(239,68,68,0.5)', borderRadius: 10, padding: '11px 16px', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
+                      style={{ background: 'rgba(239,68,68,0.14)', color: 'var(--rojo)', border: '1px solid rgba(239,68,68,0.5)', borderRadius: 10, padding: '11px 16px', flex: movil ? 1 : 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
                       🚫 Cancelar pedido
                     </button>
                     <button onClick={() => pasarASiguienteEntrega(row)} disabled={!siguienteEntrega}
                       title={siguienteEntrega ? '' : 'No hay una entrega posterior disponible'}
-                      style={{ background: 'rgba(193,85,58,0.14)', color: clay[300], border: `1px solid rgba(193,85,58,0.5)`, borderRadius: 10, padding: '11px 16px', fontSize: 14, fontWeight: 700, cursor: siguienteEntrega ? 'pointer' : 'not-allowed', opacity: siguienteEntrega ? 1 : 0.5 }}>
+                      style={{ background: 'rgba(193,85,58,0.14)', color: clay[300], border: `1px solid rgba(193,85,58,0.5)`, borderRadius: 10, padding: '11px 16px', flex: movil ? 1 : 'none', fontSize: 14, fontWeight: 700, cursor: siguienteEntrega ? 'pointer' : 'not-allowed', opacity: siguienteEntrega ? 1 : 0.5 }}>
                       📅 Pasar a siguiente entrega
                     </button>
                   </div>

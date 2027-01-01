@@ -1,6 +1,10 @@
 'use client'
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { Check, Clock, Eye, FileText, MessageCircle, Plus, RotateCcw } from 'lucide-react'
 import { paraWaMe } from '@/lib/whatsapp/telefono'
+import { Foto } from '@/app/components/catalogo/Piezas'
+import { FotoGrande } from '@/app/components/pos/ProductoFoto'
+import { Campo, Pantalla, useAvisos } from '@/app/components/pedidos/Piezas'
 
 // Pedidos específicos que llegan por WhatsApp. Vive como pestaña dentro de
 // Encargos > Pedidos (1 sep 2026) y también en /admin/pendientes, que es la
@@ -20,14 +24,18 @@ function haceCuanto(fecha) {
   return `hace ${Math.floor(h / 24)} d`
 }
 
-function colorUrgencia(fecha) {
+function tonoUrgencia(fecha) {
   const min = Math.floor((Date.now() - new Date(fecha).getTime()) / 60000)
-  if (min >= 60) return 'var(--rojo-t)'
-  if (min >= 15) return 'var(--ambar)'
-  return 'var(--w40)'
+  return min >= 60 ? 'pd-mal' : min >= 15 ? 'pd-ojo' : ''
 }
 
-const fmt = (n) => `$${Number(n || 0).toLocaleString('es-MX')}`
+// Para separar la lista por antigüedad sin cambiar el orden.
+const TRAMOS = ['Hoy', 'Esta semana', 'Más antiguas']
+function tramoDe(fecha) {
+  const d = new Date(fecha), hoy = new Date()
+  if (d.toDateString() === hoy.toDateString()) return 'Hoy'
+  return hoy - d < 7 * 86400000 ? 'Esta semana' : 'Más antiguas'
+}
 
 // El bucket guarda tanto fotos como PDFs de comprobante bajo la misma
 // columna imagen_url. Un <img> no puede mostrar un PDF — se detecta por la
@@ -36,13 +44,7 @@ function esPdf(url) {
   return (url || '').split('?')[0].toLowerCase().endsWith('.pdf')
 }
 
-function fechaLocalHoy() {
-  const hoy = new Date()
-  return new Date(hoy.getTime() - hoy.getTimezoneOffset() * 60000).toISOString().split('T')[0]
-}
-
-
-export default function PedidosWhatsApp({ embebido = false }) {
+export default function PedidosWhatsApp({ embebido = false, onCambio }) {
   const [vista, setVista] = useState('activos') // 'activos' | 'resueltos'
   const [pendientes, setPendientes] = useState([])
   const [cargando, setCargando] = useState(true)
@@ -55,7 +57,8 @@ export default function PedidosWhatsApp({ embebido = false }) {
   })
 
   const [descarteReciente, setDescarteReciente] = useState(null) // { id, resumen, fila } para el "Deshacer"
-  const [avisoAccion, setAvisoAccion] = useState('') // por qué el servidor no dejó cerrar algo
+  const [foto, setFoto] = useState(null)
+  const { avisar: aviso, mensajes: avisos } = useAvisos()
   const [hayMas, setHayMas] = useState(false)
   const [cargandoMas, setCargandoMas] = useState(false)
   // Cuántas veces se pidió "Ver más". Si ya se expandió la lista, el refresco
@@ -112,18 +115,23 @@ export default function PedidosWhatsApp({ embebido = false }) {
 
   // Al cambiar de vista se vacía la lista: si no, por un momento se vería la
   // vista anterior con los botones de la nueva.
-  useEffect(() => {
+  const cambiarVista = (v) => {
+    if (v === vista) return
+    setVista(v)
     setPendientes([])
     setHayMas(false)
     setCargando(true)
-    cargar()
+    setMostrarForm(false)
+  }
+  useEffect(() => {
+    const primera = setTimeout(cargar, 0)
     // Refresco cada 30 s, sólo con la pestaña a la vista y sin haber pedido
     // "Ver más".
     const intervalo = setInterval(() => {
       if (document.hidden || paginasCargadas.current > 1) return
       cargar()
     }, 30000)
-    return () => clearInterval(intervalo)
+    return () => { clearTimeout(primera); clearInterval(intervalo) }
   }, [cargar])
 
   // El aviso de "Deshacer" se va solo a los 8 segundos.
@@ -133,17 +141,15 @@ export default function PedidosWhatsApp({ embebido = false }) {
     return () => clearTimeout(t)
   }, [descarteReciente])
 
-  const avisar = (texto) => {
-    setAvisoAccion(texto)
-    setTimeout(() => setAvisoAccion(''), 9000)
-  }
+  // El motivo de un rechazo tiene que verse: si no, parece que ya quedó.
+  const avisar = (texto) => aviso(texto, true)
 
   const enviarAccion = (id, accion, extra = {}) =>
     fetch('/api/pendientes', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, accion, ...extra }),
-    }).then(res => res.json()).catch(() => ({ ok: false, mensaje: 'No se pudo conectar. Intenta de nuevo.' }))
+    }).then(res => res.json()).then(r => { onCambio?.(); return r }).catch(() => ({ ok: false, mensaje: 'No se pudo conectar. Intenta de nuevo.' }))
 
   // Los botones actualizan la pantalla al instante y guardan en segundo
   // plano, sin volver a bajar toda la lista (antes cada clic esperaba el
@@ -222,199 +228,99 @@ export default function PedidosWhatsApp({ embebido = false }) {
     setMostrarForm(false)
     setMensaje('')
     cargar()
+    onCambio?.()
   }
 
   const filtrados = pendientes.filter(p => p.tipo === TIPO)
 
-  const inputStyle = { width: '100%', background: 'var(--w05)', border: '1px solid var(--w10)', borderRadius: 10, padding: '9px 12px', color: 'var(--tinta)', fontSize: 12, outline: 'none', boxSizing: 'border-box' }
-
-  return (
-    <div className="min-h-screen bg-gray-950 p-6">
-      <div className="max-w-3xl mx-auto">
-
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 }}>
-          <div>
-            {!embebido && <div style={{ color: 'var(--tinta)', fontSize: 22, fontWeight: 700 }}>🔔 Pedidos por WhatsApp</div>}
-            <div style={{ color: 'var(--w40)', fontSize: 13, marginTop: embebido ? 0 : 2 }}>
-              Pedidos específicos que llegaron por WhatsApp y faltan atender
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: 6 }}>
-            <button onClick={() => setVista(v => v === 'activos' ? 'resueltos' : 'activos')}
-              style={{ background: 'var(--w05)', border: '1px solid var(--w10)', borderRadius: 10, padding: '8px 14px', color: 'var(--w60)', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
-              {vista === 'activos' ? '🕘 Ver resueltos' : '← Ver activos'}
-            </button>
-            {vista === 'activos' && (
-              <button onClick={() => setVista('descartados')} title="Lo que la IA no debió generar — sirve para afinarla"
-                style={{ background: 'var(--w05)', border: '1px solid var(--w10)', borderRadius: 10, padding: '8px 14px', color: 'var(--w60)', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
-                🚫 Descartados
-              </button>
-            )}
-            {vista === 'activos' && (
-              <button onClick={() => setMostrarForm(m => !m)}
-                style={{ background: 'rgba(193,85,58,0.15)', border: '1px solid rgba(193,85,58,0.3)', borderRadius: 10, padding: '8px 14px', color: 'var(--marca-t)', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
-                ➕ Agregar a mano
-              </button>
-            )}
-          </div>
+  const fechaDe = (p) => p[columnaOrden]
+  const contenido = (
+    <>
+      <section className="pv-vidrio pd-barra">
+        <div className="pd-fila">
+          {[['activos', 'Por atender'], ['resueltos', 'Resueltas'], ['descartados', 'Descartadas']].map(([k, n]) => (
+            <button key={k} type="button" className="ct-cat" aria-pressed={vista === k} onClick={() => cambiarVista(k)}>{n}</button>
+          ))}
+          {vista === 'activos' && <button type="button" className="pv-claro pd-fin" aria-expanded={mostrarForm} onClick={() => setMostrarForm(m => !m)}><Plus size={18} aria-hidden />Agregar a mano</button>}
         </div>
-
         {mostrarForm && (
-          <div style={{ background: 'var(--w03)', border: '1px solid var(--w08)', borderRadius: 16, padding: 16, marginBottom: 16 }}>
-            <div style={{ color: 'var(--tinta)', fontSize: 13, fontWeight: 600, marginBottom: 12 }}>Agregar pendiente a mano</div>
-            {mensaje && <div style={{ color: 'var(--rojo-t)', fontSize: 11, marginBottom: 10 }}>{mensaje}</div>}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
-              <input placeholder="Teléfono (10 dígitos)" value={form.telefono_whatsapp} onChange={e => setForm({ ...form, telefono_whatsapp: e.target.value })} style={inputStyle} />
-              <input placeholder="Nombre (si se sabe)" value={form.nombre_whatsapp} onChange={e => setForm({ ...form, nombre_whatsapp: e.target.value })} style={inputStyle} />
+          <form className="pd-form" onSubmit={e => { e.preventDefault(); agregarAMano() }}>
+            <div className="pd-d2">
+              <Campo et="Teléfono"><input type="tel" placeholder="10 dígitos" value={form.telefono_whatsapp} onChange={e => setForm({ ...form, telefono_whatsapp: e.target.value })} /></Campo>
+              <Campo et="Nombre, si se sabe"><input value={form.nombre_whatsapp} onChange={e => setForm({ ...form, nombre_whatsapp: e.target.value })} /></Campo>
             </div>
-            <textarea placeholder="Resumen (ej. transferencia de $450, banco BBVA)" value={form.resumen} onChange={e => setForm({ ...form, resumen: e.target.value })}
-              style={{ ...inputStyle, minHeight: 60, marginBottom: 10, resize: 'vertical' }} />
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={agregarAMano} disabled={guardando}
-                style={{ flex: 1, background: 'var(--marca)', border: 'none', borderRadius: 10, padding: '10px', color: 'white', fontSize: 12, fontWeight: 700, cursor: 'pointer', opacity: guardando ? 0.6 : 1 }}>
-                {guardando ? 'Guardando...' : '✓ Agregar'}
-              </button>
-              <button onClick={() => setMostrarForm(false)}
-                style={{ background: 'var(--w05)', border: '1px solid var(--w10)', borderRadius: 10, padding: '10px 16px', color: 'var(--w50)', fontSize: 12, cursor: 'pointer' }}>
-                Cancelar
-              </button>
+            <Campo et="Qué pide"><textarea rows={2} placeholder="Ej. tenis Nike blancos talla 7" value={form.resumen} onChange={e => setForm({ ...form, resumen: e.target.value })} /></Campo>
+            {mensaje && <p className="pd-msg pd-mal" role="alert">{mensaje}</p>}
+            <div className="pd-botones">
+              <button type="button" className="pv-claro" onClick={() => setMostrarForm(false)}>Cancelar</button>
+              <button className="pv-btn" disabled={guardando}>{guardando ? 'Guardando…' : 'Agregar'}</button>
             </div>
-          </div>
+          </form>
         )}
+      </section>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {cargando ? (
-            <div style={{ textAlign: 'center', color: 'var(--w30)', fontSize: 12, padding: 40 }}>Cargando...</div>
-          ) : filtrados.length === 0 ? (
-            <div style={{ background: 'var(--w02)', border: '1px solid var(--w05)', borderRadius: 14, padding: 40, textAlign: 'center', color: 'var(--w30)', fontSize: 12 }}>
-              {vista === 'activos' ? '✓ Nada pendiente por aquí'
-                : vista === 'descartados' ? 'Nada descartado en esta categoría'
-                : 'Sin historial en esta categoría'}
-            </div>
-          ) : (
-            filtrados.map(p => {
-              const nombre = p.clientes?.nombre || p.nombre_whatsapp || p.telefono_whatsapp
-              const wa = paraWaMe(p.telefono_whatsapp)
-              return (
-                <div key={p.id} style={{ background: 'var(--w03)', border: '1px solid var(--w07)', borderRadius: 14, padding: 14 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ color: 'var(--tinta)', fontSize: 13, fontWeight: 700 }}>{nombre}</div>
-                      <div style={{ color: 'var(--w70)', fontSize: 12, marginTop: 4, lineHeight: 1.4 }}>{p.resumen}</div>
-                      <div style={{ display: 'flex', gap: 10, marginTop: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                        <span style={{ color: colorUrgencia(p.creado_en), fontSize: 10, fontWeight: 600 }}>
-                          {vista === 'activos' ? haceCuanto(p.creado_en)
-                            : vista === 'descartados' ? haceCuanto(p.descartado_en)
-                            : haceCuanto(p.resuelto_en)}
-                        </span>
-                        {p.estado === 'visto' && p.atendido?.nombre && (
-                          <span style={{ color: 'var(--marca-t)', fontSize: 10, background: 'rgba(193,85,58,0.12)', borderRadius: 8, padding: '2px 7px' }}>
-                            👀 Viendo: {p.atendido.nombre}
-                          </span>
-                        )}
-                        {vista === 'resueltos' && p.resuelto?.nombre && (
-                          <span style={{ color: 'var(--verde)', fontSize: 10, background: 'rgba(74,222,128,0.1)', borderRadius: 8, padding: '2px 7px' }}>
-                            ✓ Resuelto por {p.resuelto.nombre}
-                          </span>
-                        )}
-                        {vista === 'descartados' && p.descartado?.nombre && (
-                          <span style={{ color: 'var(--w50)', fontSize: 10, background: 'var(--w06)', borderRadius: 8, padding: '2px 7px' }}>
-                            🚫 Descartado por {p.descartado.nombre}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
+      {cargando ? <section className="pv-vidrio ct-nada"><p className="ct-h2">Cargando solicitudes…</p></section>
+        : filtrados.length === 0 ? (
+          <section className="pv-vidrio ct-nada"><p className="ct-h2">{vista === 'activos' ? 'Nada pendiente por aquí' : vista === 'descartados' ? 'Nada descartado' : 'Todavía no hay resueltas'}</p></section>
+        ) : TRAMOS.map(tramo => {
+          const lista = filtrados.filter(p => tramoDe(fechaDe(p)) === tramo)
+          if (!lista.length) return null
+          return (
+            <section key={tramo} className="pd-form" aria-label={tramo}>
+              <h2 className="pd-sep">{tramo}</h2>
+              <div className="pd-sol">
+                {lista.map(p => <Solicitud key={p.id} p={p} vista={vista} cuando={fechaDe(p)} onAccion={accion} onDescartar={descartar} onFoto={setFoto} />)}
+              </div>
+            </section>
+          )
+        })}
 
-                  {p.imagen_url && (esPdf(p.imagen_url) ? (
-                    <a href={p.imagen_url} target="_blank" rel="noreferrer"
-                      style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, width: 'fit-content', background: 'var(--w04)', border: '1px solid var(--w10)', borderRadius: 8, padding: '8px 12px', color: 'var(--marca-t)', fontSize: 12, fontWeight: 600, textDecoration: 'none' }}>
-                      📄 Ver archivo (PDF)
-                    </a>
-                  ) : (
-                    <a href={p.imagen_url} target="_blank" rel="noreferrer" style={{ display: 'block', marginTop: 10 }}>
-                      <img src={p.imagen_url} alt="Comprobante" loading="lazy" decoding="async" style={{ maxHeight: 160, borderRadius: 8, border: '1px solid var(--w10)' }} />
-                    </a>
-                  ))}
+      {hayMas && !cargando && (
+        <button type="button" className="pv-claro" onClick={cargarMas} disabled={cargandoMas}>{cargandoMas ? 'Cargando…' : `Ver ${POR_PAGINA} más antiguas`}</button>
+      )}
 
-                  <div style={{ display: 'flex', gap: 6, marginTop: 12 }}>
-                    <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer"
-                      style={{ flex: 1, textAlign: 'center', background: 'rgba(37,211,102,0.1)', border: '1px solid rgba(37,211,102,0.25)', borderRadius: 8, padding: '7px', color: '#25D366', fontSize: 11, fontWeight: 600, textDecoration: 'none', cursor: 'pointer' }}>
-                      💬 Abrir chat
-                    </a>
-                    {vista === 'activos' && p.estado === 'nuevo' && (
-                      <button onClick={() => accion(p.id, 'ver')}
-                        style={{ flex: 1, background: 'rgba(193,85,58,0.1)', border: '1px solid rgba(193,85,58,0.25)', borderRadius: 8, padding: '7px', color: 'var(--marca-t)', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
-                        👀 Yo lo veo
-                      </button>
-                    )}
-                    {vista === 'activos' && (
-                      <button onClick={() => accion(p.id, 'resolver')}
-                        style={{ flex: 1, background: 'rgba(74,222,128,0.1)', border: '1px solid rgba(74,222,128,0.25)', borderRadius: 8, padding: '7px', color: 'var(--verde)', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
-                        ✅ Listo
-                      </button>
-                    )}
-                    {vista === 'activos' && (
-                      <button onClick={() => descartar(p.id)} title="La IA no debió generar esto"
-                        style={{ background: 'var(--w04)', border: '1px solid var(--w10)', borderRadius: 8, padding: '7px 10px', color: 'var(--w45)', fontSize: 11, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                        🚫 Esto no era
-                      </button>
-                    )}
-                    {vista === 'resueltos' && (
-                      <button onClick={() => accion(p.id, 'reabrir')}
-                        style={{ flex: 1, background: 'var(--w05)', border: '1px solid var(--w10)', borderRadius: 8, padding: '7px', color: 'var(--w50)', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
-                        ↺ Reabrir
-                      </button>
-                    )}
-                    {vista === 'descartados' && (
-                      <button onClick={() => accion(p.id, 'restaurar')}
-                        style={{ flex: 1, background: 'var(--w05)', border: '1px solid var(--w10)', borderRadius: 8, padding: '7px', color: 'var(--w50)', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
-                        ↺ Devolver a la lista
-                      </button>
-                    )}
-                  </div>
+      {foto && <FotoGrande foto={foto} onCerrar={() => setFoto(null)} />}
+      {avisos}
+      {/* "Deshacer" en lugar de preguntar cada vez: no estorba cuando el descarte
+          era correcto y protege igual del error de dedo. */}
+      {descarteReciente && (
+        <div className="pd-aviso2" role="status">
+          <span>Descartada{descarteReciente.resumen ? `: ${descarteReciente.resumen}` : ''}</span>
+          <button type="button" onClick={deshacerDescarte}>Deshacer</button>
+        </div>
+      )}
+    </>
+  )
+  return embebido ? contenido : <Pantalla titulo="Solicitudes">{contenido}</Pantalla>
+}
 
-                </div>
-              )
-            })
-          )}
-
-          {hayMas && !cargando && (
-            <button onClick={cargarMas} disabled={cargandoMas}
-              style={{ background: 'var(--w05)', border: '1px solid var(--w10)', borderRadius: 12, padding: '12px', color: 'var(--w60)', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: cargandoMas ? 0.6 : 1 }}>
-              {cargandoMas ? 'Cargando...' : `Ver ${POR_PAGINA} más antiguas`}
-            </button>
-          )}
+function Solicitud({ p, vista, cuando, onAccion, onDescartar, onFoto }) {
+  const nombre = p.clientes?.nombre || p.nombre_whatsapp || p.telefono_whatsapp
+  const activa = vista === 'activos'
+  const nueva = activa && p.estado === 'nuevo'
+  return (
+    <article className="pv-vidrio pd-so">
+      <div className="pd-ar">
+        {p.imagen_url && !esPdf(p.imagen_url) && <button type="button" className="pd-mini" aria-label="Ver la foto que mandó" onClick={() => onFoto({ url: p.imagen_url, descripcion: p.resumen || nombre })}><Foto url={p.imagen_url} /></button>}
+        <div>
+          <h3>{nombre}</h3>
+          <p>{p.resumen}</p>
+          <div className="pd-sellos">
+            <span className={`pd-sello ${activa ? tonoUrgencia(cuando) : ''}`}><Clock size={14} aria-hidden />{haceCuanto(cuando)}</span>
+            {p.estado === 'visto' && p.atendido?.nombre && <span className="pd-sello pd-azul"><Eye size={14} aria-hidden />Lo ve: {p.atendido.nombre}</span>}
+            {vista === 'resueltos' && p.resuelto?.nombre && <span className="pd-sello pd-ok"><Check size={14} aria-hidden />Resuelta por {p.resuelto.nombre}</span>}
+            {vista === 'descartados' && p.descartado?.nombre && <span className="pd-sello">Descartada por {p.descartado.nombre}</span>}
+          </div>
+          {p.imagen_url && esPdf(p.imagen_url) && <a className="ct-liga pd-pdf" href={p.imagen_url} target="_blank" rel="noreferrer"><FileText size={17} aria-hidden />Ver archivo (PDF)</a>}
         </div>
       </div>
-
-      {/* Aviso flotante de "Deshacer" — reemplaza a la doble confirmación:
-          no estorba cuando el descarte era correcto (que será casi siempre)
-          y protege igual cuando fue error de dedo. */}
-      {/* Cuando el servidor se niega a cerrar un comprobante sin su pago, el
-          motivo tiene que verse. Si no, el colaborador da "Listo", no pasa
-          nada visible, y asume que quedó — que es justo como se acumularon 39
-          comprobantes resueltos con el dinero fuera del sistema. */}
-      {avisoAccion && (
-        <div style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 60, display: 'flex', alignItems: 'flex-start', gap: 12, background: '#2a1a16', border: '1px solid rgba(193,85,58,0.5)', borderRadius: 12, padding: '13px 16px', boxShadow: '0 8px 28px rgba(0,0,0,0.55)', maxWidth: 'min(520px, calc(100vw - 32px))' }}>
-          <span style={{ fontSize: 15, lineHeight: 1.2, flexShrink: 0 }}>⚠️</span>
-          <span style={{ color: 'var(--w80)', fontSize: 12.5, lineHeight: 1.5 }}>{avisoAccion}</span>
-          <button onClick={() => setAvisoAccion('')}
-            style={{ background: 'transparent', border: 'none', color: 'var(--w45)', fontSize: 16, cursor: 'pointer', lineHeight: 1, flexShrink: 0, padding: 0 }}>×</button>
-        </div>
-      )}
-
-      {descarteReciente && (
-        <div style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 50, display: 'flex', alignItems: 'center', gap: 14, background: '#1c1c22', border: '1px solid var(--w14)', borderRadius: 12, padding: '11px 16px', boxShadow: '0 8px 28px rgba(0,0,0,0.5)', maxWidth: 'calc(100vw - 32px)' }}>
-          <span style={{ color: 'var(--w75)', fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 320 }}>
-            🚫 Descartado{descarteReciente.resumen ? `: ${descarteReciente.resumen}` : ''}
-          </span>
-          <button onClick={deshacerDescarte}
-            style={{ background: 'rgba(193,85,58,0.18)', border: '1px solid rgba(193,85,58,0.35)', borderRadius: 8, padding: '6px 12px', color: 'var(--marca-t)', fontSize: 11, fontWeight: 700, cursor: 'pointer', flexShrink: 0 }}>
-            ↺ Deshacer
-          </button>
-        </div>
-      )}
-    </div>
+      <div className="pd-pie">
+        <a className="pv-claro pd-wa" href={`https://wa.me/${paraWaMe(p.telefono_whatsapp)}`} target="_blank" rel="noreferrer"><MessageCircle size={18} aria-hidden />Abrir chat</a>
+        {activa && <button type="button" className="pv-btn" onClick={() => onAccion(p.id, 'resolver')}><Check size={18} aria-hidden />Listo</button>}
+        {nueva && <button type="button" className="pv-claro" onClick={() => onAccion(p.id, 'ver')}>Yo lo veo</button>}
+        {activa && <button type="button" className="pv-claro pd-quita" style={nueva ? undefined : { gridColumn: '1/-1' }} title="La IA no debió generar esto" onClick={() => onDescartar(p.id)}>Esto no era</button>}
+        {!activa && <button type="button" className="pv-claro" onClick={() => onAccion(p.id, vista === 'resueltos' ? 'reabrir' : 'restaurar')}><RotateCcw size={17} aria-hidden />{vista === 'resueltos' ? 'Reabrir' : 'Devolver a la lista'}</button>}
+      </div>
+    </article>
   )
 }

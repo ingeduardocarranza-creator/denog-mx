@@ -11,6 +11,6 @@ export const ESCENA3 = `<div class="wrap p3">
   <h2>Tres pasos y <span>listo</span></h2>
   <div class="p3e" id="p3e" aria-hidden="true"><img class="p3f" id="p3f" alt="" width="640" height="600"></div>
   <ol class="p3l">${PASOS.map(([t, d], i) => `
-    <li><button type="button" data-paso="${i}" aria-current="${i === 0}"><b>${t}</b><span>${d}</span><i><em></em></i></button></li>`).join('')}
+    <li><button type="button" data-paso="${i}" aria-current="${i === 0}"><s aria-hidden="true">${i + 1}</s><b>${t}</b><span>${d}</span><i><em></em></i></button></li>`).join('')}
   </ol>
 </div>`

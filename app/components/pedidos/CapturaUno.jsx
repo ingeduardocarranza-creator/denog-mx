@@ -6,21 +6,23 @@ import { BuscaCliente, Campo, Numero, fmt, hoyLocal, nombreEntrega } from './Pie
 
 const LUGARES = ['Ross', 'TJ Maxx', 'Marshalls', 'Target', 'Walmart', 'Costco', 'Old Navy', 'Otro']
 
-// Captura de un pedido a mano.
-export default function CapturaUno({ clientes, onCliente, entregas, vendedores, categorias, avisar }) {
-  const [tc, setTc] = useState(19.45)
-  const [estado, setEstado] = useState('az')
+// Captura de un pedido a mano. `inicial` es lo que mandó el Cotizador, si viene de ahí.
+export default function CapturaUno({ inicial, clientes, onCliente, entregas, vendedores, categorias, avisar }) {
+  const [tc, setTc] = useState(inicial?.tc || 19.45)
+  const [estado, setEstado] = useState(inicial ? ({ 8.6: 'az', 7.75: 'ca' })[inicial.pct] || 'otro' : 'az')
   const [form, setForm] = useState({
     cliente_id: '', entrega_id: '', descripcion: '', categoria: '',
     lugar_compra: 'Ross', cantidad: 1, fecha_compra: hoyLocal(),
     precio_usd: '', precio_venta_unitario: '', notas: '',
-    vendedor_id: '', imagen_url: ''
+    vendedor_id: '', imagen_url: '',
+    ...(inicial && { descripcion: inicial.descripcion || '', cantidad: inicial.cantidad || 1, precio_usd: inicial.precio_usd, precio_venta_unitario: inicial.precio_venta_unitario })
   })
   const [subiendoFoto, setSubiendoFoto] = useState(false)
   const [sugiriendoIA, setSugiriendoIA] = useState(false)
   const [cargando, setCargando] = useState(false)
 
-  const imp = estado === 'az' ? 0.086 : 0.0775
+  const impPct = estado === 'az' ? 8.6 : estado === 'ca' ? 7.75 : Number(inicial?.pct) || 0
+  const imp = impPct / 100
   const usd = parseFloat(form.precio_usd) || 0
   const ventaUnitaria = parseFloat(form.precio_venta_unitario) || 0
   const cantidad = parseInt(form.cantidad) || 1
@@ -104,7 +106,7 @@ export default function CapturaUno({ clientes, onCliente, entregas, vendedores, 
         // costo en pesos; aquí se capturan por pieza.
         precio_usd: Math.round(usd * cantidad * 100) / 100,
         tipo_cambio: tc,
-        impuesto_pct: imp * 100,
+        impuesto_pct: impPct,
         costo_mxn: costoTotal,
         precio_venta: ventaTotal,
         utilidad: util,
@@ -208,14 +210,14 @@ export default function CapturaUno({ clientes, onCliente, entregas, vendedores, 
       <aside className="pv-vidrio pv-lado" style={{ padding: 18 }}>
         <div className="pd-d2" style={{ marginBottom: 14 }}>
           <Campo et="Tipo de cambio"><input type="number" inputMode="decimal" step="0.01" value={Number.isNaN(tc) ? '' : tc} onChange={e => setTc(parseFloat(e.target.value))} /></Campo>
-          <Campo et="Impuesto"><select value={estado} onChange={e => setEstado(e.target.value)}><option value="az">Arizona 8.6%</option><option value="ca">California 7.75%</option></select></Campo>
+          <Campo et="Impuesto"><select value={estado} onChange={e => setEstado(e.target.value)}><option value="az">Arizona 8.6%</option><option value="ca">California 7.75%</option>{inicial && ![8.6, 7.75].includes(inicial.pct) && <option value="otro">{inicial.pct ? `Otro ${inicial.pct}%` : 'Sin impuesto'}</option>}</select></Campo>
         </div>
         <div className="pd-desg">
           <h2 className="ct-h2">Cómo queda</h2>
           {costoUnitario > 0 ? (
             <>
               <p>Precio en pesos <b>${fmt(costoBaseUnitario)}</b></p>
-              <p>Impuesto {estado === 'az' ? '8.6' : '7.75'}% <b>${fmt(impMonto)}</b></p>
+              <p>Impuesto {impPct}% <b>${fmt(impMonto)}</b></p>
               <p>Costo por pieza <b>${fmt(costoUnitario)}</b></p>
               <p>Costo total ({cantidad}) <b>${fmt(costoTotal)}</b></p>
               <p>Venta total <b>${fmt(ventaTotal)}</b></p>

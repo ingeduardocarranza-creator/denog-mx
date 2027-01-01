@@ -126,6 +126,7 @@
 .pd-aviso.pd-mal { background: #f8d9d4; color: #8a1c14; }
 .pd-msg { font-size: 14px; font-weight: 700; color: #0b6e4f; }
 .pd-msg.pd-mal { color: #a3241b; }
+.pd-msg.pd-aviso { color: #7a4a05; }
 .pd-chips { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
 .pd-sol .pd-sello svg, .pd-sello svg { flex: none; }
 .pd-sug button { text-align: left; }

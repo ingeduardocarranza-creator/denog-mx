@@ -11,7 +11,8 @@ export const PESTANAS = [
   ['analisis', 'Análisis'],
 ];
 
-export default function Encabezado({ pestanas = PESTANAS, tab, cuenta, onTab, onAgregar }) {
+// Pedidos usa este mismo encabezado, con su nombre y sin el botón de agregar.
+export default function Encabezado({ seccion = 'Catálogo', titulo, pestanas = PESTANAS, tab, cuenta, onTab, onAgregar }) {
   // La gota terracota se desliza a la pestaña elegida. En el celular las
   // pestañas van en dos renglones, por eso se mide también el alto.
   const tabs = useRef(null);
@@ -31,11 +32,11 @@ export default function Encabezado({ pestanas = PESTANAS, tab, cuenta, onTab, on
     <header className="pv-vidrio pv-cab">
       <div className="pv-cab-titulo">
         <div key={tab} className="pv-titulo">
-          <p className="pv-suave" style={{ fontSize: 14, fontWeight: 600 }}>Catálogo · estás en</p>
-          <h1>{tab === 'aprobar' ? 'Pendientes' : pestanas.find((t) => t[0] === tab)[1]}</h1>
+          <p className="pv-suave" style={{ fontSize: 14, fontWeight: 600 }}>{seccion} · estás en</p>
+          <h1>{titulo || (tab === 'aprobar' ? 'Pendientes' : pestanas.find((t) => t[0] === tab)[1])}</h1>
         </div>
       </div>
-      <nav className="pv-vidrio pv-tabs" aria-label="Secciones del catálogo" ref={tabs}>
+      <nav className="pv-vidrio pv-tabs" aria-label={`Secciones de ${seccion}`} ref={tabs}>
         <span className="pv-gota ct-gota" ref={gota} aria-hidden />
         {pestanas.map(([k, n]) => (
           <button key={k} type="button" className="pv-tab" data-tab={k} aria-pressed={tab === k} onClick={() => onTab(k)}>
@@ -43,7 +44,7 @@ export default function Encabezado({ pestanas = PESTANAS, tab, cuenta, onTab, on
           </button>
         ))}
       </nav>
-      <button type="button" className="pv-btn" onClick={onAgregar}><Plus size={20} aria-hidden /> Agregar</button>
+      {onAgregar && <button type="button" className="pv-btn" onClick={onAgregar}><Plus size={20} aria-hidden /> Agregar</button>}
     </header>
   );
 }

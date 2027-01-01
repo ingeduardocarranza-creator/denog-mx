@@ -4,25 +4,16 @@
 // Denog" para el diseño completo). Nunca se registra una venta real desde
 // acá sola — siempre hay una persona que revisa, corrige si hace falta, y
 // aprueba o descarta.
-import { useState, useEffect } from 'react'
-import Link from 'next/link'
-import { clay, status } from '@/lib/theme/colors'
+import { useState, useEffect, useRef } from 'react'
+import { Check, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react'
 import { separarTalla } from '@/lib/tallas'
-
-const fmt = n => (Number(n) || 0).toLocaleString('es-MX', { maximumFractionDigits: 2 })
-
-const inp = { width: '100%', background: 'var(--w05)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--w12)', borderRadius: 10, padding: '9px 12px', color: 'var(--tinta)', fontSize: 14, outline: 'none', boxSizing: 'border-box', transition: 'border-color .15s' }
-const inpFocus = { borderColor: clay[500] }
-const lbl = { display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--w50)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 4 }
-
-const fmtEntrega = e => {
-  const d = new Date(e.fecha_entrega + 'T12:00:00')
-  return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}${e.nota ? ` · ${e.nota}` : ''}`
-}
+import { Foto } from '@/app/components/catalogo/Piezas'
+import { FotoGrande } from '@/app/components/pos/ProductoFoto'
+import { BuscaCliente, Campo, DatosDelDia, Numero, Pantalla, fecha, fmt, hoyLocal, nombreEntrega, useAvisos } from '@/app/components/pedidos/Piezas'
 
 const fmtFechaCorta = iso => {
   const d = new Date(iso)
-  return d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) + ' · ' + d.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' })
+  return d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) + ', ' + d.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' })
 }
 
 // La talla va en su propio campo, aparte del nombre. En la base sigue viviendo
@@ -47,32 +38,22 @@ const lleva_talla = p => p.categoria === 'Ropa' || p.categoria === 'Calzado'
 // campo de texto libre, no hay tabla de tiendas en la base. "agregar nueva"
 // solo la suma a esta lista en memoria para esta sesión de revisión.
 const LUGARES_BASE = ['Ross', 'TJ Maxx', 'Marshalls', 'Target', 'Walmart', 'Costco', 'Old Navy', 'Amazon', 'Burlington']
-const NUEVA_TIENDA = '__nueva__'
 
-// Campo con borde clay al enfocar — mismo <input>/<select>/<textarea> de
-// siempre, solo con un toque visual que ayuda a ubicar rápido qué campo
-// se está editando en una pantalla con varias tarjetas seguidas.
-function Campo({ as: Tag = 'input', style, ...props }) {
-  const [foco, setFoco] = useState(false)
-  return <Tag {...props} style={{ ...inp, ...(foco ? inpFocus : null), ...style }}
-    onFocus={e => { setFoco(true); props.onFocus?.(e) }}
-    onBlur={e => { setFoco(false); props.onBlur?.(e) }} />
-}
-
-export default function PorAprobar({ embebido = false }) {
+export default function PorAprobar({ embebido = false, onCuenta }) {
   const [pedidos, setPedidos] = useState([])
   const [clientes, setClientes] = useState([])
   const [entregas, setEntregas] = useState([])
   const [cargando, setCargando] = useState(true)
   const [guardandoId, setGuardandoId] = useState(null)
   const [mensajes, setMensajes] = useState({}) // { [id]: texto }
-  const [busquedas, setBusquedas] = useState({}) // { [id]: texto de búsqueda de cliente }
-  const [altaClienteAbierta, setAltaClienteAbierta] = useState({}) // { [id]: bool }
-  const [altaClienteForm, setAltaClienteForm] = useState({}) // { [id]: {nombre, telefono} }
-  const [fotoModal, setFotoModal] = useState(null) // { url, descripcion } — lightbox, mismo patrón que empacado
+  const [fotoModal, setFotoModal] = useState(null) // { url, descripcion }
+  const { avisar, preguntar, mensajes: avisos } = useAvisos()
+  // Se revisa una por una: cuál está abierta y cuántas van en esta pasada.
+  const [abierta, setAbierta] = useState(null)
+  const [revisados, setRevisados] = useState(0)
+  const tarjeta = useRef(null)
+  const cola = useRef(null)
   const [lugares, setLugares] = useState(LUGARES_BASE)
-  const [agregandoTienda, setAgregandoTienda] = useState(false)
-  const [tiendaNueva, setTiendaNueva] = useState('')
   // Mensajes de WhatsApp que ya llegaron pero todavía se están procesando
   // (bajando la foto, leyéndola con la IA). El armado se detiene en el primero
   // que falte para no emparejar de más — ver lib/whatsapp/ventasBandeja.js.
@@ -92,20 +73,11 @@ export default function PorAprobar({ embebido = false }) {
   // aplican a todo lo que se apruebe en esta pasada. Si un día se revisan
   // ventas de San Diego y otro de Arizona, se ajusta este panel entre una
   // tanda y otra — igual si Eduardo está aprobando hoy compras de ayer.
-  const [config, setConfig] = useState({ tipo_cambio: '', impuesto_pct: '8.6', lugar_compra: 'Ross', entrega_id: '', fecha_compra: new Date().toISOString().slice(0, 10) })
+  const [config, setConfig] = useState({ tipo_cambio: '', impuesto_pct: '8.6', lugar_compra: 'Ross', entrega_id: '', fecha_compra: hoyLocal() })
   // Navegación: "datos del día" y la ayuda se pueden plegar.
   const [datosAbiertos, setDatosAbiertos] = useState(true)
   const [ayudaAbierta, setAyudaAbierta] = useState(false)
   const [regenerandoId, setRegenerandoId] = useState(null)
-
-  const agregarTienda = () => {
-    const nombre = tiendaNueva.trim()
-    if (!nombre) return
-    if (!lugares.includes(nombre)) setLugares(prev => [nombre, ...prev])
-    setConfig(c => ({ ...c, lugar_compra: nombre }))
-    setTiendaNueva('')
-    setAgregandoTienda(false)
-  }
 
   const cargar = async () => {
     setCargando(true)
@@ -142,7 +114,9 @@ export default function PorAprobar({ embebido = false }) {
     setCargando(false)
   }
 
-  useEffect(() => { cargar() }, [])
+  useEffect(() => { const t = setTimeout(cargar, 0); return () => clearTimeout(t) }, [])
+  // El número de la pestaña sale de esta misma lista.
+  useEffect(() => { if (!cargando) onCuenta?.(pedidos.length) }, [cargando, pedidos.length, onCuenta])
 
   // Nombre y talla se editan por separado; la descripción completa se rearma.
   const editarNombreTalla = (id, cambio) => {
@@ -195,19 +169,33 @@ export default function PorAprobar({ embebido = false }) {
     return f
   }
 
+  // Lo ya resuelto sale de la lista y se abre el que seguía.
+  const quitar = (p, texto) => {
+    const i = visibles.findIndex(x => x.id === p.id)
+    const sigue = visibles[i + 1] || visibles[i - 1]
+    setAbierta(a => (a === p.id || a == null ? sigue?.id ?? null : a))
+    setPedidos(prev => prev.filter(x => x.id !== p.id))
+    setRevisados(n => n + 1)
+    avisar(texto)
+    // En el celular el botón queda hasta abajo: se regresa a la foto.
+    const y = tarjeta.current?.getBoundingClientRect().top
+    if (y < 0) tarjeta.current.scrollIntoView({ block: 'start' })
+  }
+
   const guardar = async (p, { pendiente_aprobacion, estado }) => {
     // Aprobar es lo único que de verdad registra la venta — ahí sí exigimos
     // tipo de cambio y entrega, igual que "Captura en lote". Editar/Descartar
     // no lo necesitan: pueden pasar antes de decidir esos datos del día.
     if (!pendiente_aprobacion) {
-      if (!config.tipo_cambio) { setDatosAbiertos(true); alert('Ingresa el tipo de cambio del día antes de aprobar.'); return }
-      if (!config.entrega_id) { setDatosAbiertos(true); alert('Selecciona la entrega antes de aprobar.'); return }
+      if (!config.tipo_cambio) { setDatosAbiertos(true); avisar('Falta el tipo de cambio del día.', true); return false }
+      if (!config.entrega_id) { setDatosAbiertos(true); avisar('Elige la entrega antes de aprobar.', true); return false }
       // Registrar en una entrega que ya pasó es válido (ventas atrasadas), pero
       // se confirma para no mandarlo ahí por error.
       const ent = entregas.find(x => String(x.id) === String(config.entrega_id))
-      if (ent && ent.estado !== 'futura' && !confirm(`La entrega del ${fmtEntrega(ent)} ya está entregada. ¿Registrar este pedido en esa entrega?`)) return
+      if (ent && ent.estado !== 'futura' && !(await preguntar({ titulo: 'Esa entrega ya está entregada', texto: `¿Registrar este pedido en la entrega del ${nombreEntrega(ent)}?`, si: 'Sí, registrar' }))) return false
     }
     setGuardandoId(p.id)
+    let listo = false
     const { cant, venta, usd, costo_mxn, utilidad } = calcular(p)
     // Aprobar es lo único que convierte el borrador en venta real, así que ahí
     // — y solo ahí — los precios pasan de unitarios a totales. "Editar" y
@@ -221,7 +209,7 @@ export default function PorAprobar({ embebido = false }) {
       descripcion: p.descripcion,
       lugar_compra: config.lugar_compra || null,
       cantidad: cant,
-      fecha_compra: config.fecha_compra || new Date().toISOString().slice(0, 10),
+      fecha_compra: config.fecha_compra || hoyLocal(),
       precio_usd: p.precio_usd === '' || p.precio_usd == null ? null : (aprobando ? usd : parseFloat(p.precio_usd)),
       tipo_cambio: config.tipo_cambio === '' ? null : parseFloat(config.tipo_cambio),
       impuesto_pct: config.impuesto_pct === '' ? null : parseFloat(config.impuesto_pct),
@@ -242,8 +230,10 @@ export default function PorAprobar({ embebido = false }) {
         method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       }).then(r => r.json())
       if (res.ok) {
-        setMensajes(m => ({ ...m, [p.id]: pendiente_aprobacion ? 'Cambios guardados.' : 'Aprobado — ya es una venta registrada.' }))
-        setPedidos(prev => pendiente_aprobacion ? prev : prev.filter(x => x.id !== p.id))
+        listo = true
+        setMensajes(m => ({ ...m, [p.id]: '' }))
+        if (pendiente_aprobacion && estado !== 'descartado') avisar('Cambios guardados.')
+        else quitar(p, estado === 'descartado' ? 'Descartado.' : 'Aprobado, ya es una venta.')
       } else {
         setMensajes(m => ({ ...m, [p.id]: 'Error: ' + res.mensaje }))
       }
@@ -251,6 +241,7 @@ export default function PorAprobar({ embebido = false }) {
       setMensajes(m => ({ ...m, [p.id]: 'Error: ' + err.message }))
     }
     setGuardandoId(null)
+    return listo
   }
 
   // Vuelve a describir la foto con la IA (solo cambia lo que ves en pantalla;
@@ -278,18 +269,9 @@ export default function PorAprobar({ embebido = false }) {
   }
   const aprobar = p => guardar(p, { pendiente_aprobacion: false, estado: 'comprado' })
   const editar = p => guardar(p, { pendiente_aprobacion: true })
-  const descartar = p => {
-    if (!confirm('¿Descartar este registro? No se borra — queda marcado como descartado y desaparece de esta lista.')) return
+  const descartar = async p => {
+    if (!(await preguntar({ titulo: '¿Descartar este registro?', texto: 'No se borra. Queda marcado como descartado y sale de esta lista.', si: 'Descartar', peligro: true }))) return
     guardar(p, { pendiente_aprobacion: true, estado: 'descartado' })
-      .then(() => setPedidos(prev => prev.filter(x => x.id !== p.id)))
-  }
-
-  if (cargando) {
-    return (
-      <div style={{ minHeight: '100vh', background: 'var(--fondo)', color: 'var(--w50)', padding: 32, fontFamily: "system-ui,-apple-system,'Segoe UI',sans-serif" }}>
-        Cargando…
-      </div>
-    )
   }
 
   // Las bitácoras salen de los propios pedidos, no de una lista fija: si
@@ -302,427 +284,193 @@ export default function PorAprobar({ embebido = false }) {
   const visibles = filtro === 'todas' ? pedidos : pedidos.filter(p => etiquetaDe(p) === filtro)
   const listas = visibles.filter(p => faltantes(p).length === 0).length
 
-  return (
-    <div style={{ minHeight: embebido ? 0 : '100vh', background: embebido ? 'transparent' : 'var(--fondo)', color: 'var(--tinta)' }}>
-      {/* Barra superior fija: volver, título y el panel "datos del día".
-          Se queda visible al hacer scroll porque se usa en cada tarjeta —
-          subirlo una vez arriba y olvidarlo es justo lo que ahorra tiempo. */}
-      <div style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--fondo)', backdropFilter: 'blur(10px)', borderBottom: '1px solid var(--w08)', padding: '18px 24px 16px' }}>
-        <div style={{ maxWidth: 820, margin: '0 auto' }}>
-          {!embebido && (
-            <Link href="/admin/pedidos" style={{ color: 'var(--w45)', fontSize: 13, textDecoration: 'none', display: 'inline-block', marginBottom: 10 }}>
-              ← Volver a Pedidos
-            </Link>
-          )}
-          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
-            <div>
-              {!embebido && <h1 style={{ fontSize: 22, fontWeight: 800, margin: 0, letterSpacing: '-0.01em' }}>Por aprobar</h1>}
-              <p style={{ color: 'var(--w45)', fontSize: 13, margin: embebido ? 0 : '3px 0 0' }}>
-                Ventas registradas por WhatsApp. Nada aquí es real todavía.
-              </p>
-              <button type="button" onClick={() => setAyudaAbierta(v => !v)}
-                style={{ background: 'none', border: 'none', color: 'var(--w40)', fontSize: 12, cursor: 'pointer', padding: 0, marginTop: 4 }}>
-                {ayudaAbierta ? '▾ Ocultar' : 'ℹ️ ¿Cómo emparejar mejor al cliente?'}
-              </button>
-              {/* En una ráfaga de reenvío el texto del cliente llega antes que
-                  su propia foto, así que el orden no alcanza para emparejar.
-                  Responder a la foto sí: WhatsApp manda el id de la foto citada. */}
-              {ayudaAbierta && (
-              <p style={{ color: 'var(--w35)', fontSize: 12, margin: '4px 0 0' }}>
-                Para que siempre empareje bien: en WhatsApp, desliza sobre la foto y
-                escribe ahí el cliente. Respondiendo a la foto el enlace es exacto,
-                sin importar en qué orden lleguen los mensajes.
-              </p>
-              )}
+  const pos = Math.max(0, visibles.findIndex(p => p.id === abierta))
+  const p = visibles[pos]
+  const idAbierto = p?.id
+  const mover = n => setAbierta(visibles[(pos + n + visibles.length) % visibles.length].id)
+
+  // La fila de fotos sigue a la que está abierta, sin mover la página.
+  useEffect(() => {
+    const c = cola.current
+    const b = c?.querySelector('[aria-pressed="true"]')
+    if (b) c.scrollTo({ left: b.offsetLeft - c.clientWidth / 2 + b.clientWidth / 2, behavior: 'smooth' })
+  }, [idAbierto])
+
+  const entrega = entregas.find(x => String(x.id) === String(config.entrega_id))
+  const marco = contenido => (embebido ? contenido : <Pantalla titulo="Por aprobar" volver>{contenido}</Pantalla>)
+  if (cargando) return marco(<section className="pv-vidrio ct-nada"><p className="ct-h2">Buscando ventas de WhatsApp…</p></section>)
+
+  return marco(
+    <>
+      {omitidos > 0 && (
+        <div className="pd-aviso pd-mal" role="alert">
+          <span><strong>{omitidos} mensaje{omitidos === 1 ? '' : 's'} de WhatsApp no se pudo procesar.</strong> Se dejaron pasar para no detener la lista, así que esa venta no está aquí: captúrala a mano o reenvíala.</span>
+        </div>
+      )}
+      {enEspera > 0 && (
+        <div className="pd-aviso" role="status">
+          <span><strong>{enEspera} mensaje{enEspera === 1 ? '' : 's'} todavía en cola.</strong> Las ventas se arman en el orden en que las mandaste. Dale unos segundos y refresca.</span>
+          <button type="button" className="pv-claro" onClick={cargar}>Refrescar</button>
+        </div>
+      )}
+
+      {/* Datos del día: aplican a todo lo que se apruebe en esta pasada. */}
+      <section className="pv-vidrio pd-barra">
+        {datosAbiertos ? (
+          <>
+            <div className="pd-fila">
+              <h2 style={{ fontSize: 17, fontWeight: 800 }}>Datos del día</h2>
+              <span className="pv-suave" style={{ fontSize: 14 }}>Aplican a todo lo que apruebes</span>
+              <button type="button" className="pv-claro pd-fin" onClick={() => setDatosAbiertos(false)}><Check size={18} aria-hidden />Listo</button>
             </div>
-            {visibles.length > 0 && (
-              <div style={{ display: 'flex', gap: 8 }}>
-                <span style={{ background: status.info.bg, color: status.info.fg, fontSize: 12.5, fontWeight: 700, padding: '5px 12px', borderRadius: 999 }}>
-                  {visibles.length} pendiente{visibles.length === 1 ? '' : 's'}
-                </span>
-                {listas > 0 && (
-                  <span style={{ background: status.success.bg, color: status.success.fg, fontSize: 12.5, fontWeight: 700, padding: '5px 12px', borderRadius: 999 }}>
-                    {listas} listo{listas === 1 ? '' : 's'} para aprobar
-                  </span>
+            {/* Todas las entregas, de la más reciente a la más antigua: las que ya
+                pasaron sirven para registrar ventas atrasadas (se confirma al aprobar). */}
+            <DatosDelDia config={config} setConfig={setConfig} lugares={lugares}
+              entregas={[...entregas].sort((a, b) => String(b.fecha_entrega).localeCompare(String(a.fecha_entrega)))}
+              onTienda={n => setLugares(l => (l.includes(n) ? l : [n, ...l]))} />
+          </>
+        ) : (
+          <div className="pd-fila">
+            <div className="pd-dia-r">
+              <div><small>Tipo de cambio</small>{config.tipo_cambio ? `$${config.tipo_cambio}` : 'Falta'}</div>
+              <div><small>Impuesto</small>{config.impuesto_pct}%</div>
+              <div><small>Tienda</small>{config.lugar_compra}</div>
+              <div><small>Compra</small>{fecha(config.fecha_compra)}</div>
+              <div><small>Entrega</small>{entrega ? nombreEntrega(entrega) : 'Falta'}</div>
+            </div>
+            <button type="button" className="pv-claro pd-fin" onClick={() => setDatosAbiertos(true)}>Cambiar</button>
+          </div>
+        )}
+      </section>
+
+      <div className="pd-fila">
+        {/* Una pestaña por bitácora, solo si hay más de una conversación. */}
+        {bitacoras.length > 1 && ['todas', ...bitacoras].map(op => (
+          <button key={op} type="button" className="ct-cat" aria-pressed={filtro === op} onClick={() => setBitacora(op)}>
+            {op === 'todas' ? 'Todas' : op} {op === 'todas' ? pedidos.length : pedidos.filter(x => etiquetaDe(x) === op).length}
+          </button>
+        ))}
+        <button type="button" className="ct-liga pd-fin" aria-expanded={ayudaAbierta} onClick={() => setAyudaAbierta(v => !v)}>¿Cómo emparejar mejor al cliente?</button>
+      </div>
+      {/* En una ráfaga de reenvío el texto del cliente llega antes que su foto, así
+          que el orden no alcanza. Responder a la foto sí: WhatsApp manda su id. */}
+      {ayudaAbierta && <p className="pd-nota">En WhatsApp, desliza sobre la foto y escribe ahí el cliente. Respondiendo a la foto el enlace es exacto, sin importar en qué orden lleguen los mensajes.</p>}
+
+      {!p ? (
+        <section className="pv-vidrio ct-nada">
+          <p className="ct-h2">{filtro === 'todas' ? 'No hay nada pendiente de aprobar' : `Terminaste con ${filtro}`}</p>
+          <p style={{ marginTop: 6 }}>Aquí aparecen solas las ventas que mandas por WhatsApp.</p>
+        </section>
+      ) : (
+        <>
+          <section key={p.id} ref={tarjeta} className="pv-vidrio pd-una pd-va">
+            <div className="pd-gf">
+              {p.imagen_url_firmada
+                ? <button type="button" aria-label="Ver la foto en grande" onClick={() => setFotoModal({ url: p.imagen_url_firmada, descripcion: p.descripcion || 'Foto' })}><Foto url={p.imagen_url_firmada} /></button>
+                : <Foto />}
+              <div className="pd-sellos">
+                {/* "Por orden" es una deducción y puede estar mal; "exacto" es un
+                    enlace que mandó WhatsApp. */}
+                {p.emparejado_por === 'respuesta' && <span className="pd-sello pd-azul" title="El cliente se escribió respondiendo a esta foto: el enlace es exacto.">Cliente exacto</span>}
+                {p.emparejado_por === 'orden' && <span className="pd-sello pd-b" title="El cliente se dedujo del orden de llegada. Para que sea exacto, responde a la foto en WhatsApp.">Cliente por orden</span>}
+                {filtro === 'todas' && p.bitacora_etiqueta && <span className="pd-sello pd-b">{p.bitacora_etiqueta}</span>}
+                <span className="pd-sello pd-b">{fmtFechaCorta(p.creado_en)}</span>
+              </div>
+            </div>
+
+            <div className="pd-form">
+              <div className="pd-arr">
+                <div>
+                  <h2>{pos + 1} de {visibles.length}</h2>
+                  <Estado faltan={faltantes(p)} />
+                </div>
+                {visibles.length > 1 && (
+                  <div className="pd-fle">
+                    <button type="button" aria-label="Anterior" onClick={() => mover(-1)}><ChevronLeft size={22} aria-hidden /></button>
+                    <button type="button" aria-label="Siguiente" onClick={() => mover(1)}><ChevronRight size={22} aria-hidden /></button>
+                  </div>
                 )}
               </div>
-            )}
-          </div>
 
-          {/* Una pestaña por bitácora. Solo aparecen si de verdad hay más de
-              una conversación de dónde escoger. */}
-          {bitacoras.length > 1 && (
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
-              {['todas', ...bitacoras].map(op => {
-                const n = op === 'todas' ? pedidos.length : pedidos.filter(p => etiquetaDe(p) === op).length
-                const activa = filtro === op
+              <div>
+                <div className="pd-ent pd-c">
+                  <label htmlFor="pd-nombre">Descripción</label>
+                  {p.imagen_url_firmada && <button type="button" className="ct-liga" disabled={regenerandoId === p.id} onClick={() => regenerarDescripcion(p)}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Sparkles size={15} aria-hidden />{regenerandoId === p.id ? 'Pensando…' : 'Regenerar con IA'}</span></button>}
+                </div>
+                <div className="pd-dt">
+                  <div className="pd-c"><textarea id="pd-nombre" rows={3} value={p._nombre ?? p.descripcion ?? ''} onChange={e => editarNombreTalla(p.id, { _nombre: e.target.value })} /></div>
+                  <div className={`pd-c ${lleva_talla(p) && !String(p._talla || '').trim() ? 'pd-falta' : ''}`}>
+                    <input className="pd-talla" aria-label="Talla" placeholder="Talla" value={p._talla || ''} onChange={e => editarNombreTalla(p.id, { _talla: e.target.value })} />
+                  </div>
+                </div>
+                {tallasRapidas(p).length > 0 && (
+                  <div className="pd-tallas" style={{ marginTop: 8 }}>
+                    {tallasRapidas(p).map(t => <button key={t} type="button" aria-pressed={p._talla === t} onClick={() => editarNombreTalla(p.id, { _talla: p._talla === t ? '' : t })}>{t}</button>)}
+                  </div>
+                )}
+              </div>
+
+              <BuscaCliente clientes={clientes} clienteId={p.cliente_id} falta nota={p.notas}
+                onElegir={id => actualizarCampo(p.id, 'cliente_id', id)} onCreado={c => setClientes(l => [...l, { rol: 'cliente', ...c }])} />
+
+              {/* Aquí se captura POR PIEZA; el total de abajo es lo que se guarda. */}
+              <div className="pd-d3">
+                <Numero et="Venta por pieza, pesos" falta={!p.precio_venta} valor={p.precio_venta} onCambiar={v => actualizarCampo(p.id, 'precio_venta', v)} />
+                <Numero et="Costo por pieza, dólares" falta={!p.precio_usd} valor={p.precio_usd} onCambiar={v => actualizarCampo(p.id, 'precio_usd', v)} />
+                <Numero et="Piezas" valor={p.cantidad ?? 1} onCambiar={v => actualizarCampo(p.id, 'cantidad', v)} />
+              </div>
+              <Cuenta c={calcular(p)} unitario={p.precio_venta} sinTc={!config.tipo_cambio} />
+              {mensajes[p.id] && <p className={`pd-msg ${mensajes[p.id].startsWith('Error') ? 'pd-mal' : ''}`} role="status">{mensajes[p.id]}</p>}
+
+              <div className="pd-botones">
+                <button type="button" className="pv-claro pd-quita" disabled={guardandoId === p.id} onClick={() => descartar(p)}>Descartar</button>
+                <button type="button" className="pv-claro" disabled={guardandoId === p.id} onClick={() => editar(p)}>Guardar</button>
+                <button type="button" className="pv-btn" disabled={guardandoId === p.id} onClick={() => aprobar(p)}><Check size={20} aria-hidden />{guardandoId === p.id ? 'Guardando…' : 'Aprobar'}</button>
+              </div>
+            </div>
+          </section>
+
+          <section className="pv-vidrio pd-barra">
+            <div className="pd-fila" style={{ fontWeight: 700 }}>
+              <span>{visibles.length === 1 ? 'Falta 1' : `Faltan ${visibles.length}`}, {listas} {listas === 1 ? 'lista' : 'listas'} para aprobar</span>
+              {revisados > 0 && <span className="pv-suave pd-fin">{revisados} {revisados === 1 ? 'revisado' : 'revisados'}</span>}
+            </div>
+            <div className="pd-avance"><b style={{ width: `${revisados / (revisados + visibles.length) * 100}%` }} /></div>
+            <div className="pd-cola" ref={cola}>
+              {visibles.map(x => {
+                const f = faltantes(x)
                 return (
-                  <button key={op} onClick={() => setBitacora(op)} style={{
-                    background: activa ? clay[500] : 'var(--w06)',
-                    color: activa ? '#fff' : 'var(--w55)',
-                    border: `1px solid ${activa ? clay[500] : 'var(--w12)'}`,
-                    borderRadius: 999, padding: '6px 14px', fontSize: 13, fontWeight: 700,
-                    cursor: 'pointer', transition: 'background .15s',
-                  }}>
-                    {op === 'todas' ? 'Todas' : op} <span style={{ opacity: 0.75, fontWeight: 600 }}>{n}</span>
+                  <button key={x.id} type="button" aria-pressed={x.id === p.id} aria-label={`${x._nombre || 'Sin descripción'}${f.length ? `, falta ${f.join(', ')}` : ', listo'}`} onClick={() => setAbierta(x.id)}>
+                    <Foto url={x.imagen_url_firmada} /><i className={f.length ? 'pd-f' : ''} aria-hidden>{f.length ? '!' : '✓'}</i>
                   </button>
                 )
               })}
             </div>
-          )}
-
-          {omitidos > 0 && (
-            <div style={{ background: status.danger.bg, color: status.danger.fg, border: `1px solid ${status.danger.fg}33`, borderRadius: 14, padding: '12px 16px', marginBottom: 14, fontSize: 13.5 }}>
-              <strong>{omitidos} mensaje{omitidos === 1 ? '' : 's'} de WhatsApp no se pudo procesar.</strong>{' '}
-              Se dejaron pasar para no detener la lista, así que esa venta no está aquí y hay que capturarla
-              a mano o reenviarla.
-            </div>
-          )}
-
-          {enEspera > 0 && (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, background: status.warning.bg, color: status.warning.fg, border: `1px solid ${status.warning.fg}33`, borderRadius: 14, padding: '12px 16px', marginBottom: 14, fontSize: 13.5 }}>
-              <span>
-                <strong>{enEspera} mensaje{enEspera === 1 ? '' : 's'} todavía en cola.</strong>{' '}
-                Las ventas se arman en el orden en que las mandaste, así que las que siguen esperan a la
-                que se está procesando. Dale unos segundos y refresca.
-              </span>
-              <button onClick={cargar} style={{ background: 'transparent', border: `1px solid ${status.warning.fg}55`, color: status.warning.fg, borderRadius: 999, padding: '5px 14px', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}>
-                Refrescar
-              </button>
-            </div>
-          )}
-
-          {!datosAbiertos && (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', background: 'var(--w04)', border: `1px solid ${clay[700]}55`, borderLeft: `3px solid ${clay[500]}`, borderRadius: 12, padding: '8px 14px', fontSize: 12.5, color: 'var(--w60)' }}>
-              <span>
-                <strong style={{ color: 'var(--tinta)' }}>TC ${config.tipo_cambio || '—'}</strong> · {config.impuesto_pct}% · {config.lugar_compra} · {config.fecha_compra} · Entrega: <strong style={{ color: 'var(--tinta)' }}>{(() => { const e = entregas.find(x => x.id === config.entrega_id); return e ? fmtEntrega(e) : '—' })()}</strong>
-              </span>
-              <button type="button" onClick={() => setDatosAbiertos(true)}
-                style={{ background: 'var(--w08)', border: 'none', color: 'var(--tinta)', borderRadius: 999, padding: '4px 12px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Cambiar</button>
-            </div>
-          )}
-          <div style={{ display: datosAbiertos ? 'block' : 'none', background: 'var(--w04)', border: `1px solid ${clay[700]}55`, borderLeft: `3px solid ${clay[500]}`, borderRadius: 14, padding: '14px 16px' }}>
-            <div style={{ fontSize: 11.5, fontWeight: 700, color: clay[300], textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 10 }}>
-              Datos del día — aplican a todo lo que apruebes en esta pasada
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 12 }}>
-              <div>
-                <label style={lbl}>Tipo de cambio (USD → MXN)</label>
-                <Campo type="number" step="0.01" placeholder="Ej: 17.50" value={config.tipo_cambio}
-                  onChange={e => setConfig(c => ({ ...c, tipo_cambio: e.target.value }))} />
-              </div>
-              <div>
-                <label style={lbl}>Impuesto</label>
-                <Campo as="select" value={config.impuesto_pct} onChange={e => setConfig(c => ({ ...c, impuesto_pct: e.target.value }))}>
-                  <option value="8.6">Arizona 8.6%</option>
-                  <option value="7.75">California 7.75%</option>
-                </Campo>
-              </div>
-              <div>
-                <label style={lbl}>Tienda</label>
-                {agregandoTienda ? (
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <Campo autoFocus placeholder="Nombre de la tienda" value={tiendaNueva}
-                      onChange={e => setTiendaNueva(e.target.value)}
-                      onKeyDown={e => { if (e.key === 'Enter') agregarTienda(); if (e.key === 'Escape') { setAgregandoTienda(false); setTiendaNueva('') } }} />
-                    <button onClick={agregarTienda}
-                      style={{ background: clay[500], color: 'var(--tinta)', border: 'none', borderRadius: 8, padding: '0 12px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
-                      Agregar
-                    </button>
-                    <button onClick={() => { setAgregandoTienda(false); setTiendaNueva('') }}
-                      style={{ background: 'var(--w08)', border: 'none', borderRadius: 8, color: 'var(--tinta)', padding: '0 10px', cursor: 'pointer' }}>✕</button>
-                  </div>
-                ) : (
-                  <Campo as="select" value={config.lugar_compra}
-                    onChange={e => e.target.value === NUEVA_TIENDA ? setAgregandoTienda(true) : setConfig(c => ({ ...c, lugar_compra: e.target.value }))}>
-                    {lugares.map(l => <option key={l} value={l} style={{ background: 'var(--sup)' }}>{l}</option>)}
-                    <option value={NUEVA_TIENDA} style={{ background: 'var(--sup)' }}>+ Agregar tienda nueva…</option>
-                  </Campo>
-                )}
-              </div>
-              <div>
-                <label style={lbl}>Fecha de compra</label>
-                <Campo type="date" value={config.fecha_compra}
-                  onChange={e => setConfig(c => ({ ...c, fecha_compra: e.target.value }))} />
-              </div>
-              <div>
-                <label style={lbl}>Entrega</label>
-                <Campo as="select" value={config.entrega_id} onChange={e => setConfig(c => ({ ...c, entrega_id: e.target.value }))}>
-                  <option value="">— Selecciona la fecha de entrega —</option>
-                  {/* Todas las entregas, de la más reciente a la más antigua. Las que
-                      ya pasaron se pueden elegir para registrar ventas atrasadas;
-                      al aprobar se pide confirmación (ver guardar). */}
-                  {[...entregas].sort((a, b) => String(b.fecha_entrega).localeCompare(String(a.fecha_entrega))).map(e => (
-                    <option key={e.id} value={e.id} style={{ background: 'var(--sup)' }}>{fmtEntrega(e)}{e.estado !== 'futura' ? ' · ya entregada' : ''}</option>
-                  ))}
-                </Campo>
-              </div>
-            </div>
-            <div style={{ textAlign: 'right', marginTop: 10 }}>
-              <button type="button" onClick={() => setDatosAbiertos(false)}
-                style={{ background: clay[500], color: '#fff', border: 'none', borderRadius: 999, padding: '6px 16px', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}>✓ Listo, plegar</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div style={{ maxWidth: 820, margin: '0 auto', padding: '24px 24px 48px' }}>
-        {visibles.length === 0 && (
-          <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--w40)' }}>
-            <div style={{ fontSize: 40, marginBottom: 10 }}>🎉</div>
-            <div style={{ fontSize: 15 }}>
-              {filtro === 'todas'
-                ? 'No hay nada pendiente de aprobar.'
-                : `Terminaste con ${filtro}.`}
-            </div>
-            {filtro !== 'todas' && pedidos.length > 0 && (
-              <button onClick={() => setBitacora('todas')} style={{ marginTop: 12, background: 'transparent', border: '1px solid var(--w15)', color: 'var(--w55)', borderRadius: 999, padding: '6px 16px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
-                Ver las otras ({pedidos.length})
-              </button>
-            )}
-          </div>
-        )}
-
-        <div style={{ display: 'grid', gap: 14 }}>
-          {visibles.map(p => {
-            const { cant, venta, costo_mxn, utilidad } = calcular(p)
-            const busq = busquedas[p.id] ?? (clientes.find(c => c.id === p.cliente_id)?.nombre || '')
-            const sugerencias = !p.cliente_id && busq.trim()
-              ? clientes.filter(c => c.nombre?.toLowerCase().includes(busq.trim().toLowerCase())).slice(0, 6)
-              : []
-            const altaAbierta = !!altaClienteAbierta[p.id]
-            const altaForm = altaClienteForm[p.id] || { nombre: '', telefono: '' }
-            const pendientes = faltantes(p)
-            const lista = pendientes.length === 0
-
-            const crearClienteInline = async () => {
-              if (!altaForm.nombre || !altaForm.telefono) return
-              const res = await fetch('/api/clientes/crear', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  nombre: altaForm.nombre, telefono: altaForm.telefono,
-                  usuario: altaForm.telefono, password: altaForm.telefono,
-                  limite_credito: 0, requiere_anticipo: false,
-                })
-              }).then(r => r.json())
-              if (res.ok) {
-                setClientes(prev => [...prev, res.cliente])
-                actualizarCampo(p.id, 'cliente_id', res.cliente.id)
-                setBusquedas(b => ({ ...b, [p.id]: res.cliente.nombre }))
-                setAltaClienteAbierta(a => ({ ...a, [p.id]: false }))
-              } else alert('Error al crear cliente: ' + res.mensaje)
-            }
-
-            return (
-              <div key={p.id} style={{
-                background: 'var(--w04)',
-                border: `1px solid ${lista ? status.success.fg + '40' : 'var(--w10)'}`,
-                borderRadius: 16, padding: 16, display: 'grid', gridTemplateColumns: '150px 1fr', gap: 16,
-                position: 'relative',
-              }}>
-                <div>
-                  {p.imagen_url_firmada ? (
-                    <div onClick={() => setFotoModal({ url: p.imagen_url_firmada, descripcion: p.descripcion })}
-                      style={{ position: 'relative', cursor: 'zoom-in', borderRadius: 10, overflow: 'hidden' }}>
-                      <img src={p.imagen_url_firmada} alt="Producto"
-                        style={{ width: '100%', height: 150, objectFit: 'cover', display: 'block', border: '1px solid var(--w10)' }} />
-                      <div style={{ position: 'absolute', bottom: 4, right: 4, background: 'rgba(0,0,0,0.55)', borderRadius: 6, padding: '2px 5px', fontSize: 11 }}>🔍</div>
-                    </div>
-                  ) : (
-                    <div style={{ width: '100%', height: 150, borderRadius: 10, border: '1px dashed var(--w20)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: 'var(--w40)', textAlign: 'center', padding: 8 }}>
-                      sin foto
-                    </div>
-                  )}
-                  <div style={{ fontSize: 11, color: 'var(--w35)', marginTop: 6 }}>
-                    {fmtFechaCorta(p.creado_en)}
-                  </div>
-                </div>
-
-                <div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', justifyContent: 'flex-end', marginBottom: 10 }}>
-                  {lista ? (
-                    <span style={{ background: status.success.bg, color: status.success.fg, fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 999 }}>
-                      ✓ Listo
-                    </span>
-                  ) : (
-                    <span style={{ background: status.warning.bg, color: status.warning.fg, fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 999 }} title={`Falta: ${pendientes.join(', ')}`}>
-                      Falta {pendientes.join(' · ')}
-                    </span>
-                  )}
-                  {/* De dónde salió el cliente. "Por orden" es una deducción y
-                      puede estar mal; "por respuesta" es un enlace exacto que
-                      mandó WhatsApp. Con varias personas mandando a la vez,
-                      esta es la diferencia entre confiar y revisar todo. */}
-                  {/* De qué conversación vino. Solo hace falta cuando se
-                      están viendo todas juntas; dentro de una pestaña sería
-                      repetir lo mismo en cada tarjeta. */}
-                  {filtro === 'todas' && p.bitacora_etiqueta && (
-                    <span style={{ background: 'var(--w06)', color: 'var(--w45)', fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 999 }}>
-                      {p.bitacora_etiqueta}
-                    </span>
-                  )}
-                  {p.emparejado_por === 'respuesta' && (
-                    <span title="El cliente se escribió respondiendo a esta foto: el enlace es exacto."
-                      style={{ background: status.info.bg, color: status.info.fg, fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 999 }}>
-                      ✓ por respuesta
-                    </span>
-                  )}
-                  {p.emparejado_por === 'orden' && (
-                    <span title="El cliente se dedujo del orden de llegada dentro de su bitácora. Es lo normal; si quieres que sea exacto, responde a la foto en WhatsApp."
-                      style={{ background: 'var(--w08)', color: 'var(--w45)', fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 999 }}>
-                      por orden
-                    </span>
-                  )}
-                </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 120px', gap: 10, marginBottom: 10 }}>
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <label style={lbl}>Descripción</label>
-                        {p.imagen_url_firmada && (
-                          <button type="button" disabled={regenerandoId === p.id} onClick={() => regenerarDescripcion(p)}
-                            style={{ background: 'none', border: 'none', color: clay[300], fontSize: 11.5, fontWeight: 700, cursor: 'pointer', padding: 0, marginBottom: 4, opacity: regenerandoId === p.id ? 0.6 : 1 }}>
-                            {regenerandoId === p.id ? 'Pensando…' : '✨ Regenerar con IA'}
-                          </button>
-                        )}
-                      </div>
-                      <Campo as="textarea" value={p._nombre ?? p.descripcion ?? ''} onChange={e => editarNombreTalla(p.id, { _nombre: e.target.value })}
-                        style={{ minHeight: 40, resize: 'vertical', fontWeight: 600 }} />
-                    </div>
-                    <div>
-                      <label style={lbl}>Talla</label>
-                      <Campo value={p._talla || ''} placeholder="M · 10 · 7/8" onChange={e => editarNombreTalla(p.id, { _talla: e.target.value })}
-                        style={{ fontWeight: 700, textAlign: 'center', ...(lleva_talla(p) && !String(p._talla || '').trim() ? { borderColor: status.warning.fg } : null) }} />
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 5 }}>
-                        {tallasRapidas(p).map(t => (
-                          <button key={t} type="button" onClick={() => editarNombreTalla(p.id, { _talla: p._talla === t ? '' : t })}
-                            style={{ fontSize: 11, fontWeight: 700, padding: '3px 7px', borderRadius: 6, cursor: 'pointer', border: '1px solid var(--w12)',
-                              background: p._talla === t ? clay[500] : 'var(--w05)', color: p._talla === t ? '#fff' : 'var(--w60)' }}>{t}</button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10, marginBottom: 10 }}>
-                    <div>
-                      <label style={lbl}>Cliente</label>
-                      {p.cliente_id ? (
-                        <div style={{ display: 'flex', gap: 6 }}>
-                          <Campo value={busq} disabled />
-                          <button onClick={() => { actualizarCampo(p.id, 'cliente_id', null); setBusquedas(b => ({ ...b, [p.id]: '' })) }}
-                            style={{ background: 'var(--w08)', border: 'none', borderRadius: 8, color: 'var(--tinta)', padding: '0 10px', cursor: 'pointer' }}>✕</button>
-                        </div>
-                      ) : (
-                        <>
-                          <Campo placeholder="Buscar cliente…" value={busq}
-                            onChange={e => setBusquedas(b => ({ ...b, [p.id]: e.target.value }))} />
-                          {sugerencias.length > 0 && (
-                            <div style={{ marginTop: 4, background: 'var(--sup-2)', border: '1px solid var(--w10)', borderRadius: 8, overflow: 'hidden' }}>
-                              {sugerencias.map(c => (
-                                <div key={c.id} onClick={() => { actualizarCampo(p.id, 'cliente_id', c.id); setBusquedas(b => ({ ...b, [p.id]: c.nombre })) }}
-                                  style={{ padding: '7px 10px', fontSize: 13, cursor: 'pointer' }}
-                                  onMouseDown={e => e.preventDefault()}>
-                                  {c.nombre} · {c.telefono}
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                          {!altaAbierta ? (
-                            <button onClick={() => setAltaClienteAbierta(a => ({ ...a, [p.id]: true }))}
-                              style={{ fontSize: 12, color: clay[300], background: 'none', border: 'none', cursor: 'pointer', marginTop: 4, padding: 0 }}>
-                              + cliente nuevo
-                            </button>
-                          ) : (
-                            <div style={{ marginTop: 6, display: 'grid', gap: 6 }}>
-                              <Campo placeholder="Nombre" value={altaForm.nombre}
-                                onChange={e => setAltaClienteForm(f => ({ ...f, [p.id]: { ...altaForm, nombre: e.target.value } }))} />
-                              <Campo placeholder="Teléfono (10 dígitos)" value={altaForm.telefono}
-                                onChange={e => setAltaClienteForm(f => ({ ...f, [p.id]: { ...altaForm, telefono: e.target.value } }))} />
-                              <button onClick={crearClienteInline}
-                                style={{ background: clay[500], color: 'var(--tinta)', border: 'none', borderRadius: 8, padding: '6px 10px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
-                                Crear y asignar
-                              </button>
-                            </div>
-                          )}
-                        </>
-                      )}
-                      {p.notas && !p.cliente_id && (
-                        <div style={{ fontSize: 11.5, color: status.warning.fg, marginTop: 6 }}>⚠️ {p.notas}</div>
-                      )}
-                    </div>
-
-                    <div>
-                      <label style={lbl}>Piezas</label>
-                      <Campo type="number" value={p.cantidad ?? 1} onChange={e => actualizarCampo(p.id, 'cantidad', e.target.value)} />
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
-                    <div>
-                      <label style={lbl}>Venta por pieza (MXN)</label>
-                      <Campo type="number" value={p.precio_venta ?? ''} onChange={e => actualizarCampo(p.id, 'precio_venta', e.target.value)} />
-                    </div>
-                    <div>
-                      <label style={lbl}>Costo por pieza (USD)</label>
-                      <Campo type="number" value={p.precio_usd ?? ''} onChange={e => actualizarCampo(p.id, 'precio_usd', e.target.value)} />
-                    </div>
-                  </div>
-
-                  {/* El importe que de verdad se va a guardar. Con más de una pieza
-                      se enseña la multiplicación completa, para que nadie apruebe
-                      un renglón creyendo que $320 era el total cuando eran dos. */}
-                  {cant > 1 && venta > 0 && (
-                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--tinta)', marginBottom: 6 }}>
-                      Total de este renglón: ${fmt(venta)} MXN
-                      <span style={{ fontWeight: 500, color: 'var(--w45)' }}> ({cant} × ${fmt(parseFloat(p.precio_venta) || 0)})</span>
-                    </div>
-                  )}
-                  <div style={{ fontSize: 12.5, color: 'var(--w55)', marginBottom: 12 }}>
-                    Costo total: ${costo_mxn != null ? fmt(costo_mxn) : '—'} MXN
-                    {utilidad != null && <> · Utilidad: <span style={{ color: utilidad >= 0 ? status.success.fg : status.danger.fg, fontWeight: 700 }}>${fmt(utilidad)} MXN</span></>}
-                    {!config.tipo_cambio && <span style={{ color: status.warning.fg }}> · falta el tipo de cambio del día (arriba)</span>}
-                  </div>
-
-                  {mensajes[p.id] && (
-                    <div style={{ fontSize: 12.5, color: mensajes[p.id].startsWith('Error') ? status.danger.fg : status.success.fg, marginBottom: 8, fontWeight: 600 }}>
-                      {mensajes[p.id]}
-                    </div>
-                  )}
-
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button disabled={guardandoId === p.id} onClick={() => aprobar(p)}
-                      style={{ background: status.success.fg, color: '#052e1f', border: 'none', borderRadius: 10, padding: '9px 18px', fontSize: 13, fontWeight: 800, cursor: 'pointer', opacity: guardandoId === p.id ? 0.6 : 1 }}>
-                      ✅ Aprobar
-                    </button>
-                    <button disabled={guardandoId === p.id} onClick={() => editar(p)}
-                      style={{ background: 'var(--w10)', color: 'var(--tinta)', border: 'none', borderRadius: 10, padding: '9px 16px', fontSize: 13, fontWeight: 700, cursor: 'pointer', opacity: guardandoId === p.id ? 0.6 : 1 }}>
-                      Guardar
-                    </button>
-                    <button disabled={guardandoId === p.id} onClick={() => descartar(p)}
-                      style={{ background: status.danger.bg, color: status.danger.fg, border: 'none', borderRadius: 10, padding: '9px 16px', fontSize: 13, fontWeight: 700, cursor: 'pointer', opacity: guardandoId === p.id ? 0.6 : 1, marginLeft: 'auto' }}>
-                      Descartar
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* Lightbox — mismo patrón que app/admin/empacado/page.js */}
-      {fotoModal && (
-        <div onClick={() => setFotoModal(null)}
-          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.92)', zIndex: 9999, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 20, cursor: 'zoom-out' }}>
-          <div style={{ fontSize: 13, color: 'var(--w60)', marginBottom: 14, textAlign: 'center', maxWidth: 500 }}>{fotoModal.descripcion}</div>
-          <img src={fotoModal.url} alt={fotoModal.descripcion}
-            onClick={e => e.stopPropagation()}
-            style={{ maxWidth: '100%', maxHeight: '80vh', objectFit: 'contain', borderRadius: 14, boxShadow: '0 20px 60px rgba(0,0,0,0.7)' }} />
-          <button onClick={() => setFotoModal(null)}
-            style={{ marginTop: 20, background: 'var(--w10)', color: 'var(--tinta)', border: '1px solid var(--w20)', borderRadius: 10, padding: '10px 28px', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
-            Cerrar
-          </button>
-        </div>
+          </section>
+        </>
       )}
+
+      {fotoModal && <FotoGrande foto={fotoModal} onCerrar={() => setFotoModal(null)} />}
+      {avisos}
+    </>
+  )
+}
+
+function Estado({ faltan }) {
+  return faltan.length
+    ? <span className="pd-sello pd-ojo">Falta {faltan.join(', ')}</span>
+    : <span className="pd-sello pd-ok"><Check size={14} aria-hidden />Listo</span>
+}
+
+// Con más de una pieza se enseña la multiplicación, para que nadie apruebe un
+// renglón creyendo que $320 era el total cuando eran dos.
+function Cuenta({ c, unitario, sinTc }) {
+  return (
+    <div className={`pd-cuenta ${c.utilidad == null ? 'pd-ojo' : ''}`}>
+      {sinTc && <span>Falta el tipo de cambio del día</span>}
+      {c.cant > 1 && c.venta > 0 && <span>Total <b>${fmt(c.venta)}</b> ({c.cant} × ${fmt(unitario)})</span>}
+      <span>Te cuesta <b>{c.costo_mxn != null ? `$${fmt(c.costo_mxn)}` : 'sin dato'}</b></span>
+      {c.utilidad != null && <span className={c.utilidad >= 0 ? 'pd-g' : 'pd-pierde'}>{c.utilidad >= 0 ? 'Ganas' : 'Pierdes'} <b>${fmt(Math.abs(c.utilidad))}</b></span>}
     </div>
   )
 }

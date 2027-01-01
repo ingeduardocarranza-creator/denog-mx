@@ -150,7 +150,8 @@ export async function PATCH(req) {
   if (!sesion) return NextResponse.json({ ok: false, mensaje: 'No autorizado' }, { status: 401 })
   const supabase = supabaseConSesion(sesion)
 
-  const { id, accion, motivo, pago_id } = await req.json()
+  const { id, ids, accion, motivo, pago_id } = await req.json()
+  if (Array.isArray(ids)) return variasALaVez(supabase, sesion, ids, accion)
   if (!id || !accion) return NextResponse.json({ ok: false, mensaje: 'Faltan datos' })
 
   const cerrado = () => ({ estado: 'resuelto', resuelto_por: sesion.id, resuelto_en: new Date().toISOString() })
@@ -220,4 +221,37 @@ export async function PATCH(req) {
   const { error } = await supabase.from('pendientes').update(cambios).eq('id', id)
   if (error) return NextResponse.json({ ok: false, mensaje: error.message })
   return NextResponse.json({ ok: true })
+}
+
+// Varias solicitudes de un jalón. Solo toca 'pedido_especifico': un comprobante
+// es dinero y se cierra uno por uno, con su candado. También exige el estado de
+// origen, así que lo que otra persona ya atendió no se vuelve a marcar.
+// Responde los ids que sí cambiaron, para que "Deshacer" regrese solo esos.
+const DESDE = {
+  resolver: ['nuevo', 'visto'], descartar: ['nuevo', 'visto'],
+  reabrir: ['resuelto'], restaurar: ['descartado'],
+}
+async function variasALaVez(supabase, sesion, ids, accion) {
+  const unicos = [...new Set(ids.filter(Boolean))]
+  if (!Object.hasOwn(DESDE, accion)) return NextResponse.json({ ok: false, mensaje: 'Acción no reconocida' })
+  if (!unicos.length || unicos.length > 1000) return NextResponse.json({ ok: false, mensaje: 'Selecciona entre 1 y 1000 solicitudes' })
+
+  const ahora = new Date().toISOString()
+  const cambios = {
+    resolver: { estado: 'resuelto', resuelto_por: sesion.id, resuelto_en: ahora },
+    descartar: { estado: 'descartado', descartado_por: sesion.id, descartado_en: ahora, descartado_motivo: null },
+    reabrir: { estado: 'nuevo', resuelto_por: null, resuelto_en: null },
+    restaurar: { estado: 'nuevo', descartado_por: null, descartado_en: null, descartado_motivo: null },
+  }[accion]
+
+  const hechos = []
+  // Por partes: los ids viajan en la dirección de la consulta y tiene tope.
+  for (let i = 0; i < unicos.length; i += 100) {
+    const { data, error } = await supabase.from('pendientes').update(cambios)
+      .in('id', unicos.slice(i, i + 100)).eq('tipo', 'pedido_especifico').in('estado', DESDE[accion])
+      .select('id')
+    if (error) return NextResponse.json({ ok: false, mensaje: error.message, ids: hechos })
+    hechos.push(...data.map(d => d.id))
+  }
+  return NextResponse.json({ ok: true, ids: hechos })
 }

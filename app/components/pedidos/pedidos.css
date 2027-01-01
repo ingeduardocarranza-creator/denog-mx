@@ -134,6 +134,18 @@
 .pd-editar .pd-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .pd-pag { display: flex; justify-content: center; align-items: center; gap: 12px; font-weight: 700; }
 .pd-una { scroll-margin-top: 70px; }
+/* Seleccionar varias solicitudes */
+.pd-so { position: relative; }
+.pd-so[data-elegida] { box-shadow: 0 0 0 3px var(--marca), 0 10px 26px rgba(120,60,30,.14); }
+.pd-casilla { position: absolute; inset: 0; z-index: 2; border-radius: inherit; background: none; }
+.pd-casilla i { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: 10px; border: 2px solid var(--marca); background: #fff; display: grid; place-items: center; }
+.pd-casilla[aria-checked=true] i { background: var(--marca); color: #fff; }
+.pd-casilla:focus-visible { outline: 3px solid var(--marca); outline-offset: 2px; }
+.pd-so:has(.pd-casilla) .pd-ar { padding-right: 36px; }
+.pd .pd-lotebar { position: sticky; bottom: calc(14px + var(--barra-inf, 0px)); z-index: 40; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 14px 18px; background: #fffaf6; }
+.pd-lotebar > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.pd-lotebar b { font-size: 18px; font-weight: 800; }
+.pd-lotebot button { padding: 0 24px; }
 .pd-aviso2 { position: fixed; left: 50%; bottom: calc(22px + var(--barra-inf, 0px)); transform: translateX(-50%); z-index: 9300; display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 24px); padding: 12px 20px; border-radius: 26px; background: #2a2118; color: #fff; font-weight: 700; box-shadow: 0 12px 30px rgba(0,0,0,.28); }
 .pd-aviso2 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pd-aviso2 button { flex: none; min-height: 44px; text-decoration: underline; color: #ffc9b6; cursor: pointer; }
@@ -173,6 +185,9 @@ button.pd-foto { cursor: zoom-in; }
   .pd-una .pd-gf { height: 290px; }
   .pd-cola img, .pd-cola .ct-vacia { width: 56px; height: 56px; }
   .pd-sol { grid-template-columns: minmax(0,1fr); }
+  .pd .pd-lotebar { padding: 10px 14px; }
+  .pd-lotebar > div { width: 100%; justify-content: space-between; flex-wrap: nowrap; }
+  .pd-lotebot button { flex: 1; padding: 0 8px; }
   .pd-dia-r { gap: 8px 18px; }
   .pd-dia-r div { font-size: 15px; }
   .pd-dia-f, .pd-filtros { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }

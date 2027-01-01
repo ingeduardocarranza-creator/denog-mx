@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
 import { requerirAdmin } from '@/lib/auth/session'
 import { supabaseConSesion } from '@/lib/auth/supabaseConSesion'
-import { cargarCobranza, dentroDeHorario, HORARIO_TEXTO } from '@/lib/cobranza/calcular'
-import { calendarioDeAvisos, avisosEncendidos } from '@/lib/cobranza/automatico'
+import { cargarCobranza, dentroDeHorario, HORARIO_TEXTO, yaSalieronHoy } from '@/lib/cobranza/calcular'
+import { calendarioDeAvisos, avisosEncendidos, sumarDias } from '@/lib/cobranza/automatico'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -14,7 +14,7 @@ export async function GET(req) {
   try {
     const { hoy, clientes } = await cargarCobranza(supabaseConSesion(sesion))
     // Vista previa de los avisos automáticos de los próximos 3 semanas.
-    const automatico = { encendido: avisosEncendidos(), calendario: calendarioDeAvisos(clientes, hoy, 21) }
+    const automatico = { encendido: avisosEncendidos(), calendario: calendarioDeAvisos(clientes, yaSalieronHoy() ? sumarDias(hoy, 1) : hoy, 21) }
     return NextResponse.json({ ok: true, hoy, clientes, automatico, dentroHorario: dentroDeHorario(), horario: HORARIO_TEXTO })
   } catch (e) {
     console.error('[cobranza] error:', e.message)

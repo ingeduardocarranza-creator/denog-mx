@@ -203,16 +203,16 @@ export async function crearPasos3D(el, { base, alAvanzar, alIrLento }) {
 
   // ---------- Chapo ----------
   // Cada hoja trae cuadros cuadrados en fila; las medidas van en un cuadro de CELDA unidades. `alto` es lo que mide Chapo
-  // parado dentro de la celda y `pies` dónde pisa, para que mida igual en todas.
+  // parado dentro de la celda y `pies` dónde pisa (`dx` lo centra), para que mida igual en todas.
   const CELDA = 280, TALLA = 2.35
-  const actor = (img, alto, pies) => {
+  const actor = (img, alto, pies, dx = 0) => {
     const n = Math.round(img.width / img.height), tex = deImagen(img), lado = TALLA * CELDA / alto
     tex.repeat.set(1 / n, 1)
     const m = recorte(tex, lado, lado, escena), sube = lado / 2 - (CELDA - pies) * lado / CELDA
     m.castShadow = false
-    return { m, ver(x, z, cuadro) { m.visible = true; m.position.set(x, sube, z); tex.offset.x = (Math.floor(cuadro) % n) / n } }
+    return { m, ver(x, z, cuadro) { m.visible = true; m.position.set(x + dx * lado / CELDA, sube, z); tex.offset.x = (Math.floor(cuadro) % n) / n } }
   }
-  const empujando = actor(empuja, 257, 272), senalando = actor(senala, 233, 279), festejando = actor(festeja, 218, 274)
+  const empujando = actor(empuja, 257, 272), senalando = actor(senala, 215, 275, 10), festejando = actor(festeja, 210, 270)
   const chapos = [empujando, senalando, festejando]
   const MANOS = 1.1 // del centro de Chapo a sus puños cuando empuja
   const sombraCh = new Mesh(guarda(new CircleGeometry(0.62, 24)), guarda(new MeshBasicMaterial({ color: '#7a4526', transparent: true, opacity: 0.16, depthWrite: false })))

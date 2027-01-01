@@ -28,6 +28,9 @@ export default function CobrarEntregar({ d, piezas, ocupado, onAplicado, onConfi
   const resto = Math.max(0, total - monto1)
   const enEfectivo = dos ? monto1 : total
   const cambio = (parseFloat(recibido) || 0) - enEfectivo
+  // No se cierra con dinero pendiente. Vacío es pago exacto, y la transferencia
+  // no se detiene aquí: puede tardar y se confirma después.
+  const corto = total > 0 && metodo1 === 'Efectivo' && recibido !== '' && Math.round(cambio * 100) < 0
   const falta = dos && (monto1 <= 0 || monto1 > total)
   const envio = d.costo_envio || 0
   const anticipos = d.es_externo ? (d.pago_anticipado_ext || 0) : anticiposDe(d)
@@ -82,11 +85,12 @@ export default function CobrarEntregar({ d, piezas, ocupado, onAplicado, onConfi
         {total > 0 && metodo1 === 'Efectivo' && Number(recibido) > 0 && (
           <div className={`pv-cambio ${cambio < 0 ? 'falta' : 'listo'}`}><span>{cambio < 0 ? 'Falta' : cambio ? 'Dale de cambio' : 'Pago exacto'}</span>{cambio !== 0 && <b>{pesos(Math.abs(cambio))}</b>}</div>
         )}
-        <button type="button" className="pv-btn dm-g ve" disabled={falta || ocupado}
+        <button type="button" className="pv-btn dm-g ve" disabled={falta || corto || ocupado}
           onClick={e => onConfirmar({ metodo1, monto1: dos ? monto1 : total, metodo2: dos ? metodo2 : null, monto2: dos ? resto : 0, recibido }, e.currentTarget)}>
           <CircleCheck size={24} aria-hidden />{ocupado ? 'Guardando…' : total ? 'Confirmar cobro' : 'Confirmar entrega'}
         </button>
         {falta && <p className="cj-su dm-cen" role="status">{monto1 > total ? 'El primer pago no puede ser mayor al total' : 'Escribe cuánto es el primer pago'}</p>}
+        {corto && !falta && <p className="cj-su dm-cen" role="status">{dos ? 'El efectivo no alcanza para el primer pago' : 'Si el resto es con otro método, toca Dividir en dos métodos'}</p>}
       </div>
     </Caja>
   )

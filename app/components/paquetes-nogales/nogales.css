@@ -1,0 +1,83 @@
+/* Paquetes Nogales: lista y ficha. Se apoya en pos/, catalogo/, caja/,
+   domicilios/, pedidos/ y estados-cuenta/; aquí todo empieza con .ng-. */
+.ng .ec-tres { grid-template-columns:390px minmax(0,1fr) }
+.ng .ec-rol { max-height:calc(100dvh - 190px) }
+.ng .ec-lista .ec-avi { margin:0 6px 8px }
+.ng-t { flex:none;width:48px;height:48px;border-radius:15px;display:grid;place-items:center;color:#fff;font-size:21px;font-weight:800;background:var(--c);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.35) }
+.ng-t.gr { width:66px;height:66px;border-radius:21px;font-size:30px }
+.ng-cl { min-height:80px }
+.ng-cl>svg { flex:none;color:#98391f }
+.ng-su { display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600;color:var(--pv-suave) }
+.ng-su.ok { color:#0b6e4f }
+.ng-su.am, .ng-esc b.am { color:#7a4a05 }
+.ng-su.ro { color:#a3241b }
+.ng-su.az { color:#2f4f78 }
+.ng .ng-esc b { display:block;font-size:17px;line-height:1.5;letter-spacing:-.2px }
+.ng-leer small { display:block;font-size:13px;font-weight:600;color:var(--pv-suave) }
+.ng-leer span { text-align:left;line-height:1.25 }
+.ng-todo { flex:1 1 100% }
+.ng-chs { display:flex;flex-wrap:wrap;gap:7px;margin:0 6px 8px }
+.ng-chs .ec-sel { flex:1 1 100% }
+.ng-fechas { display:flex;gap:8px;flex:1 1 100% }
+.ng-fechas .ct-ec { flex:1;min-width:0 }
+.ng-pie { padding:8px 12px 2px;font-size:13px;font-weight:600;color:var(--pv-suave) }
+
+/* Ficha */
+.ng-fx { padding:24px 26px;gap:18px }
+.ng-cima, .ng-mini { display:flex;align-items:center;gap:14px;min-width:0 }
+.ng-mini { flex:1 }
+.ng-mini b { font-weight:800 }
+.ng-fx .ng-cima h2 { font-size:30px;line-height:1.1;letter-spacing:-1px;overflow-wrap:anywhere }
+.ng-cima .dm-dt { text-align:right }
+.ng-dice { font-size:20px;line-height:1.35;font-weight:700;letter-spacing:-.3px;max-width:34em;overflow-wrap:anywhere }
+.ng-pasos { display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) }
+.ng-pasos li { position:relative;padding:42px 4px 0 0;font-size:14px;font-weight:600;color:var(--pv-suave) }
+.ng-pasos b { display:block;font-size:15px;line-height:1.25;font-weight:800;color:var(--tinta) }
+.ng-pasos .no b { color:var(--pv-suave) }
+.ng-pasos i { position:absolute;left:0;top:0;z-index:1;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#f1e3d8;color:#98391f }
+.ng-pasos li:not(:last-child)::after { content:'';position:absolute;left:32px;right:0;top:14px;height:4px;background:#ead8cb }
+.ng-pasos .si i { background:#0b6e4f;color:#fff }
+.ng-pasos .si:not(:last-child)::after { background:#0b6e4f }
+.ng-pasos .aqui i { background:#ffd028;color:#2a2118;box-shadow:0 0 0 5px rgba(255,208,40,.3) }
+.ng-guia { display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:13px 16px;border-radius:20px;background:rgba(255,255,255,.75) }
+.ng-guia>div { flex:1 1 210px;min-width:0 }
+.ng-guia small { display:block;font-size:13px;font-weight:600;color:var(--pv-suave) }
+.ng-guia code { font:700 18px ui-monospace,Menlo,monospace;overflow-wrap:anywhere }
+.ng-guia code b { background:#ffe48a;border-radius:6px;padding:1px 3px }
+.ng-dos { display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:26px;align-items:start }
+.ng-dos h3 { font-size:16px;font-weight:800 }
+.ng-h { margin:14px 0 9px }
+.ng-pr { display:flex;align-items:center;gap:12px;min-height:50px;padding:7px 0;font-weight:700;overflow-wrap:anywhere }
+.ng-pr span { min-width:0 }
+.ng-pr+.ng-pr, .ng-re+.ng-re { border-top:1px solid rgba(42,33,24,.1) }
+.ng-pr em { flex:none;min-width:38px;padding:4px 7px;text-align:center;border-radius:10px;font-style:normal;font-weight:800;background:rgba(193,85,58,.12);color:#8f3219 }
+.ng-pr em.v { background:#ffd028;color:#2a2118;outline:2px solid #2a2118;outline-offset:-2px }
+.ng-bts { display:flex;flex-direction:column;gap:10px }
+.ng-evi { display:flex;flex-wrap:wrap;gap:10px }
+.ng-evi button { width:112px;height:112px;border-radius:20px;overflow:hidden;box-shadow:0 6px 16px rgba(120,80,50,.2);cursor:zoom-in }
+.ng-evi img { width:100%;height:100%;object-fit:cover }
+
+/* Ventanas */
+.ng-rol { max-height:46vh;overflow:auto;scrollbar-width:thin;min-width:0;border:0;padding:0;margin:0 }
+.ng-re { display:flex;align-items:center;gap:12px;padding:9px 0 }
+.ng-re>.cj-su { flex:none }
+.ng-ops { display:grid;grid-template-columns:1fr 1fr;gap:9px }
+.ng-ops button { display:flex;align-items:center;gap:9px;min-height:64px;padding:12px 14px;border-radius:18px;font-size:16px;font-weight:800;cursor:pointer;background:rgba(255,255,255,.75);border:2px solid #fff }
+.ng-ops button[aria-pressed=true] { border-color:#c1553a;background:#fff5ef }
+.ng-ops svg { flex:none;color:#98391f }
+.ng-msj { padding:13px 15px;border-radius:6px 18px 18px 18px;background:#dcf3d3;color:#22331c;font-weight:600;overflow-wrap:anywhere }
+.ng-amplia { width:100%;max-height:74vh;object-fit:contain;border-radius:22px }
+.dm-ven>.ng-fx { padding:0;background:none;border:0;box-shadow:none }
+
+@media (max-width:1180px) { .ng .ec-tres { grid-template-columns:310px minmax(0,1fr) } .ng-dos { grid-template-columns:minmax(0,1fr) } }
+@media (max-width:860px) { .ng .ec-tres { grid-template-columns:minmax(0,1fr) } .ng .ec-rol { max-height:none } }
+@media (max-width:640px) {
+  .ng.ec .pv-cab .pv-tabs { grid-template-columns:repeat(4,minmax(0,1fr)) }
+  .ng.ec .pv-cab .pv-tab { flex-direction:column;gap:2px;min-height:60px;padding:0 2px }
+  .ng .ec-av .dm-dt { flex:1 }
+  .ng-fx .ng-cima h2 { font-size:25px }
+  .ng-dice { font-size:18px }
+  .ng-pasos li { font-size:13px }
+  .ng-pasos b { font-size:13.5px }
+  .ng-guia .pv-claro { flex:1 }
+}

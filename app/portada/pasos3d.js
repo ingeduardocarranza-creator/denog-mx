@@ -1,8 +1,11 @@
 // La escena 3D de «Tres pasos y listo». Todo se calcula a partir del tiempo
 // (ver `poner`), así que saltar a un paso es solo cambiar el reloj.
 //   Paso 1: un celular con el pedido por WhatsApp.
-//   Paso 2: Chapo llega con el carrito y los productos brincan a la caja.
-//   Paso 3: la caja llega a la casa y se abre, junto a dos bolsas de tienda.
+//   Paso 2: Chapo empuja el carrito, señala la caja, los productos brincan
+//           adentro y él mismo la empuja para llevársela.
+//   Paso 3: llega empujándola hasta la casa; se abre y Chapo festeja.
+// Las hojas de Chapo salen de sus animaciones originales (jalar, caminar,
+// señalar y saludar): no está redibujado.
 import {
   AmbientLight, BoxGeometry, CanvasTexture, CircleGeometry, CylinderGeometry, DirectionalLight, DoubleSide,
   ExtrudeGeometry, Group, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
@@ -10,7 +13,7 @@ import {
   TorusGeometry, Vector3, WebGLRenderer,
 } from 'three'
 
-const DUR = [6, 8.2, 7.6]
+const DUR = [6, 8.6, 8]
 const TERRA = '#c1553a', AZUL = '#3f5f9a', CIELO = '#8aabdc', CARTON = '#d3a574'
 
 const corta = (x) => Math.max(0, Math.min(1, x))
@@ -23,8 +26,8 @@ const cargaImg = (src) => new Promise((ok, no) => {
 })
 
 export async function crearPasos3D(el, { base, alAvanzar, alIrLento }) {
-  const [te, chocolates, cartera, tinta, camina, parado, logo] = await Promise.all(
-    ['te', 'chocolates', 'cartera', 'tinta', 'chapo-camina', 'chapo', 'logo'].map((n) => cargaImg(`${base}${n}.webp`)))
+  const [te, chocolates, cartera, tinta, empuja, senala, festeja, logo] = await Promise.all(
+    ['te', 'chocolates', 'cartera', 'tinta', 'chapo-empuja', 'chapo-senala', 'chapo-festeja', 'logo'].map((n) => cargaImg(`${base}${n}.webp`)))
   const css = getComputedStyle(el)
   const letra = css.getPropertyValue('--font-baloo2').trim() || 'system-ui'
   const texto = css.getPropertyValue('--font-poppins').trim() || 'system-ui'
@@ -136,7 +139,8 @@ export async function crearPasos3D(el, { base, alAvanzar, alIrLento }) {
 
   // ---------- la caja ----------
   const W = 2, H = 1.3, D = 1.5, E = 0.04
-  const caja = grupo()
+  const caja = grupo(); caja.scale.setScalar(1.1)
+  const MEDIA = W * 1.1 / 2, CAJA_X = 2.1 // media caja y dónde espera en el paso 2
   const cuerpo = grupo(caja); cuerpo.position.y = H / 2
   const liso = mat(CARTON), claro = mat('#dfb688')
   {
@@ -169,7 +173,8 @@ export async function crearPasos3D(el, { base, alAvanzar, alIrLento }) {
   ]
 
   // ---------- carrito de súper ----------
-  const carro = grupo()
+  const CARRO = 0.7
+  const carro = grupo(); carro.scale.setScalar(CARRO)
   const ruedas = []
   {
     const tubos = []
@@ -197,12 +202,25 @@ export async function crearPasos3D(el, { base, alAvanzar, alIrLento }) {
   const enCarro = [[-0.55, 1.55, 0.05, 0.12], [0.02, 1.52, 0.2, -0.08], [0.1, 1.95, -0.12, 0.1], [0.66, 1.6, 0.02, -0.14]]
 
   // ---------- Chapo ----------
-  const hoja = deImagen(camina); hoja.repeat.set(1 / 7, 1)
-  const andando = recorte(hoja, 1.9 * (camina.width / 7) / camina.height, 1.9, escena)
-  const chapo = recorte(deImagen(parado), 1.95 * parado.width / parado.height, 1.95, escena)
+  // Cada hoja trae cuadros de CELDA px en fila. `alto` es lo que mide Chapo
+  // parado dentro de la celda y `pies` dónde pisa, para que mida igual en todas.
+  const CELDA = 280, TALLA = 2.35
+  const actor = (img, alto, pies) => {
+    const n = Math.round(img.width / CELDA), tex = deImagen(img), lado = TALLA * CELDA / alto
+    tex.repeat.set(1 / n, 1)
+    const m = recorte(tex, lado, lado, escena), sube = lado / 2 - (CELDA - pies) * lado / CELDA
+    m.castShadow = false
+    return { m, ver(x, z, cuadro) { m.visible = true; m.position.set(x, sube, z); tex.offset.x = (Math.floor(cuadro) % n) / n } }
+  }
+  const empujando = actor(empuja, 257, 272), senalando = actor(senala, 233, 279), festejando = actor(festeja, 218, 274)
+  const chapos = [empujando, senalando, festejando]
+  const MANOS = 1.1 // del centro de Chapo a sus puños cuando empuja
+  const sombraCh = new Mesh(guarda(new CircleGeometry(0.62, 24)), guarda(new MeshBasicMaterial({ color: '#7a4526', transparent: true, opacity: 0.16, depthWrite: false })))
+  sombraCh.rotation.x = -Math.PI / 2; sombraCh.scale.y = 0.3; escena.add(sombraCh)
+  const pisa = (x, z) => { sombraCh.visible = true; sombraCh.position.set(x, 0.012, z) }
 
   // ---------- la casa ----------
-  const casa = grupo()
+  const casa = grupo(); casa.scale.setScalar(1.14)
   let puerta
   {
     const pared = mat('#fbe3cd'), marco = mat('#ffffff'), vidrio = mat('#bcd3f2', { roughness: 0.25 })
@@ -259,10 +277,10 @@ export async function crearPasos3D(el, { base, alAvanzar, alIrLento }) {
   const poner = (k, u) => {
     const fin = sua(u, DUR[k] - 0.6, DUR[k])
     tel.visible = k === 0
-    carro.visible = andando.visible = k === 1
+    carro.visible = k === 1
+    chapos.forEach((c) => { c.m.visible = false }); sombraCh.visible = false
     casa.visible = k === 2
     caja.visible = k > 0
-    chapo.visible = k === 2 && u > 3.3
     bolsas.forEach((b) => { b.visible = k === 2 })
     prods.forEach((p) => { p.visible = k > 0 })
     conf.visible = false
@@ -280,27 +298,32 @@ export async function crearPasos3D(el, { base, alAvanzar, alIrLento }) {
     }
 
     if (k === 1) {
-      const llega = sua(u, 0.1, 1.7), va = sua(u, 4.7, 5.9), cx = -6.4 + llega * 5.3 - va * 5.5
-      const mueve = (u > 0.1 && u < 1.7) || (u > 4.7 && u < 5.9)
-      carro.position.set(cx, 0, 0.1)
-      ruedas.forEach((w) => { w.rotation.y = -cx / 0.14 })
-      const c = mueve ? Math.floor(u * 9) % 7 : 1
-      hoja.offset.x = c / 7
-      andando.scale.x = va > 0 ? -1 : 1
-      andando.position.set(cx - 1.62, 0.95, 0.35)
-      // Cuando Chapo se va, la caja se cierra, se encinta y sale de viaje.
-      const centro = sua(u, 5.9, 6.6), brinco = Math.sin(Math.PI * corta((u - 5.95) / 0.6)) * 0.45
-      caja.position.set(1.62 + (1 - pop(u, 0, 0.8)) * 6 - centro * 1.62 + sua(u, 7.4, 8.2) * 6.5, brinco, 0.1)
-      caja.rotation.set(0, -0.3 + centro * -0.12, -sua(u, 7.3, 7.6) * 0.06)
+      // El carrito llega empujado; ya vacío, se va rodando por detrás de Chapo.
+      const llega = sua(u, 0.1, 1.7), va = sua(u, 4.5, 5.8), X = 0.02
+      const cx = X - (1 - llega) * 7 - va * 8
+      carro.position.set(cx, 0, 0.1 - sua(u, 4.5, 4.8) * 1.3)
+      ruedas.forEach((w) => { w.rotation.y = -cx / 0.1 })
+      // Chapo: empuja, señala cada producto que brinca y luego empuja la caja.
+      const aCaja = sua(u, 5.7, 6.4), lleva = corta((u - 6.5) / 2.1), viaje = lleva * lleva * 8.5
+      const asa = -1.2 * CARRO, parado = X + asa - MANOS, junto = CAJA_X - MEDIA - MANOS + 0.06
+      const chx = u < 1.7 ? cx + asa - MANOS : parado + (junto - parado) * aCaja + viaje
+      if (u < 1.85 || u > 5.7) {
+        const anda = u < 1.7 || (u > 5.7 && u < 6.4) || u > 6.55
+        empujando.ver(chx, 0.75, anda ? u * 11 : 3)
+      } else if (u < 1.98) senalando.ver(chx, 0.75, 1)
+      else senalando.ver(chx, 0.75, 2 + ((u - 1.98) * 9.7) % 6)
+      pisa(chx - 0.1, 0.75)
+      caja.position.set(CAJA_X + (1 - pop(u, 0, 0.8)) * 6 + viaje, lleva > 0 ? Math.abs(Math.sin(u * 17)) * 0.025 : 0, 0.1)
+      caja.rotation.set(0, -0.3, 0)
       let golpe = 0
-      abrir(1 - sua(u, 4.7, 5.4))
-      const pega = sua(u, 5.4, 5.85); cinta.visible = pega > 0; cinta.scale.x = Math.max(0.001, pega); cinta.position.x = -(W / 2) * (1 - pega)
+      abrir(1 - sua(u, 4.55, 5.2))
+      const pega = sua(u, 5.2, 5.65); cinta.visible = pega > 0; cinta.scale.x = Math.max(0.001, pega); cinta.position.x = -(W / 2) * (1 - pega)
       prods.forEach((p, i) => {
         const t0 = 1.95 + i * 0.62, t = corta((u - t0) / 0.7), [x, y, z, g] = enCarro[i]
-        const ax = cx + x, bx = caja.position.x
-        p.position.set(ax + (bx - ax) * t, y + (0.55 - y) * t * t + Math.sin(Math.PI * t) * 1.35, 0.1 + z * (1 - t))
+        const ax = cx + x * CARRO, bx = caja.position.x
+        p.position.set(ax + (bx - ax) * t, y * CARRO + (0.55 - y * CARRO) * t * t + Math.sin(Math.PI * t) * 1.35, 0.1 + z * (1 - t))
         p.rotation.set(0, t * (i % 2 ? 0 : 6.283), g * (1 - t) + Math.sin(Math.PI * t) * 0.25)
-        p.scale.setScalar(1 - 0.35 * t); p.visible = t < 1
+        p.scale.setScalar(0.82 - 0.2 * t); p.visible = t < 1
         if (t >= 1) golpe += Math.max(0, 1 - (u - t0 - 0.7) / 0.28)
       })
       cuerpo.scale.set(1 + golpe * 0.05, 1 - golpe * 0.07, 1 + golpe * 0.05); cuerpo.position.y = H / 2 * cuerpo.scale.y
@@ -309,19 +332,19 @@ export async function crearPasos3D(el, { base, alAvanzar, alIrLento }) {
 
     // paso 3
     const s = (1 - sua(u, 0, 0.9)) * 7 + fin * -8
-    casa.position.set(0.25 + s, 0, -1.5); casa.rotation.y = -0.12
+    casa.position.set(0.45 + s, 0, -1.6); casa.rotation.y = -0.12
     puerta.rotation.y = -1.25 * sua(u, 1.7, 2.5)
-    const vx = sua(u, 0.6, 1.5), sal = corta((u - 0.6) / 0.9)
-    const baja = Math.max(0, 1 - Math.abs(u - 1.58) / 0.16)
-    caja.position.set(-6 + vx * 5.55 + fin * -8, Math.abs(Math.sin(sal * Math.PI * 2)) * 0.5 * (1 - sal * 0.4), 0.55)
+    const cerca = corta((u - 0.4) / 1.6), vx = 1 - (1 - cerca) * (1 - cerca)
+    const baja = Math.max(0, 1 - Math.abs(u - 2.5) / 0.16)
+    caja.position.set(-7.2 + vx * 7 + fin * -8, cerca < 1 ? Math.abs(Math.sin(u * 17)) * 0.025 : 0, 0.55)
     caja.rotation.set(0, -0.3, 0)
     cuerpo.scale.set(1 + baja * 0.06, 1 - baja * 0.1, 1 + baja * 0.06); cuerpo.position.y = H / 2 * cuerpo.scale.y
-    cinta.visible = u < 2.75; cinta.scale.x = 1; cinta.position.x = 0
+    cinta.visible = u < 2.7; cinta.scale.x = 1; cinta.position.x = 0
     abrir(sua(u, 2.75, 3.5))
     bolsas.forEach((b, i) => {
       const t = corta((u - 1.9 - i * 0.25) / 0.45), reb = Math.abs(Math.sin(corta((u - 2.35 - i * 0.25) / 0.35) * Math.PI)) * 0.14
       b.visible = t > 0
-      b.position.set([1.3, 2.3][i] + fin * -8, 4.6 * (1 - t * t) + reb, [0.95, 0.7][i]); b.rotation.y = [-0.1, -0.28][i]
+      b.position.set([1.6, 2.6][i] + fin * -8, 4.6 * (1 - t * t) + reb, [0.95, 0.7][i]); b.rotation.y = [-0.1, -0.28][i]
     })
     prods.forEach((p, i) => {
       const t = pop(u, 3.1 + i * 0.16, 0.8), v = i - 1.5
@@ -329,14 +352,17 @@ export async function crearPasos3D(el, { base, alAvanzar, alIrLento }) {
       p.position.set(caja.position.x + v * 0.66 * t, 0.7 + t * (1.45 + (i % 2) * 0.5) + Math.sin(u * 1.8 + i) * 0.05, 0.5 + (i % 2 ? 0.28 : -0.1) * t)
       p.rotation.set(0, (i % 2 ? 0 : (1 - t) * 3) + Math.sin(u + i) * 0.16, -v * 0.1 * t); p.scale.setScalar(0.45 + 0.42 * t)
     })
-    const ch = pop(u, 3.3, 0.6)
-    chapo.position.set(-2.15 + fin * -8 - (1 - ch) * 2.5, 0.98 + Math.abs(Math.sin(u * 5)) * 0.09 * (1 - sua(u, 5, 5.4)), 0.95)
+    // Chapo suelta la caja y festeja brincando a un lado.
+    const empX = caja.position.x - MEDIA - MANOS + 0.06, sale = sua(u, 2.5, 3.3)
+    if (u < 2.1) empujando.ver(empX, 1.15, cerca < 1 ? u * 11 : 3)
+    else festejando.ver(empX + sale * 0.5, 1.15 + sale * 0.75, u < 2.45 ? 0 : (u - 2.45) * 11)
+    pisa((u < 2.1 ? empX : empX + sale * 0.5) - 0.1, 1.15 + sale * 0.75)
     confeti(u - 3.05)
   }
 
   // ---------- cámara y reloj ----------
   // Cada paso tiene su encuadre; el cambio se hace suave al entrar.
-  const ACERCA = [0.9, 1.13, 1.02]
+  const ACERCA = [0.9, 1.22, 1.22]
   let lejos = 1
   const encuadrar = (k, u) => {
     const de = ACERCA[(k + 2) % 3], z = (de + (ACERCA[k] - de) * sua(u, 0, 0.9)) * lejos

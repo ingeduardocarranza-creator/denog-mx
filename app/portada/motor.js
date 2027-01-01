@@ -8,11 +8,11 @@ export function iniciarPortada() {
   function $(id) { return document.getElementById(id) }
   if (!$('s1') || !$('login')) return { goTo() {}, relayout() {}, destroy() {} }
 
-  var DOGS={senalar:B+'senalar.webp',saludar:B+'saludar.webp'};
+  var DOGS={senalar:B+'senalar.webp'};
   var JANIM=B+'jalar.webp',JPOSTER=B+'jposter.png',EANIM=B+'estampar.webp',EPOSTER=B+'eposter.png';
   document.querySelectorAll('[data-dog]').forEach(function(im){im.src=DOGS[im.dataset.dog]});
   $('pd0').src=JPOSTER;$('sm0').src=EPOSTER;
-  [JANIM,EANIM,DOGS.senalar,DOGS.saludar].forEach(function(u){var i=new Image();i.src=u});
+  [JANIM,EANIM,DOGS.senalar].forEach(function(u){var i=new Image();i.src=u});
   var reduce=window.matchMedia('(prefers-reduced-motion:reduce)').matches;
   var NS='http://www.w3.org/2000/svg';
   function clamp(x,a,b){return Math.max(a,Math.min(b,x))}

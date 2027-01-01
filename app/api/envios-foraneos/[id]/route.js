@@ -26,8 +26,9 @@ export async function PATCH(req, { params }) {
   }
   if (campos.costo_envio != null) campos.costo_envio = Number(campos.costo_envio)
 
-  const { data, error } = await supabase.from('envios_foraneos').update(campos).eq('id', id).select().single()
+  const { data, error } = await supabase.from('envios_foraneos').update(campos).eq('id', id).eq('estado', 'borrador').select().maybeSingle()
   if (error) return NextResponse.json({ ok: false, mensaje: error.message })
+  if (!data) return NextResponse.json({ ok: false, mensaje: 'Ya fue aprobado -- no se puede editar desde aquí.' })
   return NextResponse.json({ ok: true, envio: data })
 }
 
@@ -36,7 +37,7 @@ export async function PATCH(req, { params }) {
 //     puede cancelarlo.
 //   - Si ya fue aprobado o notificado: ya movió dinero (atribuyó anticipos
 //     del cliente). Cancelarlo lo revierte -- los pagos regresan a ser
-//     anticipo general (ver revertirAtribucionEnvioForaneo) -- así que solo
+//     anticipo (ver revertirAtribucionEnvioForaneo) -- así que solo
 //     un administrador puede hacerlo.
 export async function DELETE(req, { params }) {
   const sesionStaff = requerirStaff(req)
@@ -44,7 +45,7 @@ export async function DELETE(req, { params }) {
   const { id } = await params
 
   const supabaseInicial = supabaseConSesion(sesionStaff)
-  const { data: actual } = await supabaseInicial.from('envios_foraneos').select('estado').eq('id', id).single()
+  const { data: actual } = await supabaseInicial.from('envios_foraneos').select('estado, pedido_ids, aprobado_en').eq('id', id).single()
   if (!actual) return NextResponse.json({ ok: false, mensaje: 'No se encontró el envío' })
 
   if (actual.estado === 'cancelado') {
@@ -52,8 +53,9 @@ export async function DELETE(req, { params }) {
   }
 
   if (actual.estado === 'borrador') {
-    const { error } = await supabaseInicial.from('envios_foraneos').update({ estado: 'cancelado' }).eq('id', id)
+    const { data, error } = await supabaseInicial.from('envios_foraneos').update({ estado: 'cancelado' }).eq('id', id).eq('estado', 'borrador').select('id')
     if (error) return NextResponse.json({ ok: false, mensaje: error.message })
+    if (!data.length) return NextResponse.json({ ok: false, mensaje: 'Alguien lo aprobó hace un momento. Recarga la pantalla.' })
     return NextResponse.json({ ok: true })
   }
 
@@ -67,6 +69,13 @@ export async function DELETE(req, { params }) {
     await revertirAtribucionEnvioForaneo(supabase, id)
   } catch (err) {
     return NextResponse.json({ ok: false, mensaje: err.message })
+  }
+  // Regresan a la tienda solo las piezas que sacó este envío (llevan su misma
+  // hora); lo que se entregó por otro lado se queda como está.
+  if (actual.pedido_ids?.length && actual.aprobado_en) {
+    const { error } = await supabase.from('pedidos').update({ estado: 'empacado', entregado_en: null, entregado_por: null })
+      .in('id', actual.pedido_ids).eq('estado', 'Entregado').eq('entregado_en', actual.aprobado_en)
+    if (error) return NextResponse.json({ ok: false, mensaje: 'No se pudieron regresar las piezas: ' + error.message })
   }
   const { error } = await supabase.from('envios_foraneos').update({ estado: 'cancelado' }).eq('id', id)
   if (error) return NextResponse.json({ ok: false, mensaje: error.message })

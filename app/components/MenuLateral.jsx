@@ -148,10 +148,11 @@ export default function MenuLateral({ grupos, fijos, children }) {
   const activa = destino || pathname
   const enGrupos = grupos.some(g => g.items.some(i => i.href === activa))
   const enFijosOcultos = fijos.slice(EN_BARRA).some(i => i.href === activa)
-  const claveActiva = `${activa}|${enGrupos}`
   const pendGrupos = cuantos(grupos.flatMap(g => g.items))
 
-  useLayoutEffect(() => { moverGota(nav.current, gota.current, true) }, [claveActiva])
+  // `fijos` cuenta: al cargar se pinta primero el menú del colaborador y luego el
+  // del admin, en la misma pantalla. Sin él la gota se quedaba escondida.
+  useLayoutEffect(() => { moverGota(nav.current, gota.current, true) }, [activa, enGrupos, fijos])
   useEffect(() => {
     // Cambio de tamaño, giro del celular o paso de riel a barra.
     const ro = new ResizeObserver(() => {

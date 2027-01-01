@@ -126,6 +126,16 @@ export default function EstadosCuenta() {
     setAbierta(true)
   }
 
+  // Desde la ficha de Clientes se llega con ?cliente=: abre directo su cuenta.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('cliente')
+    if (!id) return
+    window.history.replaceState(null, '', window.location.pathname)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    buscar({ id, nombre: 'Este cliente' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const enviarUno = async repetir => {
     const c = x, eid = suEntrega
     if (repetir && !(await preguntar({ titulo: 'Ya se lo mandaste', texto: `${c.cliente.nombre} lo recibió ${cuando(c.enviado)}. No ha cambiado nada desde entonces.`, si: 'Mandar otra vez', no: 'No mandar' }))) return

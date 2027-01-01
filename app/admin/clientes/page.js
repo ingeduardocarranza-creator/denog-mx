@@ -1,381 +1,171 @@
 'use client'
-import { useState, useEffect } from 'react'
+// Clientes: la lista a la izquierda y todo lo de quien se elija a la derecha.
+// En el celular, la ficha se abre en una ventana. Lo que antes era "Score" es
+// ahora "Cómo compra" y los grupos de arriba.
+import '@/app/components/pos/vidrio.css'
+import '@/app/components/catalogo/catalogo.css'
+import '@/app/components/caja/caja.css'
+import '@/app/components/domicilios/domicilios.css'
+import '@/app/components/pedidos/pedidos.css'
+import '@/app/components/estados-cuenta/estados.css'
+import '@/app/components/clientes/clientes.css'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Search, UserPlus } from 'lucide-react'
+import Encabezado from '@/app/components/catalogo/Encabezado'
+import { Cerrar, Ventana } from '@/app/components/catalogo/Piezas'
+import { Espera } from '@/app/components/caja/Piezas'
+import { useAvisos } from '@/app/components/pedidos/Piezas'
+import Ficha, { Iniciales, ultimaCompra } from '@/app/components/clientes/Ficha'
+import { Acceso, Clave, Codigo, Datos, Escribir, Nuevo, QuitarAcceso } from '@/app/components/clientes/Ventanas'
+import { claveNueva, usuarioPara } from '@/lib/clientes/acceso'
+import { ES, SIN, telefonoMal } from '@/lib/clientes/grupos'
+import { coincide } from '@/lib/estadosCuenta/lista'
+import { useLectorCliente } from '@/lib/pos/lectorCliente'
 
-const iStyle = 'w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-white text-sm outline-none'
-const lStyle = 'text-gray-400 text-xs block mb-1'
+const pedir = (url, cuerpo, method = 'POST') => fetch(url, cuerpo && { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) })
+  .then(async r => (r.status === 401 ? { ok: false, mensaje: 'Tu sesión se venció. Vuelve a entrar.' } : r.json()))
+  .catch(() => ({ ok: false, mensaje: 'Sin conexión. Intenta otra vez.' }))
+
+const PESTANAS = [['todos', 'Todos'], ['seguido', 'Compran seguido'], ['nuevos', 'Nuevos'], ['alejados', 'Se alejaron'], ['sintel', 'Falta teléfono']]
+const EXPLICA = { seguido: 'Compraron en 3 o más de las últimas 4 entregas', nuevos: 'Van en su primera o segunda compra', alejados: 'Compraban y ya van 3 entregas sin pedir', sintel: 'No se les puede escribir' }
+const VACIO = { todos: 'Todavía no hay clientes.', sintel: 'Todos tienen su teléfono bien.' }
+const ANGOSTA = '(max-width: 860px)'
 
 export default function Clientes() {
-  const [clientes, setClientes]         = useState([])
-  const [buscador, setBuscador]         = useState('')
-  const [mostrarForm, setMostrarForm]   = useState(false)
-  const [editando, setEditando]         = useState(null)
-  const [cargando, setCargando]         = useState(false)
-  const [msg, setMsg]                   = useState('')
-  const [msgEdit, setMsgEdit]           = useState('')
-  const [usuarioManual, setUsuarioManual] = useState(false)
+  const [todos, setTodos] = useState(null)   // con el equipo: su usuario tampoco se puede repetir
+  const [resumen, setResumen] = useState(null)
+  const [error, setError] = useState('')
+  const [tab, setTab] = useState('todos')
+  const [q, setQ] = useState('')
+  const [sel, setSel] = useState(null)
+  const [fichas, setFichas] = useState({})   // id → lo que trae /api/clientes/ficha, o { error }
+  const [abierta, setAbierta] = useState(false)
+  const [angosta, setAngosta] = useState(false)
+  const [ventana, setVentana] = useState(null)
+  const [ocupado, setOcupado] = useState(false)
+  const [falla, setFalla] = useState('')
+  const rol = useRef(null)
+  const { avisar, preguntar, mensajes } = useAvisos()
 
-  const [nuevo, setNuevo] = useState({
-    nombre: '', telefono: '', usuario: '', password: '',
-    limite_credito: 3000, requiere_anticipo: false
-  })
-  const [edit, setEdit] = useState({
-    nombre: '', usuario: '', telefono: '', celular_contacto: '',
-    limite_credito: 3000, requiere_anticipo: false, activo: true, password: ''
-  })
+  const cargar = useCallback(async () => {
+    const [l, r] = await Promise.all([pedir('/api/clientes/listar?activo=todos'), pedir('/api/clientes/resumen')])
+    if (!l.ok || !r.ok) { setError(l.mensaje || r.mensaje || 'No se pudieron leer los clientes.'); return }
+    setError('')
+    setTodos(l.clientes)
+    setResumen(r)
+  }, [])
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    cargar()
+    const m = window.matchMedia(ANGOSTA), medir = () => setAngosta(m.matches)
+    medir()
+    m.addEventListener('change', medir)
+    return () => m.removeEventListener('change', medir)
+  }, [cargar])
 
-  useEffect(() => { cargarClientes() }, [])
+  const clientes = useMemo(() => !todos || !resumen ? null : todos.filter(c => c.rol === 'cliente')
+    .map(c => ({ ...c, ...(resumen.compras[c.id] || SIN) }))
+    .sort((a, b) => !!b.activo - !!a.activo || a.nombre.localeCompare(b.nombre, 'es')), [todos, resumen])
+  const cuantos = useMemo(() => clientes ? Object.fromEntries(PESTANAS.map(([k]) => [k, clientes.filter(c => c.activo && ES[k](c)).length])) : {}, [clientes])
+  // Al buscar se busca en todos, no solo en el grupo.
+  const lista = useMemo(() => !clientes ? [] : clientes.filter(c => (q.trim() ? coincide(q, c.nombre, c.telefono) || coincide(q, c.usuario, '') : ES[tab](c) && (c.activo || tab === 'todos'))), [clientes, q, tab])
+  const c = clientes && (clientes.find(x => x.id === sel) || (angosta ? null : lista[0])) || null
+  const id = c && (!angosta || abierta) ? c.id : null
 
-  const cargarClientes = async () => {
-    const res = await fetch('/api/clientes/listar?activo=todos')
-    const data = await res.json()
-    if (data.ok) setClientes(data.clientes)
+  const leer = useCallback(async i => {
+    const d = await pedir(`/api/clientes/ficha?id=${i}`)
+    setFichas(f => ({ ...f, [i]: d.ok ? d : f[i]?.ok ? f[i] : { error: d.mensaje || 'No se pudo leer su ficha.' } }))
+  }, [])
+  // Espera tantito: al escribir en el buscador la ficha cambia con cada letra.
+  useEffect(() => {
+    if (!id) return
+    const t = setTimeout(() => leer(id), 180)
+    return () => clearTimeout(t)
+  }, [id, leer])
+  const d = c && fichas[c.id]?.ok ? fichas[c.id] : null
+
+  const elegir = i => { setSel(i); setAbierta(true) }
+  useLectorCliente({ clientes: clientes || [], texto: q, activo: !!clientes && !ventana, onCliente: x => { setQ(''); setTab('todos'); elegir(x.id) } })
+  // Que el elegido se vea en la lista, sin mover la página.
+  useEffect(() => {
+    const caja = rol.current, y = caja?.querySelector('[aria-current=true]')
+    if (!y) return
+    const a = caja.getBoundingClientRect(), b = y.getBoundingClientRect()
+    if (b.top < a.top || b.bottom > a.bottom) caja.scrollTop += b.top - a.top - 80
+  }, [sel])
+
+  const abrir = (t, mas) => { setFalla(''); setVentana({ t, ...mas }) }
+  const cerrar = () => { setFalla(''); setVentana(null) }
+  const guardar = async cambios => {
+    setOcupado(true)
+    setFalla('')
+    const r = await pedir('/api/clientes/actualizar', { id: c.id, ...cambios }, 'PUT')
+    setOcupado(false)
+    if (!r.ok) { setFalla(r.mensaje || 'No se guardó.'); return null }
+    setSel(c.id)   // se queda en pantalla aunque cambie de grupo
+    setTodos(l => l.map(x => (x.id === c.id ? { ...x, ...r.cliente } : x)))
+    return r.cliente
   }
 
-  // ── Generación de usuario ──────────────────────────────────────
-  const quitarAcentos = (s) =>
-    s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[ñÑ]/g, 'n')
-
-  const generarBase = (nombre) => {
-    const limpio = quitarAcentos(nombre).toLowerCase().replace(/[^a-z0-9\s]/g, '').trim()
-    const partes = limpio.split(/\s+/).filter(Boolean)
-    if (!partes.length) return ''
-    return partes.length >= 2 ? `${partes[0]}.${partes[partes.length - 1]}` : partes[0]
+  const crear = async ({ nombre, telefono }) => {
+    setOcupado(true)
+    setFalla('')
+    const clave = claveNueva(), usuario = usuarioPara(nombre, new Set(todos.map(x => x.usuario)))
+    const r = await pedir('/api/clientes/crear', { nombre, telefono, usuario, password: clave, limite_credito: 0, requiere_anticipo: false })
+    setOcupado(false)
+    if (!r.ok) { setFalla(r.mensaje || 'No se guardó.'); return }
+    setTodos(l => [...l, r.cliente])
+    setTab('todos')
+    setQ('')
+    setSel(r.cliente.id)
+    abrir('acceso', { c: r.cliente, clave, nuevo: true })
+  }
+  const cambiarCodigo = async () => {
+    if (c.codigo_recoleccion && !(await preguntar({ titulo: '¿Cambiar su código?', texto: `${c.codigo_recoleccion} deja de servir en este momento, también en los estados de cuenta que ya recibió ${c.nombre}.`, si: 'Cambiarlo' }))) return
+    const r = await guardar({ regenerar_codigo: true })
+    avisar(r ? 'Código cambiado, falta mandárselo' : 'No se cambió. Intenta otra vez.', !r)
   }
 
-  const usuarioUnico = (base, excluirId = null) => {
-    let u = base; let n = 2
-    while (clientes.some(c => c.usuario === u && c.id !== excluirId)) { u = `${base}${n}`; n++ }
-    return u
-  }
-
-  const handleNombreNuevo = (nombre) => {
-    const base = generarBase(nombre)
-    setNuevo(prev => ({
-      ...prev, nombre,
-      usuario: usuarioManual ? prev.usuario : usuarioUnico(base)
-    }))
-  }
-
-  // ── Crear cliente ──────────────────────────────────────────────
-  const guardar = async () => {
-    if (!nuevo.nombre || !nuevo.usuario || !nuevo.password) {
-      setMsg('Nombre, usuario y contraseña son obligatorios'); return
-    }
-    if (clientes.some(c => c.usuario === nuevo.usuario)) {
-      setMsg('Este usuario ya está en uso'); return
-    }
-    setCargando(true)
-    const res = await fetch('/api/clientes/crear', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(nuevo)
-    })
-    const data = await res.json()
-    setCargando(false)
-    if (data.ok) {
-      setMsg('Cliente creado ✓')
-      setNuevo({ nombre: '', telefono: '', usuario: '', password: '', limite_credito: 3000, requiere_anticipo: false })
-      setUsuarioManual(false)
-      setMostrarForm(false)
-      cargarClientes()
-    } else {
-      setMsg(data.mensaje || 'Error al crear cliente')
-    }
-  }
-
-  // ── Edición inline ─────────────────────────────────────────────
-  const abrirEdicion = (c) => {
-    setEditando(c.id)
-    setEdit({
-      nombre: c.nombre, usuario: c.usuario || '',
-      telefono: c.telefono || '', celular_contacto: c.celular_contacto || '',
-      limite_credito: c.limite_credito || 3000,
-      requiere_anticipo: c.requiere_anticipo || false,
-      activo: c.activo, password: ''
-    })
-    setMsgEdit('')
-  }
-
-  const guardarEdicion = async () => {
-    if (!edit.nombre.trim()) { setMsgEdit('El nombre es obligatorio'); return }
-    const res = await fetch('/api/clientes/actualizar', {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: editando, ...edit })
-    })
-    const data = await res.json()
-    if (data.ok) { setEditando(null); cargarClientes() }
-    else setMsgEdit(data.mensaje || 'Error al guardar')
-  }
-
-  const [regenerando, setRegenerando] = useState(null)
-
-  // Es una acción aparte del "Guardar cambios": regenerar el código no debe
-  // depender de si el resto del formulario quedó bien llenado, y el cliente
-  // se entera al toque de cuál es el nuevo (el viejo deja de servir de
-  // inmediato, así que hay que decírselo).
-  const regenerarCodigo = async (c) => {
-    if (!confirm(`¿Generar un código nuevo para ${c.nombre}? El código anterior (${c.codigo_recoleccion || 'ninguno'}) deja de servir.`)) return
-    setRegenerando(c.id)
-    const res = await fetch('/api/clientes/actualizar', {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: c.id, regenerar_codigo: true })
-    })
-    const data = await res.json()
-    setRegenerando(null)
-    if (data.ok) {
-      alert(`Nuevo código de ${c.nombre}: ${data.cliente.codigo_recoleccion}`)
-      cargarClientes()
-    } else {
-      alert(data.mensaje || 'No se pudo regenerar el código')
-    }
-  }
-
-  const toggleActivo = async (c) => {
-    await fetch('/api/clientes/actualizar', {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: c.id, activo: !c.activo })
-    })
-    cargarClientes()
-  }
-
-  const clientesFiltrados = clientes.filter(c =>
-    c.rol === 'cliente' && (
-      c.nombre.toLowerCase().includes(buscador.toLowerCase()) ||
-      c.usuario?.toLowerCase().includes(buscador.toLowerCase()) ||
-      c.telefono?.includes(buscador)
-    )
-  )
-
-  const creditsOptions = [
-    { value: 1500, label: '$1,500 — Conservador' },
-    { value: 3000, label: '$3,000 — Estándar' },
-    { value: 5000, label: '$5,000 — Amplio' },
-    { value: 99999, label: 'Sin límite' },
-  ]
-
+  const ficha = c && <Ficha key={c.id} c={c} d={d} error={fichas[c.id]?.error} fechas={resumen.fechas} onAbrir={t => abrir(t)} onReintentar={() => { setFichas(f => ({ ...f, [c.id]: null })); leer(c.id) }} />
+  const comun = { c, ocupado, error: falla, onCerrar: cerrar }
   return (
-    <div className="min-h-screen bg-gray-950 p-6">
-      <div className="max-w-5xl mx-auto">
-
-        {/* Header */}
-        <div className="flex justify-between items-center mb-6">
-          <div>
-            <div className="text-white text-2xl font-semibold">Clientes</div>
-            <div className="text-gray-400 text-sm">{clientesFiltrados.length} cliente{clientesFiltrados.length !== 1 ? 's' : ''}</div>
-          </div>
-          <button onClick={() => { setMostrarForm(f => !f); setMsg('') }}
-            className="bg-[#c1553a] hover:bg-[#9b3f28] sobre-color px-4 py-2 rounded-xl text-sm font-medium">
-            {mostrarForm ? 'Cancelar' : '+ Nuevo cliente'}
-          </button>
-        </div>
-
-        {/* Formulario nuevo cliente */}
-        {mostrarForm && (
-          <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 mb-6">
-            <div className="text-white font-medium mb-4">Nuevo cliente</div>
-            <div className="grid grid-cols-2 gap-4 mb-4">
-              <div>
-                <label className={lStyle}>Nombre completo *</label>
-                <input type="text" value={nuevo.nombre}
-                  onChange={e => handleNombreNuevo(e.target.value)}
-                  className={iStyle} placeholder="Andrea Pérez" />
+    <main className="pv ct cj dm pd ec cte">
+      <div className="pv-marco">
+        <Encabezado seccion="Clientes" pestanas={PESTANAS} tab={tab} cuenta={cuantos} onTab={t => { setTab(t); setQ(''); setSel(null) }}>
+          <button type="button" className="pv-btn cte-nuevo" disabled={!clientes} onClick={() => abrir('nuevo')}><UserPlus size={21} aria-hidden />Nuevo</button>
+        </Encabezado>
+        {!clientes ? <Espera error={error} texto="Cargando los clientes…" onReintentar={cargar} /> : (
+          <div className="ec-tres">
+            <section className="pv-vidrio ec-lista">
+              <label className="pv-campo"><Search size={20} aria-hidden /><input type="search" value={q} onChange={e => { setQ(e.target.value); setSel(null) }} placeholder="Nombre, teléfono o código" aria-label="Buscar cliente" autoComplete="off" /></label>
+              {!q.trim() && EXPLICA[tab] && lista.length > 0 && <p className="cj-su cte-exp">{EXPLICA[tab]}</p>}
+              <div className="ec-rol" ref={rol}>
+                {lista.map(x => (
+                  <button key={x.id} type="button" className="ec-cl" aria-current={!angosta && x.id === c?.id} onClick={() => elegir(x.id)}>
+                    <Iniciales c={x} />
+                    <span className="dm-q"><b>{x.nombre}</b><span className={`ec-no ${!x.activo || telefonoMal(x) ? 'ro' : ''}`}>{!x.activo ? 'Sin acceso' : telefonoMal(x) ? (x.telefono ? 'Teléfono incompleto' : 'Falta su teléfono') : ultimaCompra(x, resumen.fechas)}</span></span>
+                  </button>
+                ))}
+                {!lista.length && <p className="ct-nada">{q.trim() ? 'Nadie con ese nombre, teléfono o código.' : VACIO[tab] || 'Nadie en este grupo.'}</p>}
               </div>
-              <div>
-                <label className={lStyle}>Teléfono WhatsApp</label>
-                <input type="text" value={nuevo.telefono}
-                  onChange={e => setNuevo({...nuevo, telefono: e.target.value})}
-                  className={iStyle} placeholder="662 000 0000" />
-              </div>
-              <div>
-                <label className={lStyle}>
-                  Usuario portal *
-                  {!usuarioManual && <span className="text-[#dd8a6c] ml-1">(auto-generado)</span>}
-                </label>
-                <input type="text" value={nuevo.usuario}
-                  onChange={e => { setUsuarioManual(true); setNuevo({...nuevo, usuario: e.target.value.toLowerCase().replace(/\s/g, '.')}) }}
-                  className={iStyle} placeholder="nombre.apellido" />
-                {clientes.some(c => c.usuario === nuevo.usuario) && nuevo.usuario && (
-                  <div className="text-red-400 text-xs mt-1">Este usuario ya está en uso</div>
-                )}
-              </div>
-              <div>
-                <label className={lStyle}>Contraseña inicial *</label>
-                <input type="password" value={nuevo.password}
-                  onChange={e => setNuevo({...nuevo, password: e.target.value})}
-                  className={iStyle} placeholder="••••••••" />
-              </div>
-              <div>
-                <label className={lStyle}>Límite de crédito</label>
-                <select value={nuevo.limite_credito}
-                  onChange={e => setNuevo({...nuevo, limite_credito: Number(e.target.value)})}
-                  className={iStyle}>
-                  {creditsOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
-              </div>
-              <div className="flex items-center gap-2 mt-5">
-                <input type="checkbox" checked={nuevo.requiere_anticipo}
-                  onChange={e => setNuevo({...nuevo, requiere_anticipo: e.target.checked})}
-                  className="w-4 h-4 accent-indigo-500" />
-                <label className="text-gray-400 text-sm">Requiere anticipo antes de comprar</label>
-              </div>
-            </div>
-            {msg && <div className="text-yellow-400 text-sm mb-3">{msg}</div>}
-            <div className="flex gap-3">
-              <button onClick={guardar} disabled={cargando}
-                className="bg-green-700 hover:bg-green-600 sobre-color px-4 py-2 rounded-xl text-sm font-medium disabled:opacity-50">
-                {cargando ? 'Guardando...' : 'Guardar cliente'}
-              </button>
-              <button onClick={() => { setMostrarForm(false); setMsg('') }}
-                className="bg-gray-800 text-gray-300 px-4 py-2 rounded-xl text-sm">
-                Cancelar
-              </button>
-            </div>
+            </section>
+            {!angosta && ficha}
           </div>
         )}
-
-        {/* Buscador */}
-        <div className="mb-4">
-          <input type="text" value={buscador} onChange={e => setBuscador(e.target.value)}
-            placeholder="Buscar por nombre, usuario o teléfono..."
-            className="w-full bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 text-white placeholder-gray-500 text-sm outline-none" />
-        </div>
-
-        {/* Lista */}
-        <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden">
-
-          {/* Header tabla */}
-          <div className="grid grid-cols-6 gap-3 px-5 py-3 text-gray-500 text-xs uppercase border-b border-gray-800">
-            <span className="col-span-2">Cliente</span>
-            <span>Teléfono</span>
-            <span>Límite</span>
-            <span>Estado</span>
-            <span></span>
-          </div>
-
-          {clientesFiltrados.length === 0 ? (
-            <div className="px-6 py-12 text-center text-gray-600">
-              {buscador ? 'Sin resultados' : 'No hay clientes registrados aún'}
-            </div>
-          ) : (
-            clientesFiltrados.map((c) => {
-              const isEditing = editando === c.id
-              return (
-                <div key={c.id}>
-                  {/* Fila */}
-                  <div className="grid grid-cols-6 gap-3 px-5 py-4 border-b border-gray-800 items-center text-sm">
-                    <div className="col-span-2">
-                      <div className="text-white font-medium">{c.nombre}</div>
-                      <div className="text-gray-500 text-xs mt-0.5">{c.usuario}</div>
-                    </div>
-                    <div className="text-gray-400">{c.telefono || '—'}</div>
-                    <div className="text-gray-400">
-                      {c.limite_credito >= 99999 ? 'Sin límite' : `$${c.limite_credito?.toLocaleString()}`}
-                    </div>
-                    <div>
-                      <button onClick={() => toggleActivo(c)}
-                        className={`px-2 py-1 rounded-full text-xs font-medium cursor-pointer border ${c.activo ? 'bg-green-900/40 text-green-400 border-green-800' : 'bg-red-900/40 text-red-400 border-red-800'}`}>
-                        {c.activo ? '● Activo' : '○ Inactivo'}
-                      </button>
-                    </div>
-                    <div className="flex justify-end">
-                      <button onClick={() => isEditing ? setEditando(null) : abrirEdicion(c)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-medium border ${isEditing ? 'bg-gray-700 text-gray-400 border-gray-600' : 'bg-[#4a1b0c]/30 text-[#dd8a6c] border-[#6d2a19]/50 hover:bg-[#4a1b0c]/50'}`}>
-                        {isEditing ? 'Cerrar' : '✏️ Editar'}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Panel edición inline */}
-                  {isEditing && (
-                    <div className="border-b border-gray-800 bg-gray-900/60 px-5 py-5">
-                      <div className="grid grid-cols-3 gap-4 mb-4">
-                        <div>
-                          <label className={lStyle}>Nombre completo *</label>
-                          <input type="text" value={edit.nombre}
-                            onChange={e => setEdit({...edit, nombre: e.target.value})}
-                            className={iStyle} />
-                        </div>
-                        <div>
-                          <label className={lStyle}>Usuario</label>
-                          <input type="text" value={edit.usuario}
-                            onChange={e => setEdit({...edit, usuario: e.target.value.toLowerCase().replace(/\s/g, '.')})}
-                            className={iStyle} />
-                          {clientes.some(c => c.usuario === edit.usuario && c.id !== editando) && (
-                            <div className="text-red-400 text-xs mt-1">Este usuario ya está en uso</div>
-                          )}
-                        </div>
-                        <div>
-                          <label className={lStyle}>Teléfono WhatsApp</label>
-                          <input type="text" value={edit.telefono}
-                            onChange={e => setEdit({...edit, telefono: e.target.value})}
-                            className={iStyle} />
-                        </div>
-                        <div>
-                          <label className={lStyle}>Celular de contacto</label>
-                          <input type="text" value={edit.celular_contacto}
-                            onChange={e => setEdit({...edit, celular_contacto: e.target.value})}
-                            className={iStyle} />
-                        </div>
-                        <div>
-                          <label className={lStyle}>Límite de crédito</label>
-                          <select value={edit.limite_credito}
-                            onChange={e => setEdit({...edit, limite_credito: Number(e.target.value)})}
-                            className={iStyle}>
-                            {creditsOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                          </select>
-                        </div>
-                        <div>
-                          <label className={lStyle}>Estado</label>
-                          <select value={edit.activo ? 'true' : 'false'}
-                            onChange={e => setEdit({...edit, activo: e.target.value === 'true'})}
-                            className={iStyle}>
-                            <option value="true">Activo</option>
-                            <option value="false">Inactivo</option>
-                          </select>
-                        </div>
-                        <div className="flex items-center gap-2 pt-5">
-                          <input type="checkbox" checked={edit.requiere_anticipo}
-                            onChange={e => setEdit({...edit, requiere_anticipo: e.target.checked})}
-                            className="w-4 h-4 accent-indigo-500" />
-                          <label className="text-gray-400 text-sm">Requiere anticipo</label>
-                        </div>
-                        <div className="col-span-2">
-                          <label className={lStyle}>Nueva contraseña (dejar vacío para no cambiar)</label>
-                          <input type="password" value={edit.password} placeholder="••••••••"
-                            onChange={e => setEdit({...edit, password: e.target.value})}
-                            className={iStyle} />
-                        </div>
-                        <div>
-                          <label className={lStyle}>Código de recolección</label>
-                          <div className="flex items-center gap-2">
-                            <div className={iStyle + ' font-mono tracking-wider'} style={{ opacity: 0.85 }}>
-                              {c.codigo_recoleccion || '—'}
-                            </div>
-                          </div>
-                          <button type="button" onClick={() => regenerarCodigo(c)} disabled={regenerando === c.id}
-                            className="text-xs text-[#dd8a6c] hover:underline mt-1 disabled:opacity-50">
-                            {regenerando === c.id ? 'Generando...' : '↻ Regenerar código'}
-                          </button>
-                        </div>
-                      </div>
-                      {msgEdit && <div className="text-red-400 text-sm mb-3">{msgEdit}</div>}
-                      <div className="flex gap-3">
-                        <button onClick={guardarEdicion}
-                          className="bg-green-700 hover:bg-green-600 sobre-color px-4 py-2 rounded-xl text-sm font-medium">
-                          ✓ Guardar cambios
-                        </button>
-                        <button onClick={() => setEditando(null)}
-                          className="bg-gray-800 text-gray-300 px-4 py-2 rounded-xl text-sm">
-                          Cancelar
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )
-            })
-          )}
-        </div>
       </div>
-    </div>
+      {angosta && abierta && ficha && (
+        <Ventana titulo={c.nombre} onCerrar={() => setAbierta(false)}>
+          <div className="dm-ven ec-ven cte-ven"><div className="dm-top"><h2>Cliente</h2><Cerrar onClick={() => setAbierta(false)} /></div>{ficha}</div>
+        </Ventana>
+      )}
+      {ventana?.t === 'nuevo' && <Nuevo clientes={todos} ocupado={ocupado} error={falla} onCrear={crear} onVer={i => { cerrar(); setTab('todos'); setQ(''); elegir(i) }} onCerrar={cerrar} />}
+      {ventana?.t === 'acceso' && <Acceso c={ventana.c} clave={ventana.clave} nuevo={ventana.nuevo} onCerrar={cerrar} />}
+      {c && ventana?.t === 'datos' && <Datos {...comun} clientes={todos} onGuardar={async v => { if (await guardar(v)) { cerrar(); avisar('Datos guardados') } }} onAcceso={() => abrir('quitar')} />}
+      {c && ventana?.t === 'quitar' && <QuitarAcceso {...comun} d={d} onConfirmar={async () => { const r = await guardar({ activo: !c.activo }); if (r) { cerrar(); avisar(r.activo ? 'Ya puede entrar otra vez' : 'Se le quitó el acceso') } }} />}
+      {c && ventana?.t === 'codigo' && <Codigo {...comun} avisar={avisar} onCambiar={cambiarCodigo} />}
+      {c && ventana?.t === 'clave' && <Clave {...comun} onGuardar={async clave => { const r = await guardar({ password: clave }); if (r) abrir('acceso', { c: r, clave }) }} />}
+      {c && ventana?.t === 'escribir' && <Escribir c={c} onCerrar={cerrar} />}
+      {mensajes}
+    </main>
   )
 }

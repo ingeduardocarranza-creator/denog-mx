@@ -74,7 +74,6 @@ const grupos = [
     label: 'Gente', tono: '#d5d0ee',
     items: [
       { label: 'Clientes', icono: 'Users', href: '/admin/clientes' },
-      { label: 'Score', icono: 'Star', href: '/admin/clientes/score' },
       { label: 'Colaboradores', icono: 'Trophy', href: '/admin/colaboradores' },
       { label: 'Gestión equipo', icono: 'User', href: '/admin/colaboradores-admin' },
       // Sólo en el menú de admin: es el registro de quién tocó el dinero.

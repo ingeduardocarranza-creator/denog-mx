@@ -11,8 +11,9 @@ export const PESTANAS = [
   ['analisis', 'Análisis'],
 ];
 
-// Pedidos usa este mismo encabezado, con su nombre y sin el botón de agregar.
-export default function Encabezado({ seccion = 'Catálogo', titulo, pestanas = PESTANAS, tab, cuenta, onTab, onAgregar }) {
+// Pedidos y Caja usan este mismo encabezado, con su nombre y sin el botón de
+// agregar. `children` va al final: en Caja, la fecha y sus botones.
+export default function Encabezado({ seccion = 'Catálogo', titulo, pestanas = PESTANAS, tab, cuenta, onTab, onAgregar, children }) {
   // La gota terracota se desliza a la pestaña elegida. En el celular las
   // pestañas van en dos renglones, por eso se mide también el alto.
   const tabs = useRef(null);
@@ -44,6 +45,7 @@ export default function Encabezado({ seccion = 'Catálogo', titulo, pestanas = P
           </button>
         ))}
       </nav>
+      {children}
       {onAgregar && <button type="button" className="pv-btn" onClick={onAgregar}><Plus size={20} aria-hidden /> Agregar</button>}
     </header>
   );

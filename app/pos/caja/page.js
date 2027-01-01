@@ -4,6 +4,11 @@ import { useRouter } from 'next/navigation'
 import { AlertTriangle, ArrowLeft, Banknote, Check, CreditCard, Landmark, Lock, RefreshCw } from 'lucide-react'
 import { QuienPos } from '../../components/pos/EncabezadoPos'
 import ConteoEfectivo from '../../components/pos/ConteoEfectivo'
+import { Chips } from '../../components/caja/SacarDinero'
+import '../../components/catalogo/catalogo.css'
+import '../../components/caja/caja.css'
+import AvisoRetiro from '../../components/caja/AvisoRetiro'
+import { MOTIVOS_FALTA } from '@/lib/caja/motivos'
 
 const fmt = (n) => `$${(n || 0).toLocaleString('es-MX', { minimumFractionDigits: Number.isInteger(n || 0) ? 0 : 2, maximumFractionDigits: 2 })}`
 
@@ -38,11 +43,14 @@ const Cuadre = ({ diferencia, hay }) => (
   </div>
 )
 
-const Motivo = ({ titulo, ejemplo, valor, onCambio }) => (
-  <label style={{ display: 'block', fontSize: 14, fontWeight: 700 }}>
-    {titulo}
-    <textarea value={valor} onChange={e => onCambio(e.target.value)} placeholder={ejemplo} rows={3} className="pv-motivo" />
-  </label>
+// Cuando falta dinero, los motivos de siempre van en botones. Se guarda el mismo
+// texto en la justificación; también se puede escribir otro.
+const Motivo = ({ titulo, ejemplo, valor, onCambio, falta }) => (
+  <div style={{ display: 'flex', flexDirection: 'column', gap: 9, fontSize: 14, fontWeight: 700 }}>
+    <span>{titulo}</span>
+    {falta && <Chips opciones={MOTIVOS_FALTA} valor={valor} onElegir={onCambio} />}
+    <textarea aria-label={titulo} value={valor} onChange={e => onCambio(e.target.value)} placeholder={falta ? 'O escribe qué pasó…' : ejemplo} rows={falta ? 2 : 3} className="pv-motivo" style={{ marginTop: 0 }} />
+  </div>
 )
 
 export default function CajaPage() {
@@ -396,6 +404,8 @@ export default function CajaPage() {
           </div>
         </header>
 
+        {(paso === 'turno' || paso === 'haciendo_corte') && <AvisoRetiro onAutorizado={() => cargarResumenTurno(turnoActual)} />}
+
         <div key={paso} className="pv-entra">
 
         {/* APERTURA */}
@@ -418,7 +428,7 @@ export default function CajaPage() {
                 {contado}
                 {ultimoCorte && totalContado > 0 && <Cuadre diferencia={diferencia} hay={hayDiferencia} />}
                 {hayDiferencia && totalContado > 0 && (
-                  <Motivo titulo="¿Por qué no cuadra? (obligatorio)" ejemplo="Explica el motivo de la diferencia…" valor={justificacion} onCambio={setJustificacion} />
+                  <Motivo titulo="¿Por qué no cuadra? (obligatorio)" ejemplo="Explica el motivo de la diferencia…" valor={justificacion} onCambio={setJustificacion} falta={diferencia < 0} />
                 )}
                 {avisoError}
                 <button type="button" className="pv-btn pv-cobrar" onClick={registrarApertura} disabled={guardando || totalContado === 0 || faltaMotivoApertura}>
@@ -493,7 +503,7 @@ export default function CajaPage() {
                   <Motivo
                     titulo={resumenListo ? '¿Por qué no cuadra? (obligatorio)' : 'Explica qué pasó (obligatorio)'}
                     ejemplo={resumenListo ? 'Explica el motivo de la diferencia…' : 'Ej: el resumen no cargó después de varios intentos…'}
-                    valor={justificacion} onCambio={setJustificacion}
+                    valor={justificacion} onCambio={setJustificacion} falta={resumenListo && diferenciaCorte < 0}
                   />
                 )}
                 {avisoError}

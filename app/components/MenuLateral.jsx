@@ -151,7 +151,10 @@ export default function MenuLateral({ grupos, fijos, children }) {
   const claveActiva = `${activa}|${enGrupos}`
   const pendGrupos = cuantos(grupos.flatMap(g => g.items))
 
-  useLayoutEffect(() => { moverGota(nav.current, gota.current, true) }, [claveActiva])
+  // `fijos` cambia cuando se sabe quién entró: en el celular la barra no cambia de
+  // tamaño y sin esto la sección activa quedaba en blanco sobre blanco.
+  const claveFijos = fijos.map(i => i.href).join()
+  useLayoutEffect(() => { moverGota(nav.current, gota.current, true) }, [claveActiva, claveFijos])
   useEffect(() => {
     // Cambio de tamaño, giro del celular o paso de riel a barra.
     const ro = new ResizeObserver(() => {

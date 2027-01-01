@@ -10,6 +10,7 @@ import EncabezadoPos, { AvisosPos, SeccionPos } from '../../components/pos/Encab
 import { calcularCuentaEntrega, indicePrimerBloqueCobrable } from '../../../lib/pos/cuentaEntrega';
 import { calcularTotalesCarrito, evaluarDescuento } from '../../../lib/pos/tiendaUtils';
 import TransferenciasPorAplicar from '../../components/cobro/TransferenciasPorAplicar';
+import AvisoRetiro from '../../components/caja/AvisoRetiro';
 import PantallaClienteEnlace from '../../components/pos/PantallaClienteEnlace';
 import { armarEstadoPantalla } from '../../../lib/pantallaCliente/estado';
 import { useLectorCliente } from '../../../lib/pos/lectorCliente';
@@ -541,6 +542,7 @@ export default function PuntoDeVenta() {
       <div className="pv-marco">
         <EncabezadoPos modo={modo} modos={['modo1', 'modo2']} onModo={cambiarDeModoLimpiandoTodo}
           quien={colaborador?.nombre || 'Admin'} detalle="Turno abierto" />
+        <AvisoRetiro ocupado={mostrarModalCobro || !!cobroListo} />
         {!cobroListo && <AvisosPos mensaje={mensaje} ticketListo={ticketListo} envio={envioTicketEstado} onEnviar={enviarWhatsApp} />}
 
         {/* Transferencias que el cliente ya mandó y no se han aplicado. Solo

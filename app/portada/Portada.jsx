@@ -10,6 +10,7 @@ import { createClient } from '@supabase/supabase-js'
 import { emojiPara } from '../../lib/mercadito/categorias'
 import { ESTILOS } from './estilos'
 import { iniciarPortada } from './motor'
+import { iniciarPasos } from './pasos'
 import { ESCENA3 } from './escena3'
 import { ESCENA4 } from './escena4'
 
@@ -46,7 +47,8 @@ export default function Portada() {
   // Motor de animaciones y de paso por secciones.
   useEffect(() => {
     apiRef.current = iniciarPortada()
-    return () => { apiRef.current?.destroy(); apiRef.current = null }
+    const pararPasos = iniciarPasos()
+    return () => { pararPasos(); apiRef.current?.destroy(); apiRef.current = null }
   }, [])
 
   // Si cambia el contenido de la tarjeta (sesión activa o no), la rasgadura
@@ -260,8 +262,6 @@ export default function Portada() {
                 <svg className="tear" id="tear" aria-hidden="true"></svg>
               </div>
               <button className="dogpull" id="dogpull" type="button" aria-label="El perrito arranca la esquina de la tarjeta; tócalo para verlo otra vez">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img id="pd0" alt="" width="180" height="140" />
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img id="pd1" alt="" width="180" height="140" />
               </button>

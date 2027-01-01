@@ -8,11 +8,16 @@ export function iniciarPortada() {
   function $(id) { return document.getElementById(id) }
   if (!$('s1') || !$('login')) return { goTo() {}, relayout() {}, destroy() {} }
 
-  var DOGS={senalar:B+'senalar.webp',saludar:B+'saludar.webp'};
-  var JANIM=B+'jalar.webp',JPOSTER=B+'jposter.png',EANIM=B+'estampar.webp',EPOSTER=B+'eposter.png';
-  document.querySelectorAll('[data-dog]').forEach(function(im){im.src=DOGS[im.dataset.dog]});
-  $('pd0').src=JPOSTER;$('sm0').src=EPOSTER;
-  [JANIM,EANIM,DOGS.senalar,DOGS.saludar].forEach(function(u){var i=new Image();i.src=u});
+  var DOGS={senalar:B+'senalar.webp'};
+  var JANIM=B+'jalar.webp',EANIM=B+'estampar.webp';
+  // Una por una y en el orden en que se ven, para que la primera no compita por la red.
+  var cola=[JANIM,DOGS.senalar,EANIM];
+  (function sigue(){
+    var u=cola.shift();if(!u||dead)return;
+    var i=new Image();i.onerror=sigue;
+    i.onload=function(){document.querySelectorAll('[data-dog]').forEach(function(im){if(DOGS[im.dataset.dog]===u&&!im.getAttribute('src'))im.src=u});sigue()};
+    i.src=u;
+  })();
   var reduce=window.matchMedia('(prefers-reduced-motion:reduce)').matches;
   var NS='http://www.w3.org/2000/svg';
   function clamp(x,a,b){return Math.max(a,Math.min(b,x))}

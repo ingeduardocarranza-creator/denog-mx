@@ -85,7 +85,7 @@ export default function PantallaClienteEnlace({ estado }) {
         type="button"
         onClick={() => setAbierto(true)}
         title="Pantalla del cliente"
-        style={{ position: 'fixed', left: 14, bottom: 14, zIndex: 60, display: 'flex', alignItems: 'center', gap: 8, background: 'var(--w05, #fff)', border: '1px solid var(--w10, #ddd)', borderRadius: 999, padding: '8px 14px', fontSize: 12.5, fontWeight: 600, color: 'var(--tinta, #16283b)', cursor: 'pointer', boxShadow: '0 4px 14px rgba(0,0,0,0.12)' }}
+        style={{ position: 'fixed', left: 'calc(14px + var(--menu-izq, 0px))', bottom: 'calc(14px + var(--barra-inf, 0px))', zIndex: 60, display: 'flex', alignItems: 'center', gap: 8, background: 'var(--w05, #fff)', border: '1px solid var(--w10, #ddd)', borderRadius: 999, padding: '8px 14px', fontSize: 12.5, fontWeight: 600, color: 'var(--tinta, #16283b)', cursor: 'pointer', boxShadow: '0 4px 14px rgba(0,0,0,0.12)' }}
       >
         <span style={{ width: 9, height: 9, borderRadius: '50%', background: punto, display: 'inline-block' }} />
         📺 Pantalla del cliente

@@ -2,101 +2,90 @@
 import { useState, useEffect } from 'react'
 import MenuLateral from '../components/MenuLateral'
 import JarvisBurbuja from '../components/JarvisBurbuja'
-import { GRUPOS_COLABORADOR } from '../../lib/menuColaborador'
+import { FIJOS_COLABORADOR, GRUPOS_COLABORADOR } from '../../lib/menuColaborador'
 import { useTema } from '../../lib/tema'
 
-// Menú del admin, agrupado por cómo se trabaja en Denog (no por quién lo
-// programó primero). Las 33 secciones de siempre, ninguna se perdió:
+// Menú del admin, por prioridad (Lalo, 31 dic 2026): arriba lo que se usa casi
+// diario, medido con los días con movimiento de un mes; lo demás, agrupado, en
+// el panel de "Más". Ninguna sección se quitó y ninguna sale dos veces.
 //
-//  · Tienda      — el mostrador: lo que pasa con el cliente enfrente.
-//  · Mercadito   — lo que los clientes piden desde el sitio web.
-//  · Encargos    — el ciclo de 15 días, EN ORDEN: pedido → cotización →
-//                  paquetes en Nogales → empacado → entrega → domicilio o
-//                  envío foráneo.
-//  · Dinero      — caja, cobros, gastos y reportes.
-//  · Publicar    — lo que se publica a grupos, Marketplace y WhatsApp.
-//  · MercadoLibre, Gente.
-//
-// `icono` es el nombre de un icono de lucide (ver ICONOS_GRUPO en
-// MenuLateral). El menú de colaboradores es aparte (lib/menuColaborador.js).
+// `icono` es el nombre de un icono de lucide (ver ICONOS en MenuLateral) y
+// `corto` el texto del botón cuando el nombre completo no cabe. El menú de
+// colaboradores es aparte (lib/menuColaborador.js).
 
-// Accesos fijos de HOY: lo que se usa todos los días, siempre a la mano.
+// Siempre a la vista. En el celular, los primeros cuatro van en la barra.
 const fijos = [
-  { label: 'Chapo · Mis misiones', icon: '🐶', href: '/admin/jarvis', ancho: true },
-  { label: 'Punto de venta', icon: '🏪', href: '/admin/punto-venta' },
-  { label: 'Domicilios',     icon: '🚚', href: '/admin/domicilios', badgeKey: 'domicilios' },
-  { label: 'Empacado',       icon: '📦', href: '/admin/empacado' },
-  { label: 'Pedidos',        icon: '📝', href: '/admin/pedidos', badgeKey: 'pendientes' },
+  { label: 'Punto de venta', corto: 'Venta', icono: 'Store', href: '/admin/punto-venta' },
+  { label: 'Anticipos',  icono: 'CreditCard', href: '/admin/anticipos' },
+  { label: 'Caja',       icono: 'Wallet',     href: '/admin/caja' },
+  { label: 'Pedidos',    icono: 'FileText',   href: '/admin/pedidos', badgeKey: 'pendientes' },
+  { label: 'Catálogo',   icono: 'Tag',        href: '/admin/catalogo' },
+  { label: 'Domicilios', icono: 'Truck',      href: '/admin/domicilios', badgeKey: 'domicilios' },
+  { label: 'Empacado',   icono: 'Package',    href: '/admin/empacado' },
+  { label: 'Chapo · Mis misiones', corto: 'Chapo', icono: 'PawPrint', href: '/admin/jarvis' },
 ]
 
 const grupos = [
   {
-    label: 'Tienda', icono: 'Store',
+    label: 'Encargos', tono: '#cfdcf0',
     items: [
-      { label: 'Punto de venta', icon: '🏪', href: '/admin/punto-venta' },
-      { label: 'Apartados',      icon: '🛍️', href: '/admin/apartados' },
-      { label: 'Catálogo',       icon: '🏷️', href: '/admin/catalogo' },
-      { label: 'Inventario',     icon: '🗃️', href: '/admin/inventario' },
-      { label: 'Pantalla',       icon: '📺', href: '/admin/pantalla' },
+      { label: 'Entregas', icono: 'Calendar', href: '/admin/entregas' },
+      { label: 'Envíos foráneos', icono: 'Plane', href: '/admin/envios-foraneos' },
+      { label: 'Cotizador', icono: 'Calculator', href: '/admin/cotizador' },
+      { label: 'Paquetes Nogales', icono: 'PackageCheck', href: '/admin/paquetes-nogales' },
     ],
   },
   {
-    label: 'Mercadito', icono: 'ShoppingBag',
+    label: 'Dinero', tono: '#f6dfa6',
     items: [
-      { label: 'Pedidos',  icon: '🛍️', href: '/admin/mercadito', badgeKey: 'mercadito' },
-      { label: 'Reportes', icon: '📊', href: '/admin/mercadito/reportes' },
+      { label: 'Estados de cuenta', icono: 'ClipboardList', href: '/admin/estados-cuenta' },
+      { label: 'Cobranza', icono: 'Phone', href: '/admin/cobranza' },
+      { label: 'Reportes', icono: 'ChartColumn', href: '/admin/reportes' },
+      { label: 'Gastos', icono: 'Receipt', href: '/admin/gastos', badgeKey: 'gastos' },
     ],
   },
   {
-    label: 'Encargos', icono: 'Package',
+    label: 'Tienda', tono: '#f5cdb9',
     items: [
-      { label: 'Pedidos',           icon: '📝', href: '/admin/pedidos', badgeKey: 'pendientes' },
-      { label: 'Cotizador',         icon: '🧮', href: '/admin/cotizador' },
-      { label: 'Paquetes Nogales',  icon: '📥', href: '/admin/paquetes-nogales' },
-      { label: 'Empacado',          icon: '📦', href: '/admin/empacado' },
-      { label: 'Entregas',          icon: '📅', href: '/admin/entregas' },
-      { label: 'Domicilios',        icon: '🚚', href: '/admin/domicilios', badgeKey: 'domicilios' },
-      { label: 'Envíos foráneos',   icon: '📦', href: '/admin/envios-foraneos' },
+      { label: 'Apartados', icono: 'Bookmark', href: '/admin/apartados' },
+      { label: 'Inventario', icono: 'Archive', href: '/admin/inventario' },
+      { label: 'Pantalla', icono: 'Tv', href: '/admin/pantalla' },
     ],
   },
   {
-    label: 'Dinero', icono: 'Wallet',
+    label: 'MercadoLibre', tono: '#f3e98f',
     items: [
-      { label: 'Caja',              icon: '💰', href: '/admin/caja' },
-      { label: 'Anticipos',         icon: '💳', href: '/admin/anticipos' },
-      { label: 'Cobranza',          icon: '📞', href: '/admin/cobranza' },
-      { label: 'Estados de cuenta', icon: '📋', href: '/admin/estados-cuenta' },
-      { label: 'Gastos',            icon: '🧾', href: '/admin/gastos', badgeKey: 'gastos' },
-      { label: 'Reportes',          icon: '📊', href: '/admin/reportes' },
+      { label: 'Por comprar', icono: 'ShoppingCart', href: '/admin/mercadolibre/por-comprar' },
+      { label: 'Empacar MercadoLibre', icono: 'Package', href: '/admin/mercadolibre/empaque' },
+      { label: 'Conexión y publicaciones', icono: 'Link2', href: '/admin/mercadolibre' },
+      { label: 'Borradores de publicación', icono: 'FileText', href: '/admin/mercadolibre/borradores' },
+      { label: 'Oportunidades', icono: 'Lightbulb', href: '/admin/mercadolibre/oportunidades' },
     ],
   },
   {
-    label: 'Publicar', icono: 'Megaphone',
+    label: 'Publicar', tono: '#f2c9d3',
     items: [
-      { label: 'Tendencias',       icon: '📈', href: '/admin/tendencias' },
-      { label: 'Marketplace',      icon: '🛍️', href: '/admin/marketplace' },
-      { label: 'Reenvío WhatsApp', icon: '📲', href: '/admin/reenvio-whatsapp' },
+      { label: 'Marketplace', icono: 'Store', href: '/admin/marketplace' },
+      { label: 'Reenvío WhatsApp', icono: 'Send', href: '/admin/reenvio-whatsapp' },
+      { label: 'Tendencias', icono: 'TrendingUp', href: '/admin/tendencias' },
     ],
   },
   {
-    label: 'MercadoLibre', icono: 'ShoppingCart',
+    label: 'Gente', tono: '#d5d0ee',
     items: [
-      { label: 'Por comprar', icon: '🛒', href: '/admin/mercadolibre/por-comprar' },
-      { label: 'Empacar MercadoLibre', icon: '📦', href: '/admin/mercadolibre/empaque' },
-      { label: 'Borradores de publicación', icon: '📝', href: '/admin/mercadolibre/borradores' },
-      { label: 'Oportunidades', icon: '💡', href: '/admin/mercadolibre/oportunidades' },
-      { label: 'Conexión y publicaciones', icon: '🟡', href: '/admin/mercadolibre' },
-    ],
-  },
-  {
-    label: 'Gente', icono: 'Users',
-    items: [
-      { label: 'Clientes',       icon: '👥', href: '/admin/clientes' },
-      { label: 'Score',          icon: '⭐', href: '/admin/clientes/score' },
-      { label: 'Colaboradores',  icon: '🏆', href: '/admin/colaboradores' },
-      { label: 'Gestión equipo', icon: '👤', href: '/admin/colaboradores-admin' },
+      { label: 'Clientes', icono: 'Users', href: '/admin/clientes' },
+      { label: 'Score', icono: 'Star', href: '/admin/clientes/score' },
+      { label: 'Colaboradores', icono: 'Trophy', href: '/admin/colaboradores' },
+      { label: 'Gestión equipo', icono: 'User', href: '/admin/colaboradores-admin' },
       // Sólo en el menú de admin: es el registro de quién tocó el dinero.
-      { label: 'Bitácora',       icon: '📜', href: '/admin/bitacora' },
+      { label: 'Bitácora', icono: 'ScrollText', href: '/admin/bitacora' },
+    ],
+  },
+  {
+    label: 'Mercadito', tono: '#cfe3cd',
+    items: [
+      { label: 'Pedidos del Mercadito', icono: 'ShoppingBasket', href: '/admin/mercadito', badgeKey: 'mercadito' },
+      { label: 'Reportes del Mercadito', icono: 'ChartColumn', href: '/admin/mercadito/reportes' },
     ],
   },
 ]
@@ -111,13 +100,12 @@ export default function AdminLayout({ children }) {
   }, [])
 
   const esAdmin = usuario?.rol === 'admin'
-  const gruposVisibles = esAdmin ? grupos : GRUPOS_COLABORADOR
 
   // De esta clase cuelgan los tokens de color que usan el menú y las 22
   // pantallas.
   return (
     <div className={clase} style={{ minHeight: '100vh' }}>
-      <MenuLateral grupos={gruposVisibles} fijos={esAdmin ? fijos : []} acordeon={esAdmin}>{children}</MenuLateral>
+      <MenuLateral fijos={esAdmin ? fijos : FIJOS_COLABORADOR} grupos={esAdmin ? grupos : GRUPOS_COLABORADOR}>{children}</MenuLateral>
       <JarvisBurbuja />
     </div>
   )

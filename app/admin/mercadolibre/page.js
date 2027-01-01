@@ -821,7 +821,7 @@ export default function MercadoLibreAdmin() {
       )}
 
       {marcadas.length > 0 && !confirmando && (
-        <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, background: 'var(--sup)', borderTop: '1px solid var(--w10)', padding: '12px 24px', zIndex: 40, boxShadow: '0 -4px 14px rgba(0,0,0,0.08)' }}>
+        <div style={{ position: 'fixed', left: 'var(--menu-izq, 0px)', right: 0, bottom: 'var(--barra-inf, 0px)', background: 'var(--sup)', borderTop: '1px solid var(--w10)', padding: '12px 24px', zIndex: 40, boxShadow: '0 -4px 14px rgba(0,0,0,0.08)' }}>
           <div style={{ maxWidth: 900, margin: '0 auto', display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
             <div style={{ fontSize: 13.5, color: 'var(--tinta)', fontWeight: 700 }}>
               {marcadas.length} decisión{marcadas.length === 1 ? '' : 'es'} marcada{marcadas.length === 1 ? '' : 's'}

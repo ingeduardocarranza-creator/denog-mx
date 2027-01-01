@@ -37,7 +37,7 @@ export default function AlertaInsistente({ tareas, onIr }) {
     : `${otras} actividades esperando`
   return (
     <div role="alert" style={{
-      position: 'fixed', left: 12, right: 12, bottom: 12, zIndex: 60, maxWidth: 536, margin: '0 auto',
+      position: 'fixed', left: 12, right: 12, bottom: 'calc(12px + var(--barra-inf, 0px))', zIndex: 60, maxWidth: 536, margin: '0 auto',
       background: urgentes.length ? ROJO : NARANJA, color: '#fff', borderRadius: 18, padding: '12px 14px',
       boxShadow: '0 6px 0 rgba(0,0,0,0.18), 0 10px 30px rgba(0,0,0,0.25)',
     }}>

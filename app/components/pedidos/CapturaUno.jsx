@@ -100,7 +100,9 @@ export default function CapturaUno({ clientes, onCliente, entregas, vendedores, 
         lugar_compra: form.lugar_compra,
         cantidad: parseInt(form.cantidad) || 1,
         fecha_compra: form.fecha_compra || hoyLocal(),
-        precio_usd: parseFloat(form.precio_usd) || 0,
+        // En la base los dólares van por el TOTAL del renglón, como la venta y el
+        // costo en pesos; aquí se capturan por pieza.
+        precio_usd: Math.round(usd * cantidad * 100) / 100,
         tipo_cambio: tc,
         impuesto_pct: imp * 100,
         costo_mxn: costoTotal,

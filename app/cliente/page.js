@@ -37,7 +37,7 @@ function Inicio() {
           <div className="pila">
             <TarjetaPago cuenta={cuenta} onVer={setVer} />
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              <Link className="cla" href="/cliente/domicilio"><Truck size={20} />Domicilio</Link>
+              <Link className="cla dom" href="/cliente/domicilio"><Truck size={20} />Domicilio</Link>
               <a className="cla wa" href="https://wa.me/526625486432" target="_blank" rel="noreferrer"><MessageCircle size={20} />WhatsApp</a>
             </div>
           </div>

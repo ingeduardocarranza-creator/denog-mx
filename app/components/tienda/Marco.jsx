@@ -79,7 +79,7 @@ export default function Marco({ tab, titulo = '', inicio = false, ficha = false,
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <Link className="logo" href={destino('/cliente')} aria-label="Denog, inicio"><img src="/logo-denog.webp" alt="Denog" /></Link>
             {inicio ? <h1 aria-hidden="true">&nbsp;</h1> : <h1>{titulo}</h1>}
-            <nav aria-label="Secciones">{TABS.map(([k, x, , r]) => <Link key={k} href={destino(r)} className={k === tab ? 'on' : ''} onClick={(e) => alTocar(e, r)}>{x}</Link>)}</nav>
+            <nav aria-label="Secciones">{TABS.map(([k, x, I, r]) => <Link key={k} href={destino(r)} className={k === tab ? 'on' : ''} aria-current={k === tab ? 'page' : undefined} onClick={(e) => alTocar(e, r)}><I size={19} strokeWidth={k === tab ? 2.2 : 1.8} aria-hidden="true" />{x}</Link>)}</nav>
             {carrito()}
           </header>
           {ficha && <button type="button" className="red atr2" onClick={() => volverSeguro(router, '/mercadito')} aria-label="Regresar"><ArrowLeft size={22} /></button>}

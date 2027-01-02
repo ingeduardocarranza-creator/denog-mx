@@ -246,11 +246,9 @@
 .cn .cla,.cn .red,.cn .agr,.cn .x{background:radial-gradient(120% 90% at 50% -25%,#fff,rgba(255,255,255,.25) 65%),linear-gradient(180deg,rgba(255,255,255,.82),rgba(247,236,222,.72));border:1px solid rgba(255,255,255,.95);box-shadow:inset 0 1.5px 1px #fff,inset 0 -1.5px 2px rgba(255,255,255,.9),inset 0 -8px 14px rgba(196,140,104,.1),0 0 0 1px rgba(120,80,50,.1),0 8px 20px rgba(120,80,50,.13)}
 .cn .agr.ya{background:radial-gradient(120% 90% at 50% -30%,rgba(255,255,255,.55),transparent 62%),linear-gradient(180deg,#be5237,#92341b);border-color:rgba(255,255,255,.4);box-shadow:inset 0 1.5px 1px rgba(255,255,255,.7),0 6px 16px rgba(143,50,25,.3)}
 .cn .btn,.cn .cla,.cn .red,.cn .agr,.cn .tar .par>*{transition:transform .16s cubic-bezier(.2,.9,.3,1.4)}.cn .red:active,.cn .agr:active,.cn .tar .par>*:active{transform:scale(.94)}
-.cn .cla.wa{color:#0a5a41}.cn .cla.wa svg{color:var(--ve)}
 
 /* ---- Encabezado e Inicio ---- */
 .cn .cab>a.logo{flex:none}.cn .cab>a.logo img{width:82px}
-.cn .cab nav a{min-height:44px;display:flex;align-items:center;font-weight:600;font-size:16px;color:var(--sua);border-bottom:2px solid transparent}.cn .cab nav a.on{color:var(--tinta);font-weight:700;border-color:var(--ter)}
 .cn .hola h1{font-size:60px;letter-spacing:-.05em;line-height:1}.cn .hola{margin-top:6px}
 .cn .tar{padding:30px}.cn .tar .ar{font-size:18px}.cn .tar .num{font-size:78px;margin:18px 0 0}
 .cn .tar .par{grid-template-columns:1fr 1fr;gap:12px;margin-top:26px}
@@ -336,3 +334,19 @@
 .cn .llega>*{animation:llega .26s .2s cubic-bezier(.2,.9,.3,1) both}.cn .llega>*:nth-child(2){animation-delay:.24s}.cn .llega>*:nth-child(n+3){animation-delay:.28s}@keyframes llega{from{transform:translateY(14px);opacity:0}}
 .cn .tar .num.rueda{display:flex;height:1.1em;line-height:1.1;overflow:hidden;font-variant-numeric:tabular-nums}.cn .rueda span,.cn .rueda i{display:block;font-style:normal;height:1.1em}
 @media(prefers-reduced-motion:reduce){.cn *{transition:none!important;animation:none!important}}
+
+/* Accesos de Inicio en vidrio de color: azul Denog para Domicilio y el verde de WhatsApp. */
+.cn .cla.dom,.cn .cla.wa{border:1px solid rgba(255,255,255,.5)}
+.cn .cla.dom,.cn .cla.dom svg{color:#fff}
+.cn .cla.dom{background:radial-gradient(120% 90% at 50% -30%,rgba(255,255,255,.6),rgba(255,255,255,0) 62%),radial-gradient(80% 60% at 50% 125%,rgba(170,205,255,.55),transparent 70%),linear-gradient(180deg,#4674ae,#2f5186);box-shadow:inset 0 1.5px 1px rgba(255,255,255,.75),inset 0 -1px 1px rgba(255,255,255,.35),inset 0 0 14px rgba(190,215,255,.28),0 12px 26px rgba(47,81,134,.28)}
+.cn .cla.wa,.cn .cla.wa svg{color:#04331b}
+.cn .cla.wa{background:radial-gradient(120% 90% at 50% -30%,rgba(255,255,255,.75),rgba(255,255,255,0) 62%),radial-gradient(80% 60% at 50% 125%,rgba(205,255,222,.7),transparent 70%),linear-gradient(180deg,#2fdc72,#1fc45b);box-shadow:inset 0 1.5px 1px rgba(255,255,255,.9),inset 0 -1px 1px rgba(255,255,255,.45),inset 0 0 14px rgba(220,255,232,.4),0 12px 26px rgba(24,150,72,.26)}
+
+/* Menú de arriba (computadora): cápsula de vidrio con la sección actual en terracota. */
+@media(min-width:761px){
+.cn .cab nav{flex:none;margin-right:auto;gap:4px;padding:5px;border-radius:99px;background:radial-gradient(100% 90% at 50% -40%,#fff,rgba(255,255,255,0) 70%),linear-gradient(180deg,rgba(255,255,255,.86),rgba(250,240,228,.74));border:1px solid rgba(255,255,255,.95);box-shadow:inset 0 1.5px 1px #fff,inset 0 -1.5px 2px rgba(255,255,255,.9),0 0 0 1px rgba(120,80,50,.08),0 10px 26px rgba(120,80,50,.13)}
+.cn .cab nav a{min-height:46px;padding:0 18px;display:flex;align-items:center;gap:8px;border-radius:99px;border:1px solid transparent;font-weight:600;font-size:16px;color:#5d4e41;transition:background .18s,color .18s}
+.cn .cab nav a:hover{background:rgba(168,67,42,.08);color:var(--tinta)}
+.cn .cab nav a.on{color:#fff;font-weight:700;border-color:rgba(255,255,255,.4);background:radial-gradient(120% 90% at 50% -30%,rgba(255,255,255,.5),rgba(255,255,255,0) 62%),linear-gradient(180deg,#be5237,#92341b);box-shadow:inset 0 1.5px 1px rgba(255,255,255,.65),0 6px 16px rgba(143,50,25,.28)}
+}
+@media(min-width:761px) and (max-width:900px){.cn .cab nav a{padding:0 11px}}

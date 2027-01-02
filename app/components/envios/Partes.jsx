@@ -208,6 +208,7 @@ export function Ficha({ e, admin, f, pon, ocupado, avisar, onVolver, onGuardar, 
           {borrador ? (
             <>
               <Datos f={f} pon={pon} />
+              {e.guia && e.piezas.length > 0 && <p className="cj-su">Ya tiene guía: sus piezas ya salieron de la tienda.</p>}
               {admin
                 ? <button type="button" className="pv-btn dm-g ve" disabled={!!falta || ocupado} onClick={onAprobar}><Send size={21} aria-hidden />{falta || 'Aprobar y avisarle'}</button>
                 : <p className="ec-avi"><Hand size={20} aria-hidden /><span>{falta || 'Ya está completo. Un administrador lo aprueba.'}</span></p>}

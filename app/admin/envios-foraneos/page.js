@@ -103,7 +103,7 @@ export default function EnviosForaneos() {
     const r = await crear()
     if (!r.ok) { avisar(r.mensaje || 'No se pudo guardar.', true); await leer(); return }
     borrar(c.id); setAbierta(false)
-    avisar(`La caja de ${c.nombre} quedó en Por terminar`)
+    avisar(`La caja de ${c.nombre} quedó en Por terminar${f.guia.trim() ? '. Sus piezas ya salieron de la tienda' : ''}`)
     await leer()
   })
 
@@ -161,7 +161,7 @@ export default function EnviosForaneos() {
                       <Datos key={c.id} f={f} pon={x => pon(c.id, x)} ultimo={c.ultimo} />
                       <Cuenta filas={[['Mercancía', cuenta.mercancia], ['Envío', cuenta.envio || null], ['Ya pagó', cuenta.pagado, 1]]} falta={cuenta.falta} favor={cuenta.favor} />
                       {d.admin && <button type="button" className="pv-btn dm-g ve" disabled={!!falta || ocupado} onClick={() => setVentana({ t: 'conf', e: { nombre: c.nombre, telefono: c.telefono, paqueteria: f.paqueteria, guia: f.guia, piezas: caja }, falta: cuenta.falta })}><Send size={21} aria-hidden />{falta || 'Aprobar y avisarle'}</button>}
-                      <button type="button" className={d.admin ? 'pv-claro dm-g' : 'pv-btn dm-g ve'} disabled={!caja.length || sinVer > 0 || ocupado} onClick={guardarCaja}><PackageCheck size={20} aria-hidden />{d.admin ? 'Guardar y poner la guía después' : sinVer || !caja.length ? falta : falta ? 'Guardar sin la guía' : 'Guardar para que lo aprueben'}</button>
+                      <button type="button" className={d.admin ? 'pv-claro dm-g' : 'pv-btn dm-g ve'} disabled={!caja.length || sinVer > 0 || ocupado} onClick={guardarCaja}><PackageCheck size={20} aria-hidden />{d.admin ? (f.guia.trim() ? 'Guardar y aprobar después' : 'Guardar y poner la guía después') : sinVer || !caja.length ? falta : falta ? 'Guardar sin la guía' : 'Guardar para que lo aprueben'}</button>
                     </section>
                   </div>
                 ) : <section className="pv-vidrio cj-espera ef-der">Busca a quién le vas a mandar.</section>}

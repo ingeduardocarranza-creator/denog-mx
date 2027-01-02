@@ -10,7 +10,8 @@ const no = (mensaje, status) => NextResponse.json({ ok: false, mensaje }, { stat
 // Aprobar un envío foráneo:
 //   1. Marca el envío como aprobado. Va primero y solo si sigue en borrador:
 //      con doble clic, el segundo ya no encuentra nada que aprobar.
-//   2. Sus piezas salen de la tienda: quedan entregadas a esa misma hora.
+//   2. Sus piezas salen de la tienda: quedan entregadas a esa misma hora (con guía ya
+//      guardada, salieron desde entonces).
 //   3. Toma el costo de lo que el cliente ya pagó (ver atribuirAnticipos.js).
 //   4. Manda el aviso de WhatsApp. Si falla, lo demás ya quedó hecho y el aviso
 //      se reintenta aparte con /api/envios-foraneos/notificar.
@@ -29,10 +30,11 @@ export async function POST(req) {
 
   const ids = envio.pedido_ids || []
   if (ids.length) {
-    const { data: piezas, error } = await supabase.from('pedidos').select('id, cliente_id, estado').in('id', ids)
+    const { data: piezas, error } = await supabase.from('pedidos').select('id, cliente_id, estado, entregado_en').in('id', ids)
     if (error) return no(error.message)
-    if (piezas.length !== ids.length || piezas.some(p => p.estado !== 'empacado' || p.cliente_id !== envio.cliente_id)) {
-      return no('Alguna pieza de esta caja ya no está empacada. Regresa las piezas a la tienda y arma la caja otra vez.')
+    const salio = p => envio.aprobado_en && p.estado === 'Entregado' && p.entregado_en === envio.aprobado_en
+    if (piezas.length !== ids.length || piezas.some(p => p.cliente_id !== envio.cliente_id || !(p.estado === 'empacado' || salio(p)))) {
+      return no('Alguna pieza de esta caja ya no está empacada o se entregó por otro lado. Regresa las piezas a la tienda y arma la caja otra vez.')
     }
   }
   // El costo se carga a la primera entrega: que sea la más reciente, no una de
@@ -44,7 +46,8 @@ export async function POST(req) {
     entregas = [...entregas].sort((a, b) => (f[b] || '').localeCompare(f[a] || ''))
   }
 
-  const en = horaLocal()
+  // Con guía guardada ya habían salido: se conserva esa hora (ver salida.js).
+  const en = envio.aprobado_en || horaLocal()
   const { data: tomado, error: e1 } = await supabase.from('envios_foraneos')
     .update({ estado: 'aprobado', aprobado_por: sesion.id, aprobado_en: en, entrega_ids: entregas })
     .eq('id', id).eq('estado', 'borrador').select('*')
@@ -55,7 +58,7 @@ export async function POST(req) {
     const { error } = await supabase.from('pedidos').update({ estado: 'Entregado', entregado_en: en, entregado_por: sesion.nombre || null })
       .in('id', ids).eq('estado', 'empacado')
     if (error) {
-      await supabase.from('envios_foraneos').update({ estado: 'borrador', aprobado_por: null, aprobado_en: null }).eq('id', id)
+      await supabase.from('envios_foraneos').update({ estado: 'borrador', aprobado_por: null, aprobado_en: envio.aprobado_en }).eq('id', id)
       return no('No se pudieron marcar las piezas: ' + error.message)
     }
   }

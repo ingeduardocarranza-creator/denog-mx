@@ -7,7 +7,7 @@ import Link from 'next/link'
 import { Archive, Camera, Check, Lightbulb, PackageCheck, Phone, SearchCheck, Sparkles, Star, Tag, Video } from 'lucide-react'
 import { subirFoto } from '@/app/admin/jarvis/EnTienda'
 
-const ICONOS = { fotos: Camera, seguimientos: Phone, conteos: Archive, codigos: Tag, ceros: SearchCheck, videos: Video, entregas: PackageCheck, idea: Lightbulb, foto: Sparkles }
+const ICONOS = { fotos: Camera, fotos3: Camera, seguimientos: Phone, conteos: Archive, codigos: Tag, ceros: SearchCheck, videos: Video, entregas: PackageCheck, idea: Lightbulb, foto: Sparkles }
 export const IconoDe = ({ t, size = 25 }) => { const I = ICONOS[t.verif] || Star; return <I size={size} aria-hidden /> }
 
 // Con tope de tiempo: con internet lento la caja no se puede quedar esperando.

@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
-import { requerirAdmin } from '@/lib/auth/session'
+import { esDueno, requerirAdmin } from '@/lib/auth/session'
 import { FUERA, puntualidad } from '@/lib/clientes/grupos'
 import { hoyHermosillo } from '@/lib/cobranza/calcular'
 import { netoDeGrupo } from '@/lib/estadosCuenta/dibujar'
@@ -20,7 +20,8 @@ const lee = async q => { const { data, error } = await q; if (error) throw new E
 // tiempo y sus direcciones. El saldo usa netoDeGrupo, la misma fórmula del
 // estado de cuenta y de Cobranza.
 export async function GET(req) {
-  if (!requerirAdmin(req)) return NextResponse.json({ ok: false, mensaje: 'No autorizado' }, { status: 401 })
+  const sesion = requerirAdmin(req)
+  if (!sesion) return NextResponse.json({ ok: false, mensaje: 'No autorizado' }, { status: 401 })
   const id = new URL(req.url).searchParams.get('id')
   if (!id) return NextResponse.json({ ok: false, mensaje: 'Falta el cliente' }, { status: 400 })
   try {
@@ -51,6 +52,7 @@ export async function GET(req) {
     return NextResponse.json({
       ok: true,
       creado_en: cliente[0].creado_en,
+      puede_ver_clave: esDueno(sesion),
       direcciones,
       tienda: {
         piezas: piezas(enTienda),

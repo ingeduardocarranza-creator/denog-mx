@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import bcrypt from 'bcryptjs'
 import { NextResponse } from 'next/server'
 import { requerirStaff } from '@/lib/auth/session'
+import { guardarCopia } from '@/lib/clientes/claves'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -37,6 +38,7 @@ export async function POST(req) {
       return NextResponse.json({ ok: false, mensaje: error.code === '23505' ? 'Ese usuario ya está en uso' : error.message })
     }
 
+    await guardarCopia(supabase, data.id, password)
     return NextResponse.json({ ok: true, cliente: data })
   } catch (err) {
     return NextResponse.json({ ok: false, mensaje: 'Error del servidor' })

@@ -5,6 +5,8 @@ import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import { ArrowRight, Camera, Check, Clock, Minus, Pencil, Plus, Search, ShoppingBag, Trash2, Undo2, UserPlus, X } from 'lucide-react'
 import CamaraLector from '@/app/components/CamaraLector'
+import AccesoNuevo from '@/app/components/clientes/AccesoNuevo'
+import { claveNueva } from '@/lib/clientes/acceso'
 import ProductoFoto, { FotoGrande } from '@/app/components/pos/ProductoFoto'
 import { UMBRAL_DESCUENTO_PCT, UMBRAL_DESCUENTO_MONTO } from '@/lib/pos/tiendaUtils'
 import { diasApartado, venceAviso, DIAS_PARA_LIBERAR } from '@/lib/pos/apartadosUtils'
@@ -110,6 +112,7 @@ function Apartar({ clientes, setClientes, productos, esAdmin, notificar, onFoto,
   const [cliente, setCliente] = useState(null)
   const [qCliente, setQCliente] = useState('')
   const [alta, setAlta] = useState(null)
+  const [acceso, setAcceso] = useState(null) // { c, clave } de quien se acaba de dar de alta
   const [errorAlta, setErrorAlta] = useState('')
   const [q, setQ] = useState('')
   const [camara, setCamara] = useState(false)
@@ -147,11 +150,12 @@ function Apartar({ clientes, setClientes, productos, esAdmin, notificar, onFoto,
     if (tel.length < 10) return setErrorAlta('Escribe el teléfono a 10 dígitos')
     const igual = clientes.find(c => (c.telefono || '').replace(/\D/g, '').slice(-10) === tel.slice(-10))
     if (igual) return setErrorAlta(`Ese teléfono ya es de ${igual.nombre}`)
+    const clave = claveNueva()
     const r = await fetch('/api/clientes/crear', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nombre, telefono: tel, usuario: tel, password: tel, limite_credito: 0, requiere_anticipo: false }) })
+      body: JSON.stringify({ nombre, telefono: tel, usuario: tel, password: clave, limite_credito: 0, requiere_anticipo: false }) })
       .then(r => r.json()).catch(() => ({ ok: false, mensaje: 'Sin conexión' }))
     if (!r.ok) return setErrorAlta(r.mensaje || 'No se pudo crear el cliente')
-    setClientes(cs => [...cs, r.cliente]); setCliente(r.cliente); setAlta(null); setQCliente('')
+    setClientes(cs => [...cs, r.cliente]); setCliente(r.cliente); setAcceso({ c: r.cliente, clave }); setAlta(null); setQCliente('')
   }
 
   const total = lineas.reduce((s, l) => s + l.precio * l.cantidad, 0)
@@ -200,10 +204,11 @@ function Apartar({ clientes, setClientes, productos, esAdmin, notificar, onFoto,
       <aside className="pv-col pv-lado">
         <section className="pv-vidrio ap-panel">
           <h2 className="ap-h2">¿Para quién?</h2>
-          {cliente ? (
+          {cliente ? (<>
             <div className="ap-cliente"><span className="ap-inicial">{iniciales(cliente.nombre)}</span>
               <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 17, fontWeight: 800, lineHeight: 1.2 }}>{cliente.nombre}</div><div className="pv-suave" style={{ fontSize: 13.5 }}>{cliente.telefono}</div></div>
               <button type="button" className="pv-claro" onClick={() => setCliente(null)}>Cambiar</button></div>
+            {acceso?.c.id === cliente.id && <AccesoNuevo acceso={acceso} />}</>
           ) : alta ? (
             <>
               <label className="pv-campo"><input autoFocus placeholder="Nombre completo" value={alta.nombre} onChange={e => setAlta({ ...alta, nombre: e.target.value })} /></label>

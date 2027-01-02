@@ -44,6 +44,7 @@ export default function Clientes() {
   const [ventana, setVentana] = useState(null)
   const [ocupado, setOcupado] = useState(false)
   const [falla, setFalla] = useState('')
+  const [claveN, setClaveN] = useState(0)    // al cambiar una contraseña, se vuelve a tapar
   const rol = useRef(null)
   const { avisar, preguntar, mensajes } = useAvisos()
 
@@ -118,7 +119,7 @@ export default function Clientes() {
     setTab('todos')
     setQ('')
     setSel(r.cliente.id)
-    abrir('acceso', { c: r.cliente, clave, nuevo: true })
+    abrir('acceso', { c: r.cliente, clave, nuevo: true, seVe: d?.puede_ver_clave })
   }
   const cambiarCodigo = async () => {
     if (c.codigo_recoleccion && !(await preguntar({ titulo: '¿Cambiar su código?', texto: `${c.codigo_recoleccion} deja de servir en este momento, también en los estados de cuenta que ya recibió ${c.nombre}.`, si: 'Cambiarlo' }))) return
@@ -126,7 +127,7 @@ export default function Clientes() {
     avisar(r ? 'Código cambiado, falta mandárselo' : 'No se cambió. Intenta otra vez.', !r)
   }
 
-  const ficha = c && <Ficha key={c.id} c={c} d={d} error={fichas[c.id]?.error} fechas={resumen.fechas} onAbrir={t => abrir(t)} onReintentar={() => { setFichas(f => ({ ...f, [c.id]: null })); leer(c.id) }} />
+  const ficha = c && <Ficha key={c.id} c={c} d={d} error={fichas[c.id]?.error} fechas={resumen.fechas} claveN={claveN} onAbrir={t => abrir(t)} onReintentar={() => { setFichas(f => ({ ...f, [c.id]: null })); leer(c.id) }} />
   const comun = { c, ocupado, error: falla, onCerrar: cerrar }
   return (
     <main className="pv ct cj dm pd ec cte">
@@ -159,11 +160,11 @@ export default function Clientes() {
         </Ventana>
       )}
       {ventana?.t === 'nuevo' && <Nuevo clientes={todos} ocupado={ocupado} error={falla} onCrear={crear} onVer={i => { cerrar(); setTab('todos'); setQ(''); elegir(i) }} onCerrar={cerrar} />}
-      {ventana?.t === 'acceso' && <Acceso c={ventana.c} clave={ventana.clave} nuevo={ventana.nuevo} onCerrar={cerrar} />}
+      {ventana?.t === 'acceso' && <Acceso c={ventana.c} clave={ventana.clave} nuevo={ventana.nuevo} seVe={ventana.seVe} onCerrar={cerrar} />}
       {c && ventana?.t === 'datos' && <Datos {...comun} clientes={todos} onGuardar={async v => { if (await guardar(v)) { cerrar(); avisar('Datos guardados') } }} onAcceso={() => abrir('quitar')} />}
       {c && ventana?.t === 'quitar' && <QuitarAcceso {...comun} d={d} onConfirmar={async () => { const r = await guardar({ activo: !c.activo }); if (r) { cerrar(); avisar(r.activo ? 'Ya puede entrar otra vez' : 'Se le quitó el acceso') } }} />}
       {c && ventana?.t === 'codigo' && <Codigo {...comun} avisar={avisar} onCambiar={cambiarCodigo} />}
-      {c && ventana?.t === 'clave' && <Clave {...comun} onGuardar={async clave => { const r = await guardar({ password: clave }); if (r) abrir('acceso', { c: r, clave }) }} />}
+      {c && ventana?.t === 'clave' && <Clave {...comun} onGuardar={async clave => { const r = await guardar({ password: clave }); if (r) { setClaveN(n => n + 1); abrir('acceso', { c: r, clave, seVe: d?.puede_ver_clave }) } }} />}
       {c && ventana?.t === 'escribir' && <Escribir c={c} onCerrar={cerrar} />}
       {mensajes}
     </main>

@@ -50,6 +50,7 @@
 .cte-dat>svg { flex:none;color:#98391f }
 .cte-dat small { display:block;font-size:14px;font-weight:600;color:var(--pv-suave) }
 .cte-dat b { font-weight:700;overflow-wrap:anywhere }
+.cte-dat .pv-claro { flex:none }
 .cte-d2 { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px }
 .dm-tx.cte-msj { min-height:140px;padding:13px 15px;line-height:1.45;font-weight:500;resize:vertical }
 

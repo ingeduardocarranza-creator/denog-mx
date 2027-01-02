@@ -39,14 +39,14 @@ export function Nuevo({ clientes, ocupado, error, onCrear, onVer, onCerrar }) {
 }
 
 const Renglon = ({ icono: Icono, et, children }) => <div className="cte-dat"><Icono size={21} aria-hidden /><span className="dm-q"><small>{et}</small><b>{children}</b></span></div>
-// Después de darlo de alta o de cambiarle la contraseña: es la única vez que se ve.
-export function Acceso({ c, clave, nuevo, onCerrar }) {
+// Después de darlo de alta o de cambiarle la contraseña. Solo el dueño la puede volver a ver.
+export function Acceso({ c, clave, nuevo, seVe, onCerrar }) {
   const texto = (nuevo ? MENSAJE.bienvenida : MENSAJE.clave)(c, clave)
   return (
     <Caja titulo={nuevo ? 'Listo, ya es cliente' : 'Contraseña guardada'} onCerrar={onCerrar}>
       {nuevo && <div className="cte-cod"><div className="cte-qr"><Qr codigo={c.codigo_recoleccion} /></div><div><b className="nom">{c.nombre}</b><p className="cj-su">Código {c.codigo_recoleccion}</p></div></div>}
       <div><Renglon icono={CircleUserRound} et="Usuario">{c.usuario}</Renglon><Renglon icono={KeyRound} et="Contraseña">{clave}</Renglon></div>
-      <p className="cj-su">Mándasela ahora: después ya no se puede ver.</p>
+      <p className="cj-su">{seVe ? 'La puedes volver a ver en Sus datos.' : 'Mándasela ahora: después ya no se puede ver.'}</p>
       {!telefonoMal(c) && <Chat tel={c.telefono} texto={texto}>{nuevo ? 'Mandarle su bienvenida' : 'Mandársela por WhatsApp'}</Chat>}
       <button type="button" className="pv-claro dm-g" onClick={onCerrar}>Listo</button>
     </Caja>

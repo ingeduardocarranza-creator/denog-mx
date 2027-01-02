@@ -1,6 +1,6 @@
 'use client'
-import { useEffect, useRef } from 'react'
-import { Bookmark, CalendarDays, Check, ChevronRight, CircleUserRound, Clock, Heart, KeyRound, Lock, MapPin, MessageCircle, Pencil, Phone, PhoneOff, QrCode, Sparkles, Truck } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Bookmark, CalendarDays, Check, ChevronRight, CircleUserRound, Clock, Eye, EyeOff, Heart, KeyRound, Lock, MapPin, MessageCircle, Pencil, Phone, PhoneOff, QrCode, Sparkles, Truck } from 'lucide-react'
 import { pesos } from '@/app/components/caja/Piezas'
 import { Mini, Sello } from '@/app/components/domicilios/Partes'
 import { ULTIMAS, grupoDe, telefonoMal } from '@/lib/clientes/grupos'
@@ -77,7 +77,26 @@ function Compras({ c, fechas, puntual }) {
 
 const Dato = ({ icono: Icono, et, children }) => <div className="cte-dat"><Icono size={21} aria-hidden /><span className="dm-q"><small>{et}</small><b>{children}</b></span></div>
 
-export default function Ficha({ c, d, error, fechas, onAbrir, onReintentar }) {
+// Solo le sale al dueño. Se pide al tocar "Ver", nunca viene con la ficha.
+function Contrasena({ c, onCambiar }) {
+  const [v, setV] = useState(null)   // { clave } · { mal } · 'espera'
+  const ver = async () => {
+    setV('espera')
+    const r = await fetch(`/api/clientes/clave?id=${c.id}`).then(r => r.json()).catch(() => ({ mensaje: 'Sin conexión. Intenta otra vez.' }))
+    setV(r.ok ? { clave: r.clave } : { mal: r.mensaje })
+  }
+  const abierta = v && v !== 'espera' && !v.mal
+  return (
+    <div className="cte-dat">
+      <KeyRound size={21} aria-hidden />
+      <span className="dm-q" aria-live="polite"><small>Contraseña</small><b>{v?.mal || (!abierta ? '••••••••' : v.clave || 'No se guardó la que tiene')}</b>{abierta && !v.clave && <small>Ponle una nueva y esa sí la podrás ver.</small>}</span>
+      {abierta && !v.clave ? <button type="button" className="pv-claro" onClick={onCambiar}>Ponerle una</button>
+        : <button type="button" className="pv-claro" disabled={v === 'espera'} onClick={abierta ? () => setV(null) : ver}>{abierta ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}{abierta ? 'Ocultar' : 'Ver'}</button>}
+    </div>
+  )
+}
+
+export default function Ficha({ c, d, error, fechas, claveN, onAbrir, onReintentar }) {
   const mal = telefonoMal(c)
   return (
     <div className="pv-col cte-ficha">
@@ -105,6 +124,7 @@ export default function Ficha({ c, d, error, fechas, onAbrir, onReintentar }) {
               <Dato icono={Phone} et="WhatsApp">{verTelefono(c.telefono) || 'Falta'}</Dato>
               {c.celular_contacto && <Dato icono={Phone} et="Otro celular">{verTelefono(c.celular_contacto)}</Dato>}
               <Dato icono={CircleUserRound} et="Usuario para entrar">{c.usuario}</Dato>
+              {d?.puede_ver_clave && <Contrasena key={claveN} c={c} onCambiar={() => onAbrir('clave')} />}
               {d?.creado_en && <Dato icono={CalendarDays} et="Cliente desde">{mesDe(d.creado_en)}</Dato>}
               {d && (d.direcciones.length ? d.direcciones.map(x => <Dato key={x.id} icono={MapPin} et={x.alias || 'Dirección'}>{[x.direccion, x.colonia].filter(Boolean).join(', ')}</Dato>) : <Dato icono={MapPin} et="Dirección">No ha dado ninguna</Dato>)}
             </div>

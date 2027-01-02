@@ -121,7 +121,7 @@ export default function MenuLateral({ grupos, fijos, children }) {
     const relojes = [
       vigilar('domicilios', () => `/api/domicilios/listar?fecha=${new Date().toISOString().split('T')[0]}`, 300000,
         d => d.domicilios.filter(x => ['pendiente', 'confirmado', 'en_camino'].includes(x.estado)).length),
-      vigilar('mercadito', () => '/api/mercadito/pendientes', 300000, d => d.count),
+      vigilar('mercadito', () => '/api/mercadito/pendientes', 60000, d => d.count),
       vigilar('pendientes', () => '/api/pendientes/count', 120000, d => d.count),
       vigilar('gastos', () => '/api/gastos/count', 300000, d => d.count),
     ]

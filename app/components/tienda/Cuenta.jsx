@@ -63,7 +63,16 @@ export const PedidoPorConfirmar = ({ p }) => (
     <h3>Pedido {p.folio}<span className="est">Por confirmar</span></h3>
     <div className="lis">{(p.items || []).map((i, n) => <Renglon key={n} id={i.producto_id} foto={i.imagen_url} nombre={i.nombre} cantidad={i.cantidad} precio={(i.precio_unitario || 0) * (i.cantidad || 1)} />)}</div>
     <Pasos van={1} pasos={['Recibido', 'Confirmado', TERMINA[p.recibir] || 'Listo']} />
-    <p className="nota">Se suma a tu cuenta al confirmarlo.</p>
+    <p className="nota">Estamos revisando que esté en la tienda. Todavía no pagues: se suma a tu cuenta al confirmarlo.</p>
+  </section>
+)
+
+export const SinAlcanzar = ({ p }) => (
+  <section className="hoja">
+    <h3>{p.faltantes.length === 1 ? 'Ya no alcanzamos a apartarlo' : 'Ya no alcanzamos a apartarlos'}</h3>
+    <div className="lis">{p.faltantes.map((i, n) => <Renglon key={n} id={i.producto_id} foto={i.imagen_url} nombre={i.nombre} cantidad={i.cantidad} nota="No se te cobra" />)}</div>
+    <p className="nota">Se vendió antes en la tienda.{p.estado === 'cancelado' ? '' : ' Lo demás de tu pedido sí está apartado.'}</p>
+    <Link className="cla" href="/mercadito">Ver qué más hay</Link>
   </section>
 )
 

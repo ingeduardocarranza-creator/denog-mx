@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import MenuLateral from '../components/MenuLateral'
 import JarvisRegistro from '../components/JarvisRegistro'
+import AvisoEspera from '../components/mercadito/AvisoEspera'
 import { FIJOS_COLABORADOR, GRUPOS_COLABORADOR } from '../../lib/menuColaborador'
 import { useTema } from '../../lib/tema'
 
@@ -104,7 +105,7 @@ export default function AdminLayout({ children }) {
   // pantallas.
   return (
     <div className={clase} style={{ minHeight: '100vh' }}>
-      <MenuLateral fijos={esAdmin ? fijos : FIJOS_COLABORADOR} grupos={esAdmin ? grupos : GRUPOS_COLABORADOR}>{children}</MenuLateral>
+      <MenuLateral fijos={esAdmin ? fijos : FIJOS_COLABORADOR} grupos={esAdmin ? grupos : GRUPOS_COLABORADOR}>{esAdmin && <AvisoEspera />}{children}</MenuLateral>
       <JarvisRegistro />
     </div>
   )

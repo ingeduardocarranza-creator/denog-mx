@@ -6,6 +6,7 @@ import { supabaseConSesion } from '@/lib/auth/supabaseConSesion'
 import { enviarAvisoEnCamino } from '@/lib/whatsapp/enviarAvisosDomicilio'
 import { enviarTicketDeEntregaPorWhatsapp, enviarTicketPorWhatsapp } from '@/lib/whatsapp/enviarDocumentos'
 import { a10Digitos } from '@/lib/whatsapp/telefono'
+import { SIN_CONFIRMAR } from '@/lib/mercadito/reservas'
 import { MARCA_PAGO } from '@/lib/domicilios/cuentas'
 
 export const runtime = 'nodejs'
@@ -78,18 +79,15 @@ export async function POST(req) {
 
   // Cancel any linked Mercadito orders when domicilio is cancelled
   if (estado === 'cancelado') {
-    const { data: cancelados } = await supabase
-      .from('pedidos_mercadito')
-      .update({ estado: 'cancelado', motivo_cancelacion: 'Domicilio cancelado', stock_devuelto: true, actualizado_en: new Date().toISOString() })
-      .eq('domicilio_id', id)
-      .not('estado', 'in', '("cancelado","entregado")')
-      .select('items')
-    // Lo que tenían reservado regresa al catálogo, igual que al cancelar desde
-    // Pedidos del Mercadito. Antes se quedaba descontado para siempre.
-    for (const it of (cancelados || []).flatMap(p => p.items || [])) {
-      if (!it.producto_id || !it.cantidad) continue
-      await supabase.rpc('mercadito_restituir_stock', { p_producto_id: it.producto_id, p_cantidad: it.cantidad })
+    const { data: abiertos } = await supabase.from('pedidos_mercadito').select('id')
+      .eq('domicilio_id', id).in('estado', SIN_CONFIRMAR)
+    for (const p of abiertos || []) {
+      const { error: e } = await supabase.rpc('mercadito_cancelar', { p_id: p.id, p_motivo: 'Domicilio cancelado', p_por: sesion.id, p_nombre: sesion.nombre || null })
+      if (e) console.error('[domicilios/actualizar] mercadito', e.message)
     }
+    // Lo que ya estaba apartado sigue siendo suyo: queda libre para otro
+    // domicilio o para recogerlo en la tienda.
+    await supabase.from('apartados_tienda').update({ domicilio_id: null }).eq('domicilio_id', id).eq('estado', 'apartado')
   }
 
   // Insert payment into pagos so corte de caja picks it up

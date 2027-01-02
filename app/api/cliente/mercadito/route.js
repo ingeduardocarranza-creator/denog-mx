@@ -19,13 +19,13 @@ export async function GET(req) {
 
   const { data: pedidos, error } = await supabase
     .from('pedidos_mercadito')
-    .select('id, folio, items, estado, motivo_cancelacion, creado_en, actualizado_en, domicilio_id, historial')
+    .select('id, folio, items, faltantes, confirmado_en, estado, motivo_cancelacion, creado_en, actualizado_en, domicilio_id, historial')
     .eq('cliente_id', cliente_id)
     .order('creado_en', { ascending: false })
 
   if (error) return NextResponse.json({ ok: false, mensaje: error.message })
 
-  const idsProductos = [...new Set((pedidos || []).flatMap((p) => (p.items || []).map((it) => it.producto_id)).filter(Boolean))]
+  const idsProductos = [...new Set((pedidos || []).flatMap((p) => [...(p.items || []), ...(p.faltantes || [])].map((it) => it.producto_id)).filter(Boolean))]
   let imagenPorProducto = {}
   if (idsProductos.length > 0) {
     const { data: productos } = await supabase.from('productos_tienda').select('id, imagen_url').in('id', idsProductos)
@@ -45,7 +45,7 @@ export async function GET(req) {
     ...p,
     recibir: comoRecibe(historial),
     pagado: pagado[p.id] || 0,
-    items: (p.items || []).map((it) => ({ ...it, imagen_url: imagenPorProducto[it.producto_id] || null })),
+    ...Object.fromEntries(['items', 'faltantes'].map((k) => [k, (p[k] || []).map((it) => ({ ...it, imagen_url: imagenPorProducto[it.producto_id] || null }))])),
   }))
 
   return NextResponse.json({ ok: true, pedidos: pedidosConFoto })

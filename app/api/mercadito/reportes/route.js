@@ -50,7 +50,7 @@ export async function GET(req) {
     const enPeriodo = (pedidos || []).filter((p) => new Date(p.creado_en) >= desde)
     const enPeriodoAnterior = (pedidos || []).filter((p) => new Date(p.creado_en) >= desdeAnterior && new Date(p.creado_en) < desde)
 
-    const aprobadosOAgregados = enPeriodo.filter((p) => p.estado === 'aprobado' || p.estado === 'agregado')
+    const aprobadosOAgregados = enPeriodo.filter((p) => ['aprobado', 'agregado', 'apartado', 'entregado'].includes(p.estado))
     const cancelados = enPeriodo.filter((p) => p.estado === 'cancelado')
     const invitados = enPeriodo.filter((p) => !p.cliente_id)
 
@@ -66,7 +66,7 @@ export async function GET(req) {
     enPeriodo.forEach((p) => { if (p.anticipo_estado && desgloseAnticipo[p.anticipo_estado] !== undefined) desgloseAnticipo[p.anticipo_estado]++ })
 
     const gestionados = enPeriodo.filter((p) => (p.historial || []).length > 1)
-    const horasAtencion = gestionados.map((p) => (new Date(p.actualizado_en) - new Date(p.creado_en)) / 3_600_000)
+    const horasAtencion = gestionados.map((p) => (new Date(p.confirmado_en || p.actualizado_en) - new Date(p.creado_en)) / 3_600_000)
     const tiempoPromedioAtencionHoras = horasAtencion.length ? horasAtencion.reduce((a, b) => a + b, 0) / horasAtencion.length : 0
 
     const cantidadPorCategoria = {}

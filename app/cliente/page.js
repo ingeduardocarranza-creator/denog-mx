@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import { MessageCircle, Sparkles, Truck } from 'lucide-react'
 import Marco, { Cargando, useMarco } from '../components/tienda/Marco'
-import { PedidoPorConfirmar, SinConexion, TarjetaDomicilio, TarjetaEntrega, TarjetaPago, VentanasCuenta } from '../components/tienda/Cuenta'
+import { PedidoPorConfirmar, SinAlcanzar, SinConexion, TarjetaDomicilio, TarjetaEntrega, TarjetaPago, VentanasCuenta } from '../components/tienda/Cuenta'
 import { cuantos, Seccion, TarjetaProducto, VerMas } from '../components/tienda/Piezas'
 import { useCarrito } from '../components/tienda/useCarrito'
 import { useCuenta } from '../components/tienda/useCuenta'
@@ -46,6 +46,7 @@ function Inicio() {
             {cuenta.activos.map((d) => <TarjetaDomicilio key={d.id} d={d} cuenta={cuenta} onVer={setVer} />)}
             {cuenta.entregas.map((e) => <TarjetaEntrega key={e.k} e={e} onVer={setVer} />)}
             {cuenta.porConfirmar.map((p) => <PedidoPorConfirmar key={p.id} p={p} />)}
+            {cuenta.sinAlcanzar.map((p) => <SinAlcanzar key={p.id} p={p} />)}
             {!cuenta.entregas.length && !cuenta.activos.length && !cuenta.porConfirmar.length && <section className="hoja"><h3>No tienes entregas pendientes</h3><p className="nota">Cuando compres algo, aquí verás cómo va.</p></section>}
           </div>
         </div>

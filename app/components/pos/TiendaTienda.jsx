@@ -3,11 +3,12 @@
 import CamposRutaDomicilio from '../domicilios/CamposRutaDomicilio'
 import { useEffect, useMemo, useState } from 'react';
 import {
-  crearLineaCatalogo,
+  reservaQueChoca, sumarAlCarrito,
   crearLineaMonto,
   calcularLineaEfectiva,
   calcularTotalesCarrito,
 } from '../../../lib/pos/tiendaUtils';
+import { textoStock } from './Reservas';
 import Foto, { FotoGrande } from './ProductoFoto';
 import DescuentoForm from './DescuentoForm';
 import { ArrowLeft, Banknote, Minus, MoreVertical, Plus, Search, Tag, Truck, User } from 'lucide-react';
@@ -58,6 +59,7 @@ function BloqueComision({ esAdmin, quien, setQuien, ventaPropia, setVentaPropia,
 
 export default function TiendaTienda({
   productos,
+  onReserva,
   cart,
   setCart,
   descuentoVenta,
@@ -158,6 +160,7 @@ export default function TiendaTienda({
       cantidad: linea.cantidad,
       stockDisponible: linea.stockDisponible ?? null,
       origen: linea.origen,
+      ...(linea.cede ? { cede: true } : {}),
     }))
     const subtotal = lineas.reduce((s, { subtotal: st }) => s + st, 0)
     const costoEnvio = parseFloat(domForm.costo_envio) || 0
@@ -228,16 +231,11 @@ export default function TiendaTienda({
 
   const editLinea = cart.find((l) => l.id === editId) || null;
 
+  // Si la pieza ya la pidió alguien en línea, primero decide el cajero.
   const agregarProducto = (producto) => {
-    setCart((prev) => {
-      const existe = prev.find((l) => l.origen === 'catalogo' && l.productoId === producto.id);
-      if (existe) {
-        const tope = existe.stockDisponible;
-        if (tope != null && existe.cantidad + 1 > tope) return prev;
-        return prev.map((l) => (l === existe ? { ...l, cantidad: l.cantidad + 1 } : l));
-      }
-      return [...prev, crearLineaCatalogo(producto)];
-    });
+    const reserva = reservaQueChoca(producto, cart);
+    if (reserva && onReserva) onReserva({ reserva, producto, seguir: () => setCart((prev) => sumarAlCarrito(prev, producto, true)) });
+    else setCart((prev) => sumarAlCarrito(prev, producto));
   };
 
   const agregarMonto = () => {
@@ -383,7 +381,7 @@ export default function TiendaTienda({
                   <Foto imagenUrl={p.imagen_url} categoria={p.categoria} nombre={p.nombre} size={72} onAmpliar={setFotoGrande} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.25 }}>{p.nombre}</div>
-                    <div className="pv-suave" style={{ fontSize: 13, margin: '2px 0' }}>{p.categoria || 'Sin categoría'} · quedan {p.stock}</div>
+                    <div className="pv-suave" style={{ fontSize: 13, margin: '2px 0' }}>{p.categoria || 'Sin categoría'} · {textoStock(p) || `quedan ${p.stock}`}</div>
                     <div className="tabular-nums" style={{ fontSize: 17, fontWeight: 800 }}>${money(p.precio_venta)}</div>
                   </div>
                   <button type="button" className="pv-btn pv-mas" aria-label={`Agregar ${p.nombre}`} onClick={() => agregarProducto(p)}><Plus size={22} aria-hidden /></button>

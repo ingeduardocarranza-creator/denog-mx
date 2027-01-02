@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { createClient } from '@supabase/supabase-js'
-import { MessageCircle, Truck } from 'lucide-react'
+import { MessageCircle, Sparkles, Truck } from 'lucide-react'
 import Marco, { Cargando, useMarco } from '../components/tienda/Marco'
 import { PedidoPorConfirmar, SinConexion, TarjetaDomicilio, TarjetaEntrega, TarjetaPago, VentanasCuenta } from '../components/tienda/Cuenta'
 import { cuantos, Seccion, TarjetaProducto, VerMas } from '../components/tienda/Piezas'
@@ -75,7 +75,7 @@ function Nuevo({ nota }) {
   if (!l.length) return null
   const poner = (p) => (agregar(p) ? agregado(p) : avisar(`Solo hay ${cuantos(p.stock, 'pieza', 'piezas')}`))
   return (
-    <Seccion titulo="Recién llegado" nota={nota} mas={<VerMas href="/mercadito">Ver todo</VerMas>}>
+    <Seccion icono={Sparkles} titulo="Recién llegado" nota={nota} mas={<VerMas href="/mercadito">Ver todo</VerMas>}>
       <div className="chs">{categorias.map((c) => <Link key={c} className="ch" style={{ display: 'flex', alignItems: 'center' }} href={`/mercadito?categoria=${encodeURIComponent(c)}`}>{c}</Link>)}</div>
       <div className="riel">{l.map((p) => <TarjetaProducto key={p.id} producto={p} enCarrito={cantidadDe(p)} onAgregar={p.variantes ? null : poner} />)}</div>
       <Link className="cla" href="/mercadito" style={{ maxWidth: 360, margin: '6px auto 0' }}>Ver los {total} productos</Link>

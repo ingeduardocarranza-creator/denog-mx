@@ -361,3 +361,13 @@
 .cn .banco button{grid-column:1/-1;min-height:46px;border-radius:99px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:700;color:var(--ter2);background:#f8e6de;border:1px solid rgba(168,67,42,.18)}
 .cn .banco button.ya{color:#fff;background:#0b6e4f;border-color:transparent}
 .cn .banco small{grid-column:1/-1;font-size:14px;color:var(--ter2)}
+
+/* Títulos de sección: que no se pierdan entre las tarjetas. */
+.cn .titu{align-items:center;gap:16px}
+.cn .titu>div{flex:1;min-width:0}
+.cn .titu h2{font-size:36px;font-weight:800;letter-spacing:-.035em;line-height:1.08}
+.cn .titu p{font-size:17px;font-weight:500;color:#5d4e41;margin-top:4px}
+.cn .titu .ico{flex:none;width:58px;height:58px;border-radius:20px;display:grid;place-items:center;color:#fff;border:1px solid rgba(255,255,255,.45);background:radial-gradient(120% 90% at 50% -30%,rgba(255,255,255,.55),rgba(255,255,255,0) 62%),linear-gradient(180deg,#be5237,#92341b);box-shadow:inset 0 1.5px 1px rgba(255,255,255,.7),0 10px 22px rgba(143,50,25,.24)}
+.cn .titu .mas{flex:none;min-height:46px;padding:0 14px 0 20px;border-radius:99px;font-weight:700;color:var(--ter2);background:radial-gradient(120% 90% at 50% -25%,#fff,rgba(255,255,255,.25) 65%),linear-gradient(180deg,#fffdfa,#f9ece0);border:1px solid #fff;box-shadow:inset 0 1.5px 1px #fff,0 0 0 1px rgba(120,80,50,.1),0 8px 20px rgba(120,80,50,.12)}
+@media(max-width:760px){.cn .titu{gap:12px}.cn .titu h2{font-size:28px}.cn .titu p{font-size:15px}.cn .titu .ico{width:48px;height:48px;border-radius:16px}.cn .titu .mas{padding:0 10px 0 15px;min-height:44px}}
+@media(max-width:760px){.cn .titu:has(.mas){gap:10px}.cn .titu:has(.mas) h2{font-size:24px}.cn .titu:has(.mas) p{font-size:14px}.cn .titu:has(.mas) .ico{width:44px;height:44px}}

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { createClient } from '@supabase/supabase-js'
-import { Check, ChevronRight, Minus, Package, Plus, Ruler, Share2, Star, Store, Truck } from 'lucide-react'
+import { Check, ChevronRight, Heart, Minus, Package, Plus, Ruler, Share2, Star, Store, Truck } from 'lucide-react'
 import Marco, { useMarco } from '../../../components/tienda/Marco'
 import { dinero, Foto, Imagen, quedan, Seccion, TarjetaProducto } from '../../../components/tienda/Piezas'
 import { useCarrito } from '../../../components/tienda/useCarrito'
@@ -142,12 +142,12 @@ function Detalle({ producto, variantes, sel, setSelId, resenas, relacionados }) 
         </div>
       </div>
       {relacionados.length > 0 && (
-        <Seccion titulo="También te puede gustar"><div className="riel">{relacionados.map((p) => (
+        <Seccion icono={Heart} titulo="También te puede gustar"><div className="riel">{relacionados.map((p) => (
           <TarjetaProducto key={p.id} producto={p} enCarrito={cantidadDe(p)} onAgregar={p.variantes ? null : (x) => (agregar(x) ? agregado(x) : avisar(`Solo hay ${x.stock} en la tienda`))} />
         ))}</div></Seccion>
       )}
       {resenas.length > 0 && (
-        <Seccion titulo="Opiniones"><div className="lis">{resenas.map((r, i) => <div key={i}><span className="q"><b>{r.clientes?.nombre?.split(' ')[0] || 'Cliente'}</b>{r.comentario}</span><span className="m">{r.estrellas} de 5</span></div>)}</div></Seccion>
+        <Seccion icono={Star} titulo="Opiniones"><div className="lis">{resenas.map((r, i) => <div key={i}><span className="q"><b>{r.clientes?.nombre?.split(' ')[0] || 'Cliente'}</b>{r.comentario}</span><span className="m">{r.estrellas} de 5</span></div>)}</div></Seccion>
       )}
     </>
   )

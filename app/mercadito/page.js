@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@supabase/supabase-js'
-import { MessageCircle, Search, Store, Truck, Wallet, Package } from 'lucide-react'
+import { Gift, LayoutGrid, MessageCircle, Package, Search, Sparkles, Store, Truck, Wallet } from 'lucide-react'
 import Marco, { useMarco } from '../components/tienda/Marco'
 import Portadas from '../components/tienda/Portadas'
 import { cuantos, Imagen, Seccion, TarjetaProducto } from '../components/tienda/Piezas'
@@ -105,13 +105,13 @@ function Tienda() {
     <>
       {busqueda}
       <Portadas productos={lindos} onBuscar={buscar} />
-      <Seccion titulo="Explora">
+      <Seccion icono={LayoutGrid} titulo="Explora">
         <div className="cats">{categorias.slice(0, 6).map(({ nombre, foto }) => {
           const f = foto && fotoDe(foto.id, foto.imagen_url)
           return <button key={nombre} type="button" className="cat" onClick={() => elegir(nombre)}><span style={f?.tono ? { '--t': f.tono } : { '--t': '#efe5d8', position: 'relative' }}>{f ? <Imagen foto={f} /> : <span className="sinf"><Package size={36} strokeWidth={1.3} /></span>}</span>{nombre}</button>
         })}</div>
       </Seccion>
-      {lindos.length > 0 && <Seccion titulo="Recién llegado" nota="Ya está en la tienda"><div className="riel">{lindos.slice(0, 10).map(tarjeta)}</div></Seccion>}
+      {lindos.length > 0 && <Seccion icono={Sparkles} titulo="Recién llegado" nota="Ya está en la tienda"><div className="riel">{lindos.slice(0, 10).map(tarjeta)}</div></Seccion>}
       {bbw.length > 3 && (
         <section className="rep">
           <div><h2>Bath & Body Works</h2><p>Body mist, cremas y antibacteriales.</p><button type="button" className="mas" onClick={() => buscar('bath & body')}>Ver la marca</button></div>
@@ -119,13 +119,13 @@ function Tienda() {
         </section>
       )}
       <a className="grupo-wa" href={LINK_GRUPO_WHATSAPP} target="_blank" rel="noopener noreferrer"><MessageCircle size={34} strokeWidth={1.7} /><span><b>Únete al grupo de WhatsApp</b>Ahí publicamos las ventas en línea.</span><em>Unirme</em></a>
-      {regalos.length > 3 && <Seccion titulo="Para regalar" nota="Todo de $300 o menos"><div className="riel">{regalos.slice(0, 10).map(tarjeta)}</div></Seccion>}
+      {regalos.length > 3 && <Seccion icono={Gift} titulo="Para regalar" nota="Todo de $300 o menos"><div className="riel">{regalos.slice(0, 10).map(tarjeta)}</div></Seccion>}
       <div className="ofr">
         <div><Wallet size={26} /><span><b>No pagas al pedir</b>Primero confirmamos que esté.</span></div>
         <div><Store size={26} /><span><b>Recoge en la tienda</b>Solo o junto con tu entrega.</span></div>
         <div><Truck size={26} /><span><b>A domicilio</b>Desde $50, el día que elijas.</span></div>
       </div>
-      <Seccion titulo="Todo el Mercadito" nota={cuantos(todos.length, 'producto', 'productos')}>{fichas}{rejilla}</Seccion>
+      <Seccion icono={Store} titulo="Todo el Mercadito" nota={cuantos(todos.length, 'producto', 'productos')}>{fichas}{rejilla}</Seccion>
     </>
   )
 }

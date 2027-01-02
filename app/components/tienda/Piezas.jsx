@@ -49,6 +49,7 @@ export function Mini({ id, url, cantidad = 1, onClick, nombre = '' }) {
 export function TarjetaProducto({ producto: p, enCarrito = 0, onAgregar, href }) {
   const { marca, nombre } = presentar(p.nombre)
   const stock = Number(p.stock) || 0
+  const [toco, setToco] = useState(false) // el número solo brinca si lo tocó, no al abrir la página
   const cuerpo = (
     <>
       <Foto producto={p} />
@@ -61,8 +62,8 @@ export function TarjetaProducto({ producto: p, enCarrito = 0, onAgregar, href })
     <article className="pro">
       {href === null ? <button type="button" onClick={() => onAgregar(p)}>{cuerpo}</button> : <Link href={href || `/mercadito/producto/${p.id}`} prefetch={false}>{cuerpo}</Link>}
       {onAgregar && (
-        <button type="button" className={`agr ${enCarrito ? 'ya' : ''}`} onClick={() => onAgregar(p)} aria-label={`Agregar ${nombre} al carrito`}>
-          {enCarrito || <Plus size={22} strokeWidth={2} />}
+        <button type="button" className={`agr ${enCarrito ? 'ya' : ''}`} onClick={() => { setToco(true); onAgregar(p) }} aria-label={`Agregar ${nombre} al carrito`}>
+          {enCarrito ? <span key={enCarrito} className={toco ? 'brinca' : undefined}>{enCarrito}</span> : <Plus size={22} strokeWidth={2} />}
         </button>
       )}
     </article>

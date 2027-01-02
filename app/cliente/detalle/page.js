@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { LogOut } from 'lucide-react'
 import Marco, { Cargando } from '../../components/tienda/Marco'
 import { Apartados, PedidoPorConfirmar, Recibiste, SinConexion, TarjetaDomicilio, TarjetaEntrega, TarjetaPago, useAncla, VentanasCuenta } from '../../components/tienda/Cuenta'
+import { LLAVE_SALDO } from '../../components/tienda/Saldo'
 import { useCuenta } from '../../components/tienda/useCuenta'
 
 export default function MiCuenta() {
@@ -21,6 +22,7 @@ function Cuenta() {
   const salir = async () => {
     await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {})
     localStorage.removeItem('cliente')
+    localStorage.removeItem(LLAVE_SALDO)
     router.push('/')
   }
   const cerrar = <button type="button" className="cla" onClick={salir}><LogOut size={19} />Cerrar sesión</button>

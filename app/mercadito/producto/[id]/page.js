@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { createClient } from '@supabase/supabase-js'
-import { ChevronRight, Minus, Package, Plus, Ruler, Share2, Star, Store, Truck } from 'lucide-react'
+import { Check, ChevronRight, Minus, Package, Plus, Ruler, Share2, Star, Store, Truck } from 'lucide-react'
 import Marco, { useMarco } from '../../../components/tienda/Marco'
 import { dinero, Foto, Imagen, quedan, Seccion, TarjetaProducto } from '../../../components/tienda/Piezas'
 import { useCarrito } from '../../../components/tienda/useCarrito'
@@ -78,11 +78,17 @@ function Ficha({ id }) {
 
 // Agregar, y si ya está en el carrito, más o menos piezas y ver el carrito.
 function Boton({ sel }) {
-  const { avisar, abrirCarrito } = useMarco()
+  const { abrirCarrito } = useMarco()
   const { agregar, cantidadDe } = useCarrito()
+  const [recien, setRecien] = useState(false) // acaba de tocar Agregar
+  useEffect(() => {
+    if (!recien) return
+    const t = setTimeout(() => setRecien(false), 1200)
+    return () => clearTimeout(t)
+  }, [recien])
   const n = cantidadDe({ id: sel.id })
   const stock = Number(sel.stock) || 0
-  if (!n) return <button type="button" className="btn" onClick={() => { if (agregar(sel)) avisar('Agregado a tu carrito') }}>Agregar al carrito</button>
+  if (!n) return <button type="button" className="btn" onClick={() => { if (agregar(sel)) setRecien(true) }}>Agregar al carrito</button>
   return (
     <div className="gde">
       <span className="cua">
@@ -90,13 +96,13 @@ function Boton({ sel }) {
         <b>{n}</b>
         <button type="button" disabled={n >= stock} onClick={() => agregar(sel)} aria-label="Agregar una pieza"><Plus size={20} /></button>
       </span>
-      <button type="button" className="btn" onClick={abrirCarrito}>Ver carrito</button>
+      <button type="button" className={`btn cambia ${recien ? 'recien' : ''}`} onClick={abrirCarrito}><span aria-hidden={recien}>Ver carrito</span><span role="status">{recien && <><Check size={20} strokeWidth={2.6} />Agregado</>}</span></button>
     </div>
   )
 }
 
 function Detalle({ producto, variantes, sel, setSelId, resenas, relacionados }) {
-  const { avisar, abrirCarrito } = useMarco()
+  const { avisar, agregado } = useMarco()
   const { agregar, cantidadDe } = useCarrito()
   const principal = sel.imagen_url || producto.imagen_url
   const [foto, setFoto] = useState(principal)
@@ -137,7 +143,7 @@ function Detalle({ producto, variantes, sel, setSelId, resenas, relacionados }) 
       </div>
       {relacionados.length > 0 && (
         <Seccion titulo="También te puede gustar"><div className="riel">{relacionados.map((p) => (
-          <TarjetaProducto key={p.id} producto={p} enCarrito={cantidadDe(p)} onAgregar={p.variantes ? null : (x) => (agregar(x) ? avisar('Agregado', { texto: 'Ver carrito', al: abrirCarrito }) : avisar(`Solo hay ${x.stock} en la tienda`))} />
+          <TarjetaProducto key={p.id} producto={p} enCarrito={cantidadDe(p)} onAgregar={p.variantes ? null : (x) => (agregar(x) ? agregado(x) : avisar(`Solo hay ${x.stock} en la tienda`))} />
         ))}</div></Seccion>
       )}
       {resenas.length > 0 && (

@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, House, ShoppingBag, Truck, Wallet } from 'lucide-react'
 import { volverSeguro } from '../../../lib/mercadito/navegacion'
-import { Ventana } from './Piezas'
+import { cuantos, dinero, Mini, Ventana } from './Piezas'
 import { useCarrito } from './useCarrito'
 import Carrito from './Carrito'
 import Entrar from './Entrar'
@@ -18,7 +18,7 @@ const TABS = [
 ]
 
 const Ctx = createContext(null)
-// { cliente, avisar(texto, accion?), abrirCarrito(), pedirEntrar(ruta) }
+// { cliente, avisar(texto), agregado(producto), abrirCarrito(), pedirEntrar(ruta) }
 export const useMarco = () => useContext(Ctx)
 
 export function useCliente() {
@@ -38,16 +38,19 @@ export function useCliente() {
 export default function Marco({ tab, titulo = '', inicio = false, ficha = false, pie = null, children }) {
   const router = useRouter()
   const cliente = useCliente()
-  const { totalArticulos } = useCarrito()
+  const { totalArticulos, total } = useCarrito()
   const [ventana, setVentana] = useState(null) // 'carrito' | { ruta }
   const [aviso, setAviso] = useState(null)
   const reloj = useRef(null)
 
-  const avisar = useCallback((texto, accion) => {
+  const mostrar = useCallback((a, dura) => {
     clearTimeout(reloj.current)
-    setAviso({ texto, accion })
-    reloj.current = setTimeout(() => setAviso(null), accion ? 3600 : 2400)
+    setAviso(a)
+    reloj.current = setTimeout(() => setAviso(null), dura)
   }, [])
+  const avisar = useCallback((texto) => mostrar({ texto }, 2400), [mostrar])
+  // Barrita de abajo con lo que acaba de agregar. Si ya está a la vista solo cambia.
+  const agregado = useCallback((producto) => mostrar({ producto }, 4500), [mostrar])
   useEffect(() => () => clearTimeout(reloj.current), [])
   const abrirCarrito = useCallback(() => { setAviso(null); setVentana('carrito') }, [])
   const pedirEntrar = useCallback((ruta) => setVentana({ ruta }), [])
@@ -64,12 +67,12 @@ export default function Marco({ tab, titulo = '', inicio = false, ficha = false,
   const alTocar = (e, ruta) => { if (cliente === null && ruta.startsWith('/cliente/')) { e.preventDefault(); pedirEntrar(ruta) } }
   const carrito = (clase = '') => (
     <button type="button" className={`red ${clase}`} onClick={abrirCarrito} aria-label={`Tu carrito, ${totalArticulos} artículos`}>
-      <ShoppingBag size={22} strokeWidth={1.8} />{totalArticulos > 0 && <span className="glb">{totalArticulos}</span>}
+      <ShoppingBag size={22} strokeWidth={1.8} />{totalArticulos > 0 && <span key={totalArticulos} className={`glb ${aviso?.producto ? 'brinca' : ''}`}>{totalArticulos}</span>}
     </button>
   )
 
   return (
-    <Ctx.Provider value={{ cliente, avisar, abrirCarrito, pedirEntrar }}>
+    <Ctx.Provider value={{ cliente, avisar, agregado, abrirCarrito, pedirEntrar }}>
       <div className="cn cn-fondo">
         <main className={`pag ${ficha ? 'una' : ''}`}>
           <header className={`cab ${inicio ? 'ini' : ''}`}>
@@ -94,9 +97,12 @@ export default function Marco({ tab, titulo = '', inicio = false, ficha = false,
             <Entrar onEntro={() => { const r = ventana.ruta; setVentana(null); router.push(r) }} />
           </Ventana>
         )}
-        {aviso && (
-          <div className={`tost ${aviso.accion ? '' : 'simple'}`} role="status">{aviso.texto}
-            {aviso.accion && <button type="button" onClick={() => { setAviso(null); aviso.accion.al() }}>{aviso.accion.texto}</button>}
+        {aviso?.texto && <div className="tost" role="status">{aviso.texto}</div>}
+        {aviso?.producto && totalArticulos > 0 && (
+          <div className="llevas" role="status">
+            <Mini id={aviso.producto.id} url={aviso.producto.imagen_url} />
+            <span className="q"><b>{cuantos(totalArticulos, 'artículo', 'artículos')}</b>{dinero(total)}</span>
+            <button type="button" onClick={abrirCarrito}>Ver carrito</button>
           </div>
         )}
       </div>

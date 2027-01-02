@@ -30,11 +30,7 @@ export default function HistorialCompras() {
 
     fetch(`/api/cliente/pedidos?cliente_id=${c.id}`)
       .then(r => r.json())
-      .then(d => { if (d.ok) setPedidos(d.pedidos); setCargando(false) })
-
-    fetch(`/api/anticipos?cliente_id=${c.id}`)
-      .then(r => r.json())
-      .then(d => { if (d.ok) setPagos(d.anticipos || []) })
+      .then(d => { if (d.ok) { setPedidos(d.pedidos); setPagos(d.pagos || []) } setCargando(false) })
 
     fetch(`/api/cliente/mercadito?cliente_id=${c.id}`)
       .then(r => r.json())
@@ -88,7 +84,7 @@ export default function HistorialCompras() {
         folio: p.folio,
         fecha: (p.actualizado_en || p.creado_en || '').slice(0, 10),
         total,
-        items: (p.items || []).map(it => ({ nombre: it.nombre, cantidad: it.cantidad, precio: it.precio_unitario, fragil: it.apartado_fragil, foto: it.imagen_url || null })),
+        items: (p.items || []).map(it => ({ nombre: it.nombre, cantidad: it.cantidad, precio: (it.precio_unitario || 0) * (it.cantidad || 1), fragil: it.apartado_fragil, foto: it.imagen_url || null })),
       }
     })
 
@@ -152,7 +148,7 @@ export default function HistorialCompras() {
                       <div style={{ borderTop: '1.5px solid rgba(0,0,0,0.06)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 5 }}>
                         {h.tipo === 'encargo' && h.pagado > 0 && (
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                            <div style={{ color: 'rgba(42,33,24,0.6)', fontSize: 12.5 }}>Anticipo pagado</div>
+                            <div style={{ color: 'rgba(42,33,24,0.6)', fontSize: 12.5 }}>Pagaste</div>
                             <div style={{ color: '#2e7d4f', fontSize: 13, fontWeight: 700 }}>{money(h.pagado)}</div>
                           </div>
                         )}

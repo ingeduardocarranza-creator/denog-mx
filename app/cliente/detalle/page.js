@@ -5,6 +5,8 @@ import TarjetaCliente from '../../components/cliente/TarjetaCliente'
 import LineaProducto from '../../components/cliente/LineaProducto'
 import FechaEntrega from '../../components/cliente/FechaEntrega'
 import AvisosSinLlegar from '../../components/cliente/AvisosSinLlegar'
+import PedidosPorConfirmar from '../../components/cliente/PedidosPorConfirmar'
+import { sumaArticulos, pagadoDeEntrega, faltaDeEntrega, saldoMercadito, saldoApartados, CONFIRMADOS, POR_CONFIRMAR } from '../../../lib/cliente/cuenta'
 import BotonCarrito from '../../components/mercadito/BotonCarrito'
 
 const money = (n) => `$${Math.round(n || 0).toLocaleString('es-MX')}`
@@ -20,7 +22,7 @@ const badgeFragil = (
 export default function DetalleCuenta() {
   const [cargando, setCargando] = useState(true)
   const [pedidos, setPedidos] = useState([])
-  const [domicilios, setDomicilios] = useState([])
+  const [apartados, setApartados] = useState([])
   const [sinLlegar, setSinLlegar] = useState([])
   const [pagos, setPagos] = useState([])
   const [pedidosMercadito, setPedidosMercadito] = useState([])
@@ -43,13 +45,9 @@ export default function DetalleCuenta() {
     fetch(`/api/cliente/pedidos?cliente_id=${c.id}`)
       .then(r => r.json())
       .then(d => {
-        if (d.ok) { setPedidos(d.pedidos); setDomicilios(d.domicilios || []); setSinLlegar(d.sin_llegar || []) }
+        if (d.ok) { setPedidos(d.pedidos); setSinLlegar(d.sin_llegar || []); setPagos(d.pagos || []); setApartados(d.apartados || []) }
         setCargando(false)
       })
-
-    fetch(`/api/anticipos?cliente_id=${c.id}`)
-      .then(r => r.json())
-      .then(d => { if (d.ok) setPagos(d.anticipos || []) })
 
     fetch(`/api/cliente/mercadito?cliente_id=${c.id}`)
       .then(r => r.json())
@@ -62,13 +60,6 @@ export default function DetalleCuenta() {
     acc[fecha].items.push(p)
     return acc
   }, {})
-
-  const getTotalPagado = (entrega_id) => pagos.filter(a => a.entrega_id === entrega_id).reduce((s, a) => s + (a.monto || 0), 0)
-  const getDomicilioEntrega = (entrega_id) => {
-    const d = domicilios.find(d => d.entrega_ids?.includes(entrega_id))
-    if (!d) return null
-    return d.entrega_ids?.[0] === entrega_id ? d : null
-  }
 
   const entregasPendientes = Object.entries(porEntrega)
     .filter(([, { items }]) => !items.every(p => p.estado?.toLowerCase() === 'entregado'))
@@ -99,10 +90,12 @@ export default function DetalleCuenta() {
     return { label: 'En camino', bg: 'rgba(193,85,58,0.1)', color: '#a3432b' }
   }
 
-  const mercaditoDebido = pedidosMercadito.filter(p => ['aprobado', 'agregado'].includes(p.estado))
-  const totalMercaditoPedido = (p) => (p.items || []).reduce((s, it) => s + (Number(it.precio_unitario) || 0) * (Number(it.cantidad) || 0), 0)
+  const mercaditoDebido = pedidosMercadito.filter(p => CONFIRMADOS.includes(p.estado))
+  const porConfirmar = pedidosMercadito.filter(p => POR_CONFIRMAR.includes(p.estado))
   const itemsMercadito = mercaditoDebido.flatMap(p => p.items || [])
-  const totalMercadito = mercaditoDebido.reduce((s, p) => s + totalMercaditoPedido(p), 0)
+  const pagadoMercadito = mercaditoDebido.reduce((s, p) => s + (p.pagado || 0), 0)
+  const totalMercadito = mercaditoDebido.reduce((s, p) => s + saldoMercadito(p), 0)
+  const totalApartados = saldoApartados(apartados)
 
   let totalEncargoPendiente = 0
 
@@ -127,20 +120,19 @@ export default function DetalleCuenta() {
           <BotonCarrito />
         </div>
 
-        {tarjetas.length === 0 && itemsMercadito.length === 0 && (
+        {tarjetas.length === 0 && itemsMercadito.length === 0 && porConfirmar.length === 0 && apartados.length === 0 && (
           <div style={{ ...cristal, borderRadius: 24, padding: 40, textAlign: 'center', color: 'rgba(42,33,24,0.5)', fontSize: 14 }}>
             No tienes saldos pendientes. 🎉
           </div>
         )}
 
+        <PedidosPorConfirmar pedidos={porConfirmar} />
+
         {tarjetas.length > 0 && <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 17, marginBottom: 12, fontFamily: 'var(--font-baloo2)' }}>📦 Tus pedidos de EE. UU.</div>}
         {tarjetas.map((entrega) => {
-          const subtotalItems = entrega.items.reduce((s, p) => s + (p.precio_venta || 0), 0)
-          const domicilio = getDomicilioEntrega(entrega.entrega_id)
-          const costoEnvio = domicilio?.costo_envio || 0
-          const subtotal = subtotalItems + costoEnvio
-          const pagado = getTotalPagado(entrega.entrega_id)
-          const saldoPendiente = Math.max(0, subtotal - pagado)
+          const subtotal = sumaArticulos(entrega.items)
+          const pagado = pagadoDeEntrega(pagos, entrega.entrega_id)
+          const saldoPendiente = faltaDeEntrega(entrega.items, pagos, entrega.entrega_id)
           totalEncargoPendiente += saldoPendiente
           const pill = estadoPill(entrega)
           const hayFragil = entrega.items.some(p => p.apartado_fragil)
@@ -157,12 +149,6 @@ export default function DetalleCuenta() {
                     <LineaProducto key={p.id} foto={p.imagen_url_firmada || p.imagen_url} descripcion={p.descripcion} cantidad={p.cantidad} precio={p.precio_venta} fragil={p.apartado_fragil}
                       onFoto={() => setFotoModal({ url: p.imagen_url_firmada || p.imagen_url, descripcion: p.descripcion })} tamFoto={56} />
                   ))}
-                  {costoEnvio > 0 && (
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <div style={{ color: '#2a2118', fontSize: 14.5 }}>Envío y servicio</div>
-                      <div style={{ color: '#2a2118', fontSize: 14.5, fontWeight: 700 }}>{money(costoEnvio)}</div>
-                    </div>
-                  )}
                 </div>
                 <div style={{ borderTop: '1.5px solid rgba(0,0,0,0.08)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 6, marginBottom: hayFragil ? 10 : 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -171,7 +157,7 @@ export default function DetalleCuenta() {
                   </div>
                   {pagado > 0 && (
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <div style={{ color: 'rgba(42,33,24,0.65)', fontSize: 13.5 }}>Anticipo pagado</div>
+                      <div style={{ color: 'rgba(42,33,24,0.65)', fontSize: 13.5 }}>Ya pagaste</div>
                       <div style={{ color: '#2e7d4f', fontSize: 14.5, fontWeight: 700 }}>{money(pagado)}</div>
                     </div>
                   )}
@@ -201,7 +187,7 @@ export default function DetalleCuenta() {
                 ))}
               </div>
               <div style={{ borderTop: '1.5px solid rgba(0,0,0,0.08)', paddingTop: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: itemsMercadito.some(it => it.apartado_fragil) ? 10 : 0 }}>
-                <div style={{ color: '#2a2118', fontSize: 15, fontWeight: 700 }}>Total Mercadito</div>
+                <div style={{ color: '#2a2118', fontSize: 15, fontWeight: 700 }}>{pagadoMercadito > 0 ? `Falta por pagar (ya diste ${money(pagadoMercadito)})` : 'Total Mercadito'}</div>
                 <div style={{ color: '#2a2118', fontSize: 18, fontWeight: 800 }}>{money(totalMercadito)}</div>
               </div>
               {itemsMercadito.some(it => it.apartado_fragil) && (
@@ -211,7 +197,22 @@ export default function DetalleCuenta() {
           </>
         )}
 
-        {(entregasPendientes.length > 0 || itemsMercadito.length > 0) && (
+        {apartados.length > 0 && (
+          <>
+            <div style={{ color: '#2a2118', fontWeight: 700, fontSize: 16, marginBottom: 12 }}>🏷️ Tus apartados en la tienda</div>
+            <div style={{ ...cristal, borderRadius: 16, padding: '16px 18px', marginBottom: 16 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 14 }}>
+                {apartados.map(a => <LineaProducto key={a.id} foto={a.imagen_url} descripcion={a.nombre} cantidad={a.cantidad} precio={a.total} tamFoto={44} />)}
+              </div>
+              <div style={{ borderTop: '1.5px solid rgba(0,0,0,0.08)', paddingTop: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ color: '#2a2118', fontSize: 15, fontWeight: 700 }}>Falta por pagar</div>
+                <div style={{ color: '#2a2118', fontSize: 18, fontWeight: 800 }}>{money(totalApartados)}</div>
+              </div>
+            </div>
+          </>
+        )}
+
+        {(entregasPendientes.length > 0 || itemsMercadito.length > 0 || apartados.length > 0) && (
           <div style={{ background: 'linear-gradient(135deg,#c1553a,#a3432b)', borderRadius: 24, padding: '20px 22px', boxShadow: '0 18px 40px rgba(193,85,58,0.35)' }}>
             <div style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13, fontWeight: 600, marginBottom: 10 }}>Resumen — todo lo que debes hoy</div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
@@ -222,9 +223,15 @@ export default function DetalleCuenta() {
               <div style={{ color: 'rgba(255,255,255,0.85)', fontSize: 14 }}>+ Tu Mercadito</div>
               <div style={{ color: '#fff', fontSize: 14, fontWeight: 700 }}>{money(totalMercadito)}</div>
             </div>
+            {apartados.length > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                <div style={{ color: 'rgba(255,255,255,0.85)', fontSize: 14 }}>+ Tus apartados</div>
+                <div style={{ color: '#fff', fontSize: 14, fontWeight: 700 }}>{money(totalApartados)}</div>
+              </div>
+            )}
             <div style={{ borderTop: '1.5px solid rgba(255,255,255,0.2)', paddingTop: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ color: '#fff', fontSize: 16, fontWeight: 700 }}>Total a pagar</div>
-              <div style={{ color: '#fff', fontSize: 24, fontWeight: 800 }}>{money(totalEncargoPendiente + totalMercadito)}</div>
+              <div style={{ color: '#fff', fontSize: 24, fontWeight: 800 }}>{money(totalEncargoPendiente + totalMercadito + totalApartados)}</div>
             </div>
             <div style={{ color: 'rgba(255,255,255,0.6)', fontSize: 12, marginTop: 10, lineHeight: 1.5 }}>El encargo se cobra cuando llegue tu entrega; el Mercadito ya está listo para recoger en tienda.</div>
           </div>

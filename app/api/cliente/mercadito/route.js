@@ -18,7 +18,8 @@ export async function GET(req) {
 
   const { data: pedidos, error } = await supabase
     .from('pedidos_mercadito')
-    .select('*')
+    // Sin las notas internas ni el historial del equipo.
+    .select('id, folio, items, estado, motivo_cancelacion, creado_en, actualizado_en, domicilio_id')
     .eq('cliente_id', cliente_id)
     .order('creado_en', { ascending: false })
 
@@ -31,8 +32,17 @@ export async function GET(req) {
     imagenPorProducto = Object.fromEntries((productos || []).map((p) => [p.id, p.imagen_url]))
   }
 
+  // Lo que ya abonó a cada pedido: sin esto su anticipo no se descontaba.
+  const pagado = {}
+  if ((pedidos || []).length > 0) {
+    const { data: pagos } = await supabase.from('pagos').select('pedido_mercadito_id, monto')
+      .in('pedido_mercadito_id', pedidos.map((p) => p.id))
+    for (const g of pagos || []) pagado[g.pedido_mercadito_id] = (pagado[g.pedido_mercadito_id] || 0) + (Number(g.monto) || 0)
+  }
+
   const pedidosConFoto = (pedidos || []).map((p) => ({
     ...p,
+    pagado: pagado[p.id] || 0,
     items: (p.items || []).map((it) => ({ ...it, imagen_url: imagenPorProducto[it.producto_id] || null })),
   }))
 

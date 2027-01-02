@@ -8,6 +8,7 @@ import FormDireccion from '../../components/cliente/FormDireccion'
 import CalendarioEntrega from '../../components/cliente/CalendarioEntrega'
 import TotalDomicilio from '../../components/cliente/TotalDomicilio'
 import { horariosDelDia } from '../../../lib/domicilios/horarios'
+import { faltaDeEntrega } from '../../../lib/cliente/cuenta'
 import BotonCarrito from '../../components/mercadito/BotonCarrito'
 
 const supabase = createClient(
@@ -96,15 +97,16 @@ export default function Domicilio() {
     Promise.all([
       fetch(`/api/cliente/pedidos?cliente_id=${c.id}`).then(r => r.json()),
       fetch(`/api/domicilios/listar?cliente_id=${c.id}`).then(r => r.json()),
-      fetch(`/api/anticipos?cliente_id=${c.id}`).then(r => r.json()),
       fetch(`/api/clientes/direcciones?cliente_id=${c.id}`).then(r => r.json()),
-    ]).then(([dPedidos, dDomicilios, dAnticipos, dDirs]) => {
+    ]).then(([dPedidos, dDomicilios, dDirs]) => {
       if (dPedidos.ok) {
         const hoy = new Date(); hoy.setHours(0, 0, 0, 0)
         const atrasados = dPedidos.pedidos.filter(p => {
           if (p.estado?.toLowerCase() === 'entregado') return false
           const fecha = p.entregas?.fecha_entrega
           if (!fecha) return false
+          // Ya está en la tienda, aunque sea el mismo día de la entrega.
+          if (p.entregas.estado === 'en_tienda') return true
           return new Date(fecha + 'T12:00:00') < hoy
         })
         const entregasUnicas = Object.values(
@@ -117,10 +119,12 @@ export default function Domicilio() {
             return acc
           }, {})
         ).sort((a, b) => new Date(a.fecha) - new Date(b.fecha))
+        // Lo que ya se llevó de esa entrega también cuenta: sus pagos lo cubren.
+        entregasUnicas.forEach(e => { e.todos = dPedidos.pedidos.filter(p => p.entrega_id === e.entrega_id) })
         setEntregasDisponibles(entregasUnicas)
       }
       if (dDomicilios.ok) setHistorial(dDomicilios.domicilios)
-      if (dAnticipos.ok) setPagos(dAnticipos.anticipos || [])
+      if (dPedidos.ok) setPagos(dPedidos.pagos || [])
       if (dDirs.ok) {
         const dirs = dDirs.direcciones || []
         setDirecciones(dirs)
@@ -132,8 +136,7 @@ export default function Domicilio() {
   }, [])
 
   const getPorPagarEntrega = (entrega) => {
-    const totalPagado = pagos.filter(a => a.entrega_id === entrega.entrega_id).reduce((s, a) => s + (a.monto || 0), 0)
-    return Math.max(0, entrega.total - totalPagado)
+    return Math.min(entrega.total, faltaDeEntrega(entrega.todos, pagos, entrega.entrega_id))
   }
 
   const formatearFecha = (fecha) => {
@@ -282,7 +285,8 @@ export default function Domicilio() {
 
   const fotoDe = (p) => p.imagen_url_firmada || p.imagen_url || null
   const detallePedido = (entrega) => {
-    const pagado = pagos.filter(a => a.entrega_id === entrega.entrega_id).reduce((s, a) => s + (a.monto || 0), 0)
+    // Solo la parte de sus abonos que toca a lo que va en este domicilio.
+    const pagado = entrega.total - getPorPagarEntrega(entrega)
     return (
       <div onClick={(e) => e.stopPropagation()} style={{ marginTop: 12, background: 'rgba(255,255,255,0.7)', border: '1px solid #fff', borderRadius: 16, padding: 14, boxShadow: 'inset 0 1px 3px rgba(120,80,50,0.08)' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -292,7 +296,7 @@ export default function Domicilio() {
         </div>
         <div style={{ borderTop: '1px solid rgba(120,80,50,0.15)', marginTop: 12, paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 4 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: 'rgba(42,33,24,0.65)' }}><span>Total del pedido</span><span>{money(entrega.total)}</span></div>
-          {pagado > 0 && <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: '#2e7d4f' }}><span>Anticipo pagado</span><span>−{money(pagado)}</span></div>}
+          {pagado > 0 && <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: '#2e7d4f' }}><span>Ya pagaste</span><span>−{money(pagado)}</span></div>}
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, fontWeight: 800, color: '#c1553a' }}><span>Saldo pendiente</span><span>{money(getPorPagarEntrega(entrega))}</span></div>
         </div>
       </div>

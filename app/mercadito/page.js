@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
 import ProductoCard from '../components/mercadito/ProductoCard';
 import { agruparPublicaciones } from '../../lib/mercadito/variantes';
+import { COLUMNAS_PUBLICAS } from '../../lib/mercadito/columnas';
 import TarjetaCliente from '../components/cliente/TarjetaCliente';
 import { IconHouse, IconCart } from '../components/mercadito/HeaderIcons';
 import MenuUsuario from '../components/mercadito/MenuUsuario';
@@ -51,7 +52,7 @@ export default function MercaditoCatalogo() {
     (async () => {
       const { data } = await supabase
         .from('productos_tienda')
-        .select('*')
+        .select(COLUMNAS_PUBLICAS)
         .eq('activo', true)
         .eq('mostrar_en_mercadito', true)
         .gt('stock', 0) // sin stock no se muestra; al reponer vuelve solo

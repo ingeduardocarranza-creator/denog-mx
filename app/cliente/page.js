@@ -8,6 +8,7 @@ import FechaEntrega from '../components/cliente/FechaEntrega'
 import AvisosSinLlegar from '../components/cliente/AvisosSinLlegar'
 import Seguimiento from '../seguimiento/[token]/Seguimiento'
 import PerritoRincon from '../components/cliente/PerritoRincon'
+import { faltaDeEntrega, saldoMercadito, saldoApartados, CONFIRMADOS, POR_CONFIRMAR } from '../../lib/cliente/cuenta'
 import SeccionMercadito from '../components/cliente/SeccionMercadito'
 import BotonCarrito from '../components/mercadito/BotonCarrito'
 import { emojiPara } from '../../lib/mercadito/categorias'
@@ -28,10 +29,10 @@ export default function ClienteInicio() {
   const [cliente, setCliente] = useState(null)
   const [cargando, setCargando] = useState(true)
   const [pedidos, setPedidos] = useState([])
-  const [domicilios, setDomicilios] = useState([])
   const [demoMapa] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('demo_mapa'))
   const [sinLlegar, setSinLlegar] = useState([])
   const [pagos, setPagos] = useState([])
+  const [apartados, setApartados] = useState([])
   const [pedidosMercadito, setPedidosMercadito] = useState([])
   const [productosDestacados, setProductosDestacados] = useState([])
   const [categoriasMercadito, setCategoriasMercadito] = useState([])
@@ -52,15 +53,12 @@ export default function ClienteInicio() {
       .then(d => {
         if (d.ok) {
           setPedidos(d.pedidos)
-          setDomicilios(d.domicilios || [])
           setSinLlegar(d.sin_llegar || [])
+          setPagos(d.pagos || [])
+          setApartados(d.apartados || [])
         }
         setCargando(false)
       })
-
-    fetch(`/api/anticipos?cliente_id=${c.id}`)
-      .then(r => r.json())
-      .then(d => { if (d.ok) setPagos(d.anticipos || []) })
 
     fetch(`/api/cliente/mercadito?cliente_id=${c.id}`)
       .then(r => r.json())
@@ -110,14 +108,6 @@ export default function ClienteInicio() {
     return acc
   }, {})
 
-  const getAnticiposEntrega = (entrega_id) => pagos.filter(a => a.entrega_id === entrega_id && a.tipo?.toLowerCase() === 'anticipo')
-  const getTotalPagado = (entrega_id) => pagos.filter(a => a.entrega_id === entrega_id).reduce((s, a) => s + (a.monto || 0), 0)
-  const getDomicilioEntrega = (entrega_id) => {
-    const d = domicilios.find(d => d.entrega_ids?.includes(entrega_id))
-    if (!d) return null
-    return d.entrega_ids?.[0] === entrega_id ? d : null
-  }
-
   const entregasPendientes = Object.entries(porEntrega)
     .filter(([, { items }]) => !items.every(p => p.estado?.toLowerCase() === 'entregado'))
     .map(([fecha, info]) => ({ fecha, ...info }))
@@ -136,21 +126,15 @@ export default function ClienteInicio() {
     return Object.values(mapa).sort((a, b) => new Date(a.fecha) - new Date(b.fecha))
   })()
 
-  const getPorPagarEntrega = (entrega) => {
-    const domicilio = getDomicilioEntrega(entrega.entrega_id)
-    const costoEnvio = domicilio?.costo_envio || 0
-    const subtotal = entrega.items.reduce((s, p) => s + (p.precio_venta || 0), 0) + costoEnvio
-    return Math.max(0, subtotal - getTotalPagado(entrega.entrega_id))
-  }
+  const getPorPagarEntrega = (entrega) => faltaDeEntrega(entrega.items, pagos, entrega.entrega_id)
 
   const totalEncargoPendiente = entregasPendientes.reduce((s, e) => s + getPorPagarEntrega(e), 0)
 
   // ---- Mercadito: pedidos ya confirmados/listos para recoger, aún no cobrados ----
-  const mercaditoDebido = pedidosMercadito.filter(p => ['aprobado', 'agregado'].includes(p.estado))
-  const totalMercaditoPedido = (p) => (p.items || []).reduce((s, it) => s + (Number(it.precio_unitario) || 0) * (Number(it.cantidad) || 0), 0)
-  const totalMercadito = mercaditoDebido.reduce((s, p) => s + totalMercaditoPedido(p), 0)
+  const totalMercadito = pedidosMercadito.filter(p => CONFIRMADOS.includes(p.estado)).reduce((s, p) => s + saldoMercadito(p), 0)
+  const porConfirmar = pedidosMercadito.filter(p => POR_CONFIRMAR.includes(p.estado)).length
 
-  const totalAPagar = totalEncargoPendiente + totalMercadito
+  const totalAPagar = totalEncargoPendiente + totalMercadito + saldoApartados(apartados)
 
 
   const formatearFecha = (fecha) => {
@@ -212,7 +196,9 @@ export default function ClienteInicio() {
               <div style={{ color: '#fff', fontSize: 34, fontWeight: 800, marginTop: 4, lineHeight: 1.1, ...fk }}>{money(totalAPagar)}</div>
               <div style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: 600, marginTop: 6 }}>
                 {tarjetas.length === 0 ? 'No tienes entregas pendientes' : `${tarjetas.length} ${tarjetas.length === 1 ? 'entrega' : 'entregas'} · detalle abajo`}
+                {apartados.length > 0 && ` · ${apartados.length} ${apartados.length === 1 ? 'apartado' : 'apartados'} en tienda`}
               </div>
+              {porConfirmar > 0 && <div style={{ color: '#fff', fontSize: 13, fontWeight: 700, marginTop: 4 }}>⏳ {porConfirmar} {porConfirmar === 1 ? 'pedido' : 'pedidos'} del Mercadito por confirmar</div>}
             </div>
             <button onClick={() => router.push('/cliente/detalle')} style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', border: 'none', borderRadius: 12, padding: '12px 16px', whiteSpace: 'nowrap', cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 6px 16px rgba(0,0,0,.14)' }}>
               <div style={{ color: '#a3432b', fontSize: 14, fontWeight: 700 }}>Ver mi cuenta</div>
@@ -334,9 +320,12 @@ export default function ClienteInicio() {
           const totalMerc = (dom.mercadito_detalle || []).reduce((s, mp) =>
             s + (mp.items || []).reduce((ss, it) => ss + (Number(it.precio_unitario)||0)*(Number(it.cantidad)||0), 0), 0)
           const totalProd = gruposEntrega.reduce((s, g) => s + g.total, 0)
-          const totalAnticipo = (dom.anticipos_detalle || []).reduce((s, a) => s + (a.monto || 0), 0)
+          // Todo lo abonado a cada entrega (no solo anticipos), sin pasar del total
+          // de esa entrega: lo que sobra en una no paga otra.
+          const totalAnticipo = gruposEntrega.reduce((s, g) => s + Math.min(g.total, Number(dom.pagado_por_entrega?.[g.entrega_id]) || 0), 0)
+          const totalApartados = (dom.apartados_detalle || []).reduce((s, a) => s + (Number(a.saldo) || 0), 0)
           const costoEnvio = dom.costo_envio || 0
-          const subtotal = totalProd + totalMerc
+          const subtotal = totalProd + totalMerc + totalApartados
           const total = subtotal + costoEnvio
           const porPagar = Math.max(0, total - totalAnticipo)
 
@@ -422,7 +411,7 @@ export default function ClienteInicio() {
                 )}
                 {totalAnticipo > 0 && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                    <div style={{ fontSize: 13, color: 'rgba(42,33,24,0.6)' }}>Anticipo pagado</div>
+                    <div style={{ fontSize: 13, color: 'rgba(42,33,24,0.6)' }}>Ya pagaste</div>
                     <div style={{ fontSize: 13, fontWeight: 600, color: '#2e7d4f' }}>− {money(totalAnticipo)}</div>
                   </div>
                 )}

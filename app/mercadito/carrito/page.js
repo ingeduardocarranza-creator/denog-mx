@@ -45,14 +45,21 @@ export default function CarritoMercadito() {
     if (actual.length === 0) { setCart([]); setStockPorProducto({}); setListo(true); return; }
 
     const ids = actual.map((l) => l.productoId);
-    const { data } = await supabase.from('productos_tienda').select('id, stock').in('id', ids);
+    const { data, error } = await supabase.from('productos_tienda').select('id, stock, precio_venta').eq('activo', true).eq('mostrar_en_mercadito', true).in('id', ids);
+    // Si falla el internet no se sabe qué hay: el carrito se queda como está
+    // (antes se vaciaba completo).
+    if (error) { setCart(actual); setListo(true); return; }
     const productosPorId = Object.fromEntries((data || []).map((p) => [p.id, p]));
 
     const { cart: ajustado, removidos } = sincronizarStock(actual, productosPorId);
-    if (removidos.length > 0 || ajustado.some((l, i) => l.cantidad !== actual[i]?.cantidad)) {
+    const antes = Object.fromEntries(actual.map((l) => [l.productoId, l]));
+    const otroPrecio = ajustado.filter((l) => l.precioUnitario !== antes[l.productoId].precioUnitario);
+    if (removidos.length > 0 || otroPrecio.length > 0 || ajustado.some((l) => l.cantidad !== antes[l.productoId].cantidad)) {
       guardarCarrito(ajustado);
       if (removidos.length > 0) {
         setAviso(`Actualizamos tu carrito: ${removidos.map((r) => r.nombre).join(', ')} ya no ${removidos.length === 1 ? 'tiene' : 'tienen'} stock y se quitó.`);
+      } else if (otroPrecio.length > 0) {
+        setAviso(`Cambió el precio de ${otroPrecio.map((l) => l.nombre).join(', ')}. Ya ves el precio de hoy.`);
       } else {
         setAviso('Ajustamos algunas cantidades a lo que hay disponible en stock.');
       }

@@ -29,13 +29,12 @@ export default function CheckoutMercadito() {
   const [listo, setListo] = useState(false);
   const [cliente, setCliente] = useState(null);
 
-  const [dispositivo, setDispositivo] = useState('movil');
   const [nombre, setNombre] = useState('');
   const [telefono, setTelefono] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [enviado, setEnviado] = useState(false);
   const [error, setError] = useState('');
-  const [waAbierto, setWaAbierto] = useState(false);
+  const [folio, setFolio] = useState('');
 
   const [loginUsuario, setLoginUsuario] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
@@ -50,7 +49,6 @@ export default function CheckoutMercadito() {
     const datos = localStorage.getItem('cliente');
     if (datos) { try { setCliente(JSON.parse(datos)); } catch {} }
 
-    setDispositivo(window.matchMedia('(max-width: 640px)').matches ? 'movil' : 'desktop');
     setListo(true);
   }, []);
 
@@ -58,11 +56,11 @@ export default function CheckoutMercadito() {
 
   const resumenTexto = () => {
     const lineas = cart.map((ci) => `• ${ci.cantidad}x ${ci.nombre} — $${money(ci.precioUnitario)}`).join('\n');
-    return `🛍️ *Pedido Mercadito Denog*\n\nCliente: ${nombre || '(sin nombre)'}\n\n${lineas}\n\nTotal: $${money(total)} MXN`;
+    return `🛍️ *Pedido ${folio || 'Mercadito'} Denog*\n\nCliente: ${cliente?.nombre || nombre}\n\n${lineas}\n\nTotal: $${money(total)} MXN`;
   };
 
-  const enviarInvitadoDesktop = async () => {
-    if (!nombre.trim() || !telefono.trim()) { setError('Escribe tu nombre y tu número de WhatsApp.'); return; }
+  const enviarInvitado = async () => {
+    if (!nombre.trim() || telefono.replace(/\D/g, '').length < 10) { setError('Escribe tu nombre y tu WhatsApp a 10 dígitos.'); return; }
     setEnviando(true);
     setError('');
     try {
@@ -77,6 +75,7 @@ export default function CheckoutMercadito() {
       const datos = await res.json();
       if (!datos.ok) throw new Error(datos.mensaje || 'No se pudo enviar tu pedido.');
       vaciarCarrito();
+      setFolio(datos.pedido?.folio || '');
       setEnviado(true);
     } catch (err) {
       setError(err.message);
@@ -98,8 +97,11 @@ export default function CheckoutMercadito() {
         }),
       });
       const datos = await res.json();
+      // Sesión vencida: se le pide entrar otra vez sin perder su carrito.
+      if (datos.sesion === false) { localStorage.removeItem('cliente'); setCliente(null); }
       if (!datos.ok) throw new Error(datos.mensaje || 'No se pudo enviar tu pedido.');
       vaciarCarrito();
+      setFolio(datos.pedido?.folio || '');
       setEnviado(true);
     } catch (err) {
       setError(err.message);
@@ -157,12 +159,14 @@ export default function CheckoutMercadito() {
           <div style={{ ...tarjeta, textAlign: 'center', padding: '36px 20px' }}>
             <div style={{ fontSize: 54 }}>🎉</div>
             <div style={{ ...titulo, fontSize: 24, marginBottom: 6 }}>¡Pedido recibido!</div>
+            {folio && <div style={{ color: '#a3432b', fontWeight: 800, fontSize: 15, marginBottom: 8 }}>{folio}</div>}
             <div style={{ color: 'rgba(42,33,24,0.65)', fontSize: 14, lineHeight: 1.6, marginBottom: 22 }}>
               {clienteLogueado
-                ? 'Se agregó a tu próxima entrega. Lo verás en tu Estado de Cuenta.'
+                ? 'Ya lo ves en tu cuenta como “Por confirmar”. Se suma a tu saldo cuando revisemos que está en la tienda.'
                 : 'Denog recibió tu pedido y te contactará por WhatsApp para confirmar.'}
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <a href={waLink} target="_blank" rel="noreferrer" style={botonVerde}>💬 Avisar a Denog por WhatsApp</a>
               {clienteLogueado && <button type="button" onClick={() => router.push('/cliente/detalle')} style={cta}>Ver mi cuenta</button>}
               <button type="button" onClick={() => router.push('/mercadito')} style={{ ...cta, background: 'rgba(255,255,255,0.9)', color: '#a3432b', boxShadow: '0 6px 16px rgba(120,80,50,0.12)', border: '1px solid #fff' }}>Seguir comprando</button>
             </div>
@@ -189,9 +193,9 @@ export default function CheckoutMercadito() {
             {cliente ? (
               <div style={tarjeta}>
                 <div style={titulo}>👋 Hola, {cliente.nombre}</div>
-                <div style={{ color: 'rgba(42,33,24,0.6)', fontSize: 13, marginBottom: 14 }}>Tu pedido se suma a tu próxima entrega y lo ves en tu Estado de Cuenta.</div>
+                <div style={{ color: 'rgba(42,33,24,0.6)', fontSize: 13, marginBottom: 14 }}>Lo verás en tu cuenta de inmediato. No pagas nada ahora.</div>
                 <button type="button" disabled={enviando} onClick={agregarAProximaEntrega} style={{ ...cta, opacity: enviando ? 0.7 : 1 }}>
-                  {enviando ? 'Enviando…' : '📦 Agregar a mi próxima entrega'}
+                  {enviando ? 'Enviando…' : '📦 Agregar a mi cuenta'}
                 </button>
               </div>
             ) : (
@@ -199,27 +203,10 @@ export default function CheckoutMercadito() {
                 <div style={tarjeta}>
                   <div style={titulo}>📝 Tus datos</div>
                   <input type="text" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Tu nombre" style={inputStyle} />
-                  {dispositivo === 'movil' ? (
-                    <>
-                      {nombre.trim() ? (
-                        <a href={waLink} target="_blank" rel="noreferrer" onClick={() => setWaAbierto(true)} style={botonVerde}>💬 Enviar pedido por WhatsApp</a>
-                      ) : (
-                        <div style={{ ...botonVerde, opacity: 0.45, cursor: 'not-allowed' }}>💬 Enviar pedido por WhatsApp</div>
-                      )}
-                      {waAbierto && (
-                        <button type="button" onClick={() => { vaciarCarrito(); setEnviado(true); }} style={{ ...cta, marginTop: 10, background: 'rgba(255,255,255,0.9)', color: '#a3432b', border: '1px solid #fff', boxShadow: '0 6px 16px rgba(120,80,50,0.12)' }}>
-                          ✅ Ya envié mi pedido
-                        </button>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <input type="text" value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="Tu número de WhatsApp" style={inputStyle} />
-                      <button type="button" disabled={enviando} onClick={enviarInvitadoDesktop} style={{ ...botonVerde, opacity: enviando ? 0.7 : 1 }}>
-                        {enviando ? 'Enviando…' : '📨 Enviar pedido'}
-                      </button>
-                    </>
-                  )}
+                  <input type="tel" inputMode="tel" autoComplete="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="Tu número de WhatsApp" style={inputStyle} />
+                  <button type="button" disabled={enviando} onClick={enviarInvitado} style={{ ...botonVerde, opacity: enviando ? 0.7 : 1 }}>
+                    {enviando ? 'Enviando…' : '📨 Enviar pedido'}
+                  </button>
                 </div>
 
                 <div style={tarjeta}>

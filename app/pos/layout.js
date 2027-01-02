@@ -1,6 +1,6 @@
 'use client'
 import { useTema } from '../../lib/tema'
-import JarvisBurbuja from '../components/JarvisBurbuja'
+import JarvisRegistro from '../components/JarvisRegistro'
 
 // Las pantallas del colaborador (/pos/*) se habían quedado fuera del tema
 // claro: ninguna llamaba a useTema(), así que <html> nunca recibía la clase y
@@ -11,7 +11,7 @@ export default function PosLayout({ children }) {
   return (
     <div className={clase}>
       {children}
-      <JarvisBurbuja />
+      <JarvisRegistro />
     </div>
   )
 }

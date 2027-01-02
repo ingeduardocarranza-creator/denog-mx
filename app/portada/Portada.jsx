@@ -5,6 +5,7 @@
 // La sesión, el login y el Mercadito son los mismos de siempre; solo cambió
 // cómo se ve y se recorre.
 import '../components/tienda/tienda.css'
+import { MessageCircle, Sparkles } from 'lucide-react'
 import { TarjetaProducto } from '../components/tienda/Piezas'
 import { fotoDe } from '../../lib/mercadito/estudio'
 import { useState, useEffect, useRef } from 'react'
@@ -272,7 +273,7 @@ export default function Portada() {
             <div className="mh">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img className="dog" data-dog="senalar" alt="Chapo señala los productos" width="150" height="141" />
-              <div><h2>Mercadito</h2><p>Ya está en Hermosillo, llévatelo hoy</p></div>
+              <div><h2>Mercadito</h2><p>Para tu próxima entrega o para llevártelo hoy</p></div>
               <a className="btn" href="/mercadito" onClick={irAMercadito}>Ver todo</a>
             </div>
             {categorias.length > 0 && (
@@ -281,6 +282,9 @@ export default function Portada() {
               ))}</div>
             )}
             <div className="mg" id="grid">{productosMercadito.map((p, k) => <div key={p.id} className="cae" style={{ '--k': k }}><TarjetaProducto producto={p} /></div>)}</div>
+            {productosMercadito.length > 0 && (
+              <div className="mp"><span><MessageCircle size={20} />Pide por WhatsApp o desde tu cuenta</span><span><Sparkles size={20} />Productos nuevos cada semana</span></div>
+            )}
           </div></div>
         </section>
 

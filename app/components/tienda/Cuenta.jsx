@@ -17,8 +17,7 @@ export function TarjetaPago({ cuenta, onVer }) {
   const t = hoy > 0 ? 'Para pagar hoy' : luego > 0 ? 'Al llegar tu entrega' : 'Todo pagado'
   return (
     <section className="tar">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <div className="ar"><span>{t}</span><img src="/logo-menu.webp" alt="" /></div>
+      <div className="ar">{t}</div>
       <div className="num">{dinero(hoy || luego)}</div>
       <div className="par" style={codigo ? undefined : { gridTemplateColumns: '1fr' }}>
         <button type="button" className="cl" onClick={() => onVer({ v: 'pagar' })}>Cómo pagar</button>

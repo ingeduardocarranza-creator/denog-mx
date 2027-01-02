@@ -78,11 +78,18 @@ export async function POST(req) {
 
   // Cancel any linked Mercadito orders when domicilio is cancelled
   if (estado === 'cancelado') {
-    await supabase
+    const { data: cancelados } = await supabase
       .from('pedidos_mercadito')
-      .update({ estado: 'cancelado', motivo_cancelacion: 'Domicilio cancelado' })
+      .update({ estado: 'cancelado', motivo_cancelacion: 'Domicilio cancelado', stock_devuelto: true, actualizado_en: new Date().toISOString() })
       .eq('domicilio_id', id)
       .not('estado', 'in', '("cancelado","entregado")')
+      .select('items')
+    // Lo que tenían reservado regresa al catálogo, igual que al cancelar desde
+    // Pedidos del Mercadito. Antes se quedaba descontado para siempre.
+    for (const it of (cancelados || []).flatMap(p => p.items || [])) {
+      if (!it.producto_id || !it.cantidad) continue
+      await supabase.rpc('mercadito_restituir_stock', { p_producto_id: it.producto_id, p_cantidad: it.cantidad })
+    }
   }
 
   // Insert payment into pagos so corte de caja picks it up

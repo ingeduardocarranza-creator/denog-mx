@@ -1,4 +1,4 @@
-// Motor de animaciones de la portada: rasgadura de la tarjeta (escena 1),
+// Motor de animaciones de la portada: Chapo saluda (escena 1),
 // pantalla rota (escena 4) y paso por secciones con scroll apilado.
 // No toca datos ni sesión: eso lo hace Portada.jsx.
 export function iniciarPortada() {
@@ -8,10 +8,10 @@ export function iniciarPortada() {
   function $(id) { return document.getElementById(id) }
   if (!$('s1') || !$('login')) return { goTo() {}, relayout() {}, destroy() {} }
 
-  var DOGS={senalar:B+'senalar.webp'};
-  var JANIM=B+'jalar.webp',EANIM=B+'estampar.webp';
+  var DOGS={senalar:B+'senala-una.webp'};
+  var EANIM=B+'estampar.webp';
   // Una por una y en el orden en que se ven, para que la primera no compita por la red.
-  var cola=[JANIM,DOGS.senalar,EANIM];
+  var cola=[DOGS.senalar,EANIM];
   (function sigue(){
     var u=cola.shift();if(!u||dead)return;
     var i=new Image();i.onerror=sigue;
@@ -26,174 +26,34 @@ export function iniciarPortada() {
   function mk(tag,attrs,parent){var e=document.createElementNS(NS,tag);for(var k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e}
   function f1(n){return n.toFixed(1)}
 
-  /* ===================== ESCENA 1: la esquina que arranca el perrito ===================== */
-  var Tear=(function(){
-    var wrap=$('cardwrap'),card=$('login'),svg=$('tear'),btn=$('dogpull'),pd1=$('pd1');
-    var MAINEND=5.25,FIST=[[0.5135, 0.3817], [0.5171, 0.3829], [0.5402, 0.4152], [0.5726, 0.4388], [0.6375, 0.4511], [0.7124, 0.4689], [0.7859, 0.4867], [0.8393, 0.4734], [0.8811, 0.4689], [0.8897, 0.4759], [0.8876, 0.4772], [0.8832, 0.477], [0.8796, 0.4769], [0.8782, 0.4764], [0.8775, 0.4761], [0.8775, 0.4759], [0.8775, 0.476], [0.8775, 0.4758], [0.8775, 0.4759], [0.8775, 0.476], [0.8768, 0.4763], [0.8746, 0.4762], [0.8681, 0.476], [0.8551, 0.475], [0.8386, 0.4735], [0.8162, 0.4702], [0.7917, 0.4671], [0.7723, 0.4588], [0.7571, 0.4514], [0.7449, 0.4443], [0.7391, 0.4388], [0.7362, 0.4332], [0.7319, 0.4332], [0.7297, 0.4332], [0.7283, 0.4333], [0.7268, 0.4334], [0.7261, 0.4337], [0.7261, 0.4337], [0.7261, 0.4337], [0.7261, 0.4335], [0.7268, 0.4333], [0.7276, 0.433], [0.7283, 0.4328], [0.729, 0.4326], [0.7297, 0.4324], [0.7297, 0.4324], [0.7283, 0.4333], [0.7261, 0.4346], [0.724, 0.4362], [0.7204, 0.4371], [0.716, 0.438], [0.7124, 0.4378], [0.7088, 0.4373], [0.7074, 0.4369], [0.7074, 0.4377], [0.7067, 0.438], [0.7067, 0.4382], [0.7081, 0.438], [0.7074, 0.438], [0.7059, 0.4378], [0.7052, 0.4386], [0.7059, 0.4383], [0.7067, 0.4382], [0.7067, 0.438], [0.7059, 0.4382], [0.7067, 0.4373], [0.7059, 0.4377], [0.7059, 0.4376], [0.7059, 0.4376], [0.7067, 0.4373], [0.7059, 0.4381], [0.7059, 0.4382], [0.7059, 0.4386], [0.7067, 0.4383], [0.7074, 0.4376], [0.7088, 0.4366], [0.7095, 0.4365], [0.7103, 0.4375], [0.747, 0.4392], [0.7845, 0.441], [0.822, 0.4425], [0.8595, 0.4439], [0.8955, 0.4444], [0.8955, 0.4444], [0.8955, 0.4444], [0.8955, 0.4444], [0.8955, 0.4444], [0.8955, 0.4444], [0.8955, 0.4444], [0.8955, 0.4444], [0.8955, 0.4444], [0.8955, 0.4444], [0.8955, 0.4444], [0.8955, 0.4444], [0.8955, 0.4444], [0.8955, 0.4444]],FX=.735,FY=.435,TR=4.0;
-    var G=null,raf=0,timer=0,fin=0,running=false,torn=false,lastEnd=0,t0=0,parts=[],lastSpawn=0,gen=0;
-    var E={};
-    function R(){return Math.random()}
-
-    function build(torn_){
-      svg.innerHTML='';var s2=$('tear2');s2.innerHTML='';
-      var W=card.offsetWidth,H=card.offsetHeight;
-      if(!W)return;
-      var L1=Math.min(124,W*.31),L2=Math.min(52,L1*.42);
-      var A=[W-L1,0],B=[W,L2],C=[W,0];
-      var n=26,J=[],dx=B[0]-A[0],dy=B[1]-A[1],len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len;
-      for(var k=0;k<=n+1;k++){
-        var t=k/(n+1),o=0,tg=0;
-        if(k>0&&k<n+1){o=(R()-.5)*4.6+(R()<.16?(R()-.5)*9:0);tg=(R()-.5)*3}
-        J.push([A[0]+dx*t+nx*o+dx/len*tg,A[1]+dy*t+ny*o+dy/len*tg]);
-      }
-      var outer=[[W,L2*.72],[W,L2*.4],[W,L2*.14],C,[W-L1*.16,0],[W-L1*.4,0],[W-L1*.65,0],[W-L1*.88,0]];
-      function sq(P){var s=((P[0]-A[0])*dx+(P[1]-A[1])*dy)/(len*len),q=Math.abs((P[0]-A[0])*dy-(P[1]-A[1])*dx)/len;return [s,q]}
-      var qmax=sq(C)[1];
-      var oi=outer.map(function(P){return sq(P)[1]/qmax});
-      // recorte de la tarjeta: borde rasgado permanente (la solapa lo tapa mientras está en reposo)
-      var pts=['0px 0px'];
-      J.forEach(function(p){pts.push(f1(p[0])+'px '+f1(p[1])+'px')});
-      pts.push(W+'px '+H+'px','0px '+H+'px');
-      var cp='polygon('+pts.join(',')+')';
-      card.style.clipPath=cp;card.style.webkitClipPath=cp;
-      svg.setAttribute('width',W);svg.setAttribute('height',H);svg.setAttribute('viewBox','0 0 '+W+' '+H);
-      var defs=mk('defs',{},svg);
-      var g1=mk('linearGradient',{id:'fg1',gradientUnits:'userSpaceOnUse'},defs);
-      E.s1a=mk('stop',{offset:'0','stop-color':'#fff','stop-opacity':.84},g1);E.s1b=mk('stop',{offset:'1','stop-color':'#fff','stop-opacity':.84},g1);E.g1=g1;
-      var g2=mk('linearGradient',{id:'fg2',gradientUnits:'userSpaceOnUse'},defs);
-      E.s2a=mk('stop',{offset:'0','stop-color':'#8a5e3f','stop-opacity':0},g2);mk('stop',{offset:'.7','stop-color':'#8a5e3f','stop-opacity':0},g2);E.g2=g2;
-      E.rim=mk('path',{fill:'none',stroke:'#fff','stroke-width':2.2,'stroke-linecap':'round','stroke-linejoin':'round',opacity:0},svg);
-      E.cfib=mk('path',{fill:'none',stroke:'#fff','stroke-width':1.1,'stroke-linecap':'round',opacity:.9},svg);
-      E.flap=mk('g',{},svg);
-      E.fp=mk('path',{fill:'url(#fg1)',stroke:'rgba(120,85,60,.16)','stroke-width':.8,'stroke-linejoin':'round'},E.flap);
-      E.fs=mk('path',{fill:'url(#fg2)'},E.flap);
-      E.ff=mk('path',{fill:'none',stroke:'#fff','stroke-width':1.1,'stroke-linecap':'round'},E.flap);
-      E.parts=mk('g',{},svg);
-      s2.setAttribute('width',W);s2.setAttribute('height',H);s2.setAttribute('viewBox','0 0 '+W+' '+H);
-      var cp2=mk('clipPath',{id:'tipclip'},mk('defs',{},s2));E.tc=mk('circle',{r:16,cx:0,cy:0},cp2);
-      E.tg=mk('g',{'clip-path':'url(#tipclip)'},s2);E.tp=mk('path',{fill:'#fff','stroke':'rgba(120,85,60,.16)','stroke-width':.8},E.tg);
-      // fibras (precalculadas)
-      var cf=[],ff=[];
-      for(k=1;k<=n;k++){if(R()<.62){var a=Math.atan2(-nx,ny)*0+Math.atan2(-ny,-nx)+(R()-.5)*1.1;cf.push({k:k,a:a,l:2.5+R()*6})}
-        if(R()<.5){var a2=Math.atan2(ny,nx)+(R()-.5)*1.1;ff.push({k:k,a:a2,l:2+R()*5})}}
-      G={W:W,H:H,A:A,B:B,C:C,J:J,outer:outer,oi:oi,n:n,cf:cf,ff:ff,dx:dx,dy:dy,len:len,nx:nx,ny:ny};
-      pose(0,0,0,0,0);
-      E.flap.style.opacity=torn_?0:1;
-    }
-
-    function fist(t){
-      var br=btn.getBoundingClientRect(),cr=card.getBoundingClientRect(),k=FIST[clamp(Math.floor(Math.min(t,TR)*20),0,FIST.length-1)];
-      return [br.left+k[0]*br.width-cr.left+3,br.top+k[1]*br.height-cr.top-4];
-    }
-    function smooth(pts){ // curva suave por los puntos (cuadráticas por puntos medios)
-      var d='';
-      for(var i=0;i<pts.length-1;i++){
-        var m=[(pts[i][0]+pts[i+1][0])/2,(pts[i][1]+pts[i+1][1])/2];
-        d+=(i===0?' L'+f1(pts[0][0])+' '+f1(pts[0][1]):'')+' Q'+f1(pts[i][0])+' '+f1(pts[i][1])+' '+f1(m[0])+' '+f1(m[1]);
-      }
-      var l=pts[pts.length-1];return d+' L'+f1(l[0])+' '+f1(l[1]);
-    }
-    // t: tiempo, u: tirón, p: avance del desgarro, g: desprendido, fl: tiempo desde el desprendimiento
-    function pose(t,u,p,g,fl){
-      if(!G)return;
-      var F=fist(t),C=G.C,dX=F[0]-C[0],dY=F[1]-C[1],J=G.J,m=J.length;
-      var ue=u;
-      var sh=clamp((t-2.5)/1.3,0,1)*1.8,ox=Math.sin(t*37)*sh,oy=Math.cos(t*43)*sh;
-      function P(b,w){return [b[0]+dX*w+ox*w,b[1]+dY*w+oy*w]}
-      var tp=[],i;
-      for(i=0;i<m;i++){var s=i/(m-1),w=clamp((p-s)*5,0,1)*.16*ue;w=w*(1-g)+g;tp.push(P(J[i],w))}
-      var op=[];
-      for(i=0;i<G.outer.length;i++){var w2=(.18+.82*Math.pow(G.oi[i],1.15))*ue;w2=w2*(1-g)+g;op.push(P(G.outer[i],w2))}
-      // solapa
-      var d='M'+f1(tp[0][0])+' '+f1(tp[0][1]);
-      for(i=1;i<m;i++)d+=' L'+f1(tp[i][0])+' '+f1(tp[i][1]);
-      var chain=[tp[m-1]].concat(op).concat([tp[0]]);
-      d+=smooth(chain)+' Z';
-      E.fp.setAttribute('d',d);E.fs.setAttribute('d',d);E.tp.setAttribute('d',d);E.tc.setAttribute('cx',f1(F[0]+11));E.tc.setAttribute('cy',f1(F[1]-2));E.tg.style.opacity=(g>=1||ue<.5)?0:1;
-      var mid=tp[Math.floor(m/2)],tip=op[3];
-      E.g1.setAttribute('x1',f1(mid[0]));E.g1.setAttribute('y1',f1(mid[1]));E.g1.setAttribute('x2',f1(tip[0]));E.g1.setAttribute('y2',f1(tip[1]));
-      E.g2.setAttribute('x1',f1(mid[0]));E.g2.setAttribute('y1',f1(mid[1]));E.g2.setAttribute('x2',f1(tip[0]));E.g2.setAttribute('y2',f1(tip[1]));
-      E.s1b.setAttribute('stop-opacity',(.84+.14*ue).toFixed(3));
-      E.s2a.setAttribute('stop-opacity',(.24*ue*(1-g)).toFixed(3));
-      // fibras de la solapa
-      var fd='';
-      G.ff.forEach(function(f){var q=tp[f.k];fd+='M'+f1(q[0])+' '+f1(q[1])+'l'+f1(Math.cos(f.a)*f.l)+' '+f1(Math.sin(f.a)*f.l)});
-      E.ff.setAttribute('d',fd);E.ff.style.opacity=ue>.05||g?1:0;
-      // vuelo tras desprenderse
-      if(g>=1){
-        var tt=fl,x=190*tt,y=-300*tt+620*tt*tt,rot=-190*tt;
-        E.flap.setAttribute('transform','translate('+f1(x)+' '+f1(y)+') rotate('+f1(rot)+' '+f1(F[0])+' '+f1(F[1])+')');
-        E.flap.style.opacity=clamp(1-(tt-.45)/.55,0,1);
-      }else{E.flap.removeAttribute('transform');E.flap.style.opacity=1}
-      // borde de la tarjeta (descubierto conforme avanza el desgarro)
-      var kmax=Math.floor(p*(m-1)),rd='';
-      if(kmax>0){rd='M'+f1(J[0][0])+' '+f1(J[0][1]);for(i=1;i<=kmax;i++)rd+=' L'+f1(J[i][0])+' '+f1(J[i][1])}
-      E.rim.setAttribute('d',rd);E.rim.style.opacity=kmax>0?.95:0;
-      var cd='';
-      G.cf.forEach(function(f){if(f.k<=kmax-1){var q=J[f.k];cd+='M'+f1(q[0])+' '+f1(q[1])+'l'+f1(Math.cos(f.a)*f.l)+' '+f1(Math.sin(f.a)*f.l)}});
-      E.cfib.setAttribute('d',cd);
-    }
-    function spawn(k,n){
-      if(!G)return;
-      for(var i=0;i<n;i++){var q=G.J[clamp(k+Math.floor(R()*3)-1,0,G.J.length-1)];
-        parts.push({x:q[0],y:q[1],vx:-30+R()*110,vy:-30-R()*130,s:1.3+R()*2.4,r:R()*6,vr:(R()-.5)*8,b:performance.now()})}
-    }
-    function drawParts(now){
-      var h='';
-      parts=parts.filter(function(p){return now-p.b<1000});
-      parts.forEach(function(p){
-        var a=(now-p.b)/1000,x=p.x+p.vx*a,y=p.y+p.vy*a+420*a*a,o=clamp(1-a/1,0,1),r=p.r+p.vr*a,c=Math.cos(r)*p.s,s=Math.sin(r)*p.s;
-        h+='<polygon points="'+f1(x-c)+','+f1(y-s)+' '+f1(x+s)+','+f1(y-c)+' '+f1(x+c)+','+f1(y+s)+'" fill="#fff" stroke="rgba(120,90,70,.35)" stroke-width=".5" opacity="'+o.toFixed(2)+'"/>';
-      });
-      E.parts.innerHTML=h;
-    }
-    function prof(t){
-      var u,p;
-      u=ss((t-.7)/.4);
-      if(t<.9)p=0;else if(t<1.9)p=.38*ss((t-.9)/1);else if(t<2.15)p=.38;else if(t<3.2)p=.38+.36*ss((t-2.15)/1.05);else if(t<TR)p=.74+.26*ss((t-3.2)/.8);else p=1;
-      return [u,p];
-    }
-    function tick(now){
-      var t=(now-t0)/1000,pr=prof(t),g=clamp((t-TR)/.08,0,1),fl=Math.max(0,t-TR);
-      if(pr[1]-lastSpawn>.045&&t<TR){lastSpawn=pr[1];spawn(Math.floor(pr[1]*G.J.length),1)}
-      if(!tick.rip&&t>=TR){tick.rip=1;spawn(Math.floor(G.J.length*.5),16)}
-      pose(t,pr[0],pr[1],g,fl);drawParts(now);
-      if(t>=MAINEND){
-        if(!tick.walk){tick.walk=1;tick.D=btn.getBoundingClientRect().right+60}
-        var tau=(t-MAINEND)/2.6,x=tick.D*Math.pow(clamp(tau,0,1),1.7);
-        btn.style.transform='translateX('+(-x).toFixed(1)+'px)';
-        if(tau>=1){finish();return}
-      }
-      raf=requestAnimationFrame(tick);
-    }
-    function finish(){
-      cancelAnimationFrame(raf);running=false;torn=true;lastEnd=performance.now();
-      btn.classList.remove('act');btn.style.transform='';E.flap.style.opacity=0;E.parts.innerHTML='';
-      // el borde rasgado queda a la vista
-      pose(9,0,1,1,9);E.flap.style.opacity=0;
-    }
-    function run(){
-      running=true;E.flap.style.transition='none';tick.rip=0;tick.walk=0;btn.style.transform='';lastSpawn=0;parts=[];var my=++gen;
-      var started=false;
-      function go(){if(started||my!==gen)return;started=true;btn.classList.add('act');t0=performance.now();raf=requestAnimationFrame(tick)}
-      pd1.onload=function(){pd1.onload=null;go()};
-      pd1.src='';requestAnimationFrame(function(){pd1.src=JANIM});
-      fin=setTimeout(go,2500);
-    }
-    function go(){
-      if(reduce||!G)return;
-      var wasTorn=torn;
-      build(wasTorn);                       // nueva rasgadura cada vez
-      if(wasTorn){E.flap.style.transition='opacity .5s ease';requestAnimationFrame(function(){E.flap.style.opacity=1});torn=false;timer=setTimeout(run,650)}
-      else run();
+  /* ===================== ESCENA 1: Chapo llega, saluda y ahí se queda ===================== */
+  // Camina por la orilla de arriba de la tarjeta, se para, saluda una sola vez y
+  // queda quieto en ese lugar. No se repite al regresar a la sección.
+  var Saludo=(function(){
+    var caja=$('chapo'),im=$('chapoimg'),FIN=B+'saluda-fin.webp',LLEGA=950,DURA=7600;
+    var empezo=false,listo=false,url='',t1=0;
+    function fija(){
+      if(listo)return;listo=true;clearTimeout(t1);
+      im.onload=function(){if(url)URL.revokeObjectURL(url)};
+      im.src=FIN;caja.classList.add('va','ya');
     }
     return {
-      init:function(){build(false);LS('resize',function(){clearTimeout(Tear._rz);Tear._rz=setTimeout(function(){if(!running)build(torn)},200)});
-        var tryGo=function(){if(!running&&performance.now()-lastEnd>900){clearTimeout(timer);timer=setTimeout(go,0)}};
-        var cardHover=function(){if(!running&&performance.now()-lastEnd>12000){clearTimeout(timer);timer=setTimeout(go,0)}};card.addEventListener('pointerenter',function(e){if(e.pointerType==='mouse')cardHover()});
+      empieza:function(espera){
+        if(empezo)return;empezo=true;
+        new Image().src=FIN;
+        if(reduce){fija();return}
+        // Como archivo aparte (blob) la animación siempre arranca desde el principio.
+        fetch(B+'saluda-una.webp').then(function(r){if(!r.ok)throw 0;return r.blob()}).then(function(b){
+          t1=setTimeout(function(){
+            if(dead||listo)return;
+            url=URL.createObjectURL(b);
+            im.onload=function(){if(listo)return;caja.style.transitionDuration=LLEGA+'ms';caja.classList.add('va');clearTimeout(t1);t1=setTimeout(fija,DURA)};
+            im.onerror=fija;im.src=url;
+          },espera);
+        }).catch(fija);
       },
-      start:function(d){this.reset();timer=setTimeout(go,d||0)},
-      reset:function(){torn=false;clearTimeout(timer);clearTimeout(fin);cancelAnimationFrame(raf);gen++;running=false;btn.classList.remove('act');btn.style.transform='';if(G){build(false)}}
+      fija:function(){if(empezo)fija()},
+      para:function(){clearTimeout(t1);if(url)URL.revokeObjectURL(url)}
     };
   })();
 
@@ -295,9 +155,8 @@ export function iniciarPortada() {
   function settle(i){
     var el=scenes[i],prev=current;if(el.id===prev)return;scenes.forEach(function(s,k){if(k!==i)s.scrollTop=0});current=el.id;
     restart(el);
-    if(prev==='s1')Tear.reset();
+    if(prev==='s1')Saludo.fija();
     if(prev==='s4')Smash.reset();
-    if(el.id==='s1')Tear.start(500);
     if(el.id==='s4')setTimeout(function(){if(current==='s4')Smash.play()},450);
   }
   var cl=function(x){return Math.max(0,Math.min(1,x))},ez=function(t){return t*t*(3-2*t)};
@@ -446,13 +305,12 @@ export function iniciarPortada() {
   if($('modes'))$('modes').addEventListener('click',function(e){var m=e.target.dataset&&e.target.dataset.m;if(!m)return;mode=m;[].forEach.call(this.querySelectorAll('button'),function(x){x.classList.toggle('on',x.dataset.m===m)});render()});
   window.scrollTo(0,0);
   restart($('s1'));
-  Tear.init();
-  Tear.start(900);
+  Saludo.empieza(700);
   render();
 
   return {
     goTo: goTo,
-    relayout: function () { if (current === 's1') { Tear.reset(); Tear.start(250) } },
+    relayout: function () {},
     destroy: function () {
       dead = true; current = ''
       if (vv) vv.removeEventListener('resize', revisa)
@@ -460,7 +318,7 @@ export function iniciarPortada() {
       document.documentElement.classList.remove('escribiendo')
       L.forEach(function (r) { window.removeEventListener(r[0], r[1], r[2]) })
       clearTimeout(sdeb)
-      try { Tear.reset() } catch (e) {}
+      try { Saludo.para() } catch (e) {}
       try { Smash.reset() } catch (e) {}
     },
   }

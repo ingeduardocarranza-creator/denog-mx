@@ -1,7 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
 import bcrypt from 'bcryptjs'
 import { NextResponse } from 'next/server'
-import { obtenerSesion } from '@/lib/auth/session'
+import { requerirDuenoOStaff } from '@/lib/auth/session'
+import { RECIBIR } from '@/lib/mercadito/recibir'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -53,27 +54,38 @@ async function obtenerOCrearClientePorTelefono(telefono, nombre) {
 // sobrevendan. Si alguna línea falla a mitad del proceso, revierte las que
 // ya se habían descontado.
 export async function POST(req) {
-  const sesion = obtenerSesion(req)
-  const esCliente = sesion && sesion.rol === 'cliente'
   try {
     const body = await req.json()
-    const { items, cliente_id, invitado, domicilio_id } = body
+    const { cliente_id, invitado, domicilio_id } = body
 
-    if (!Array.isArray(items) || items.length === 0) {
+    // Una línea por producto y solo piezas enteras de 1 en adelante: con una
+    // cantidad negativa el pedido SUBÍA el stock y salía con total en contra.
+    const porProducto = new Map()
+    for (const it of Array.isArray(body.items) ? body.items : []) {
+      const cantidad = Number(it?.cantidad)
+      if (!it?.producto_id || !Number.isInteger(cantidad) || cantidad < 1) {
+        return NextResponse.json({ ok: false, mensaje: 'Revisa las cantidades de tu carrito.' })
+      }
+      porProducto.set(String(it.producto_id), { producto_id: it.producto_id, cantidad: (porProducto.get(String(it.producto_id))?.cantidad || 0) + cantidad })
+    }
+    const items = [...porProducto.values()]
+    if (items.length === 0) {
       return NextResponse.json({ ok: false, mensaje: 'El carrito está vacío.' })
     }
     if (!cliente_id && !(invitado?.nombre && invitado?.telefono)) {
       return NextResponse.json({ ok: false, mensaje: 'Falta identificar al cliente o los datos de invitado.' })
     }
-    // A logged-in client can only order as themselves.
-    if (esCliente && cliente_id && String(sesion.id) !== String(cliente_id)) {
-      return NextResponse.json({ ok: false, mensaje: 'No autorizado' }, { status: 401 })
+    // A la cuenta de un cliente solo agrega él mismo o el equipo. Antes, sin
+    // sesión, cualquiera podía cargarle un pedido a otra persona; y a quien se
+    // le venció la sesión hay que pedirle que entre otra vez.
+    if (cliente_id && !requerirDuenoOStaff(req, cliente_id)) {
+      return NextResponse.json({ ok: false, sesion: false, mensaje: 'Tu sesión se cerró. Entra otra vez para agregarlo a tu cuenta.' }, { status: 401 })
     }
 
     const ids = items.map((it) => it.producto_id)
     const { data: productos, error: errProductos } = await supabase
       .from('productos_tienda')
-      .select('id, nombre, precio_venta, stock')
+      .select('id, nombre, precio_venta, stock, activo, mostrar_en_mercadito')
       .in('id', ids)
     if (errProductos) return NextResponse.json({ ok: false, mensaje: errProductos.message })
 
@@ -82,9 +94,9 @@ export async function POST(req) {
     const descontados = []
     for (const it of items) {
       const producto = productosPorId[it.producto_id]
-      if (!producto) {
+      if (!producto || !producto.activo || !producto.mostrar_en_mercadito) {
         await revertir(descontados)
-        return NextResponse.json({ ok: false, mensaje: 'Uno de los productos ya no existe en el catálogo.' })
+        return NextResponse.json({ ok: false, mensaje: 'Uno de los productos ya no está a la venta. Actualiza tu carrito.' })
       }
       const { data: exito, error: errRpc } = await supabase.rpc('mercadito_descontar_stock', {
         p_producto_id: it.producto_id,
@@ -108,7 +120,9 @@ export async function POST(req) {
       }
     })
 
-    const actorLabel = cliente_id ? 'Pedido recibido desde el sitio web' : 'Pedido recibido desde el sitio web (invitado)'
+    // Cómo lo quiere recibir se guarda en el historial, que el equipo ya ve.
+    const actorLabel = (cliente_id ? 'Pedido recibido desde el sitio web' : 'Pedido recibido desde el sitio web (invitado)')
+      + (RECIBIR[body.recibir] ? `. ${RECIBIR[body.recibir]}` : '')
 
     // Si es invitado, se vincula (o se crea) su cliente automáticamente para
     // que el pedido no quede fuera del alcance del punto de venta.

@@ -1,267 +1,139 @@
-'use client';
+'use client'
 
-import React from 'react';
-
-import { useState, useEffect, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
-import { createClient } from '@supabase/supabase-js';
-import ProductoCard from '../components/mercadito/ProductoCard';
-import { agruparPublicaciones } from '../../lib/mercadito/variantes';
-import { COLUMNAS_PUBLICAS } from '../../lib/mercadito/columnas';
-import TarjetaCliente from '../components/cliente/TarjetaCliente';
-import { IconHouse, IconCart } from '../components/mercadito/HeaderIcons';
-import MenuUsuario from '../components/mercadito/MenuUsuario';
-import { emojiPara } from '../../lib/mercadito/categorias';
-import { leerCarrito, guardarCarrito, agregarAlCarrito, calcularTotales, CARRITO_EVENTO } from '../../lib/mercadito/carritoUtils';
-import { irAInicio, volverSeguro } from '../../lib/mercadito/navegacion';
+import { useEffect, useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { createClient } from '@supabase/supabase-js'
+import { MessageCircle, Search, Store, Truck, Wallet, Package } from 'lucide-react'
+import Marco, { useMarco } from '../components/tienda/Marco'
+import Portadas from '../components/tienda/Portadas'
+import { cuantos, Imagen, Seccion, TarjetaProducto } from '../components/tienda/Piezas'
+import { useCarrito } from '../components/tienda/useCarrito'
+import { agruparPublicaciones } from '../../lib/mercadito/variantes'
+import { COLUMNAS_PUBLICAS } from '../../lib/mercadito/columnas'
+import { fotoDe } from '../../lib/mercadito/estudio'
+import { presentar } from '../../lib/mercadito/nombres'
 
 // Invitación al grupo de ventas. Si cambia el enlace, cambiarlo también en app/pantalla/page.js.
-const LINK_GRUPO_WHATSAPP = 'https://chat.whatsapp.com/IV2gJFYKrnX0eWYMk4xoB9';
+const LINK_GRUPO_WHATSAPP = 'https://chat.whatsapp.com/IV2gJFYKrnX0eWYMk4xoB9'
+const POR_TANDA = 24
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL || '',
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
-);
+const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL || '', process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '')
+const plano = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
-const money = (n) => (Number(n) || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export default function Mercadito() {
+  return <Marco tab="mercadito" titulo="Mercadito"><Tienda /></Marco>
+}
 
-const botonCaja = { flex: 'none', width: 38, height: 38, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' };
-const botonGris = { ...botonCaja, background: 'rgba(0,0,0,0.05)', border: '1.5px solid rgba(0,0,0,0.08)', color: '#2a2118' };
-const botonNaranja = { ...botonCaja, background: '#c1553a' };
+function Tienda() {
+  const { avisar, abrirCarrito } = useMarco()
+  const router = useRouter()
+  const { agregar, cantidadDe } = useCarrito()
+  const [productos, setProductos] = useState(null)
+  const [falla, setFalla] = useState(false)
+  const [texto, setTexto] = useState('')
+  const [categoria, setCategoria] = useState('')
+  const [ver, setVer] = useState(POR_TANDA)
 
-export default function MercaditoCatalogo() {
-  const router = useRouter();
-  const [productos, setProductos] = useState([]);
-  const [cargando, setCargando] = useState(true);
-  const [query, setQuery] = useState('');
-  const [categoriaActiva, setCategoriaActiva] = useState('Todos');
-  const [cart, setCart] = useState([]);
-  const [cliente, setCliente] = useState(null);
-  const [verTodas, setVerTodas] = useState(false);
-
-  // Desde la portada se puede llegar con ?categoria=Nombre ya filtrado.
+  // Se puede llegar con ?categoria=Nombre ya filtrado (portada, ligas).
   useEffect(() => {
-    const c = new URLSearchParams(window.location.search).get('categoria');
-    if (c) setCategoriaActiva(c);
-  }, []);
+    const leer = () => setCategoria(new URLSearchParams(window.location.search).get('categoria') || '')
+    leer()
+    window.addEventListener('popstate', leer)
+    supabase.from('productos_tienda').select(COLUMNAS_PUBLICAS).eq('activo', true).eq('mostrar_en_mercadito', true).gt('stock', 0).order('id', { ascending: false })
+      .then(({ data, error }) => { setFalla(!!error); setProductos(agruparPublicaciones(data || [])) })
+    return () => window.removeEventListener('popstate', leer)
+  }, [])
 
-  useEffect(() => {
-    setCart(leerCarrito());
-    const datos = localStorage.getItem('cliente');
-    if (datos) { try { setCliente(JSON.parse(datos)) } catch {} }
-    (async () => {
-      const { data } = await supabase
-        .from('productos_tienda')
-        .select(COLUMNAS_PUBLICAS)
-        .eq('activo', true)
-        .eq('mostrar_en_mercadito', true)
-        .gt('stock', 0) // sin stock no se muestra; al reponer vuelve solo
-        .order('id', { ascending: false });
-      setProductos(data || []);
-      setCargando(false);
-    })();
-
-    // El carrito puede cambiar desde otra pestaña (evento "storage") o desde
-    // esta misma sin recargar (evento propio que dispara guardarCarrito) —
-    // en ambos casos refrescamos el badge/cantidades al instante.
-    const onCambio = () => setCart(leerCarrito());
-    window.addEventListener(CARRITO_EVENTO, onCambio);
-    window.addEventListener('storage', onCambio);
-    return () => {
-      window.removeEventListener(CARRITO_EVENTO, onCambio);
-      window.removeEventListener('storage', onCambio);
-    };
-  }, []);
-
-  const cantidadEnCarrito = (productoId) => cart.find((l) => l.productoId === productoId)?.cantidad || 0;
-  // Publicación con variantes: lo que hay en el carrito de todas sus variantes.
-  const enCarritoDe = (p) => (p.variantes ? p.variantes.reduce((n, v) => n + cantidadEnCarrito(v.id), 0) : cantidadEnCarrito(p.id));
-
+  // Con foto primero; lo que todavía no tiene foto va al final.
+  const todos = useMemo(() => {
+    const l = (productos || []).map((p) => ({ ...p, _b: plano([p.nombre, p.categoria, ...Object.values(presentar(p.nombre)), ...(p.variantes || []).map((v) => v.nombre)].join(' ')), _e: !!fotoDe(p.id, p.imagen_url)?.linda }))
+    return [...l.filter((p) => p.imagen_url), ...l.filter((p) => !p.imagen_url)]
+  }, [productos])
   const categorias = useMemo(() => {
-    // Las categorías con más productos primero.
-    const cuenta = {};
-    productos.forEach((p) => { if (p.categoria) cuenta[p.categoria] = (cuenta[p.categoria] || 0) + 1; });
-    const unicas = Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a]);
-    return ['Todos', ...unicas];
-  }, [productos]);
+    const c = {}
+    todos.forEach((p) => { if (p.categoria) (c[p.categoria] ||= []).push(p) })
+    return Object.entries(c).sort((a, b) => b[1].length - a[1].length).map(([nombre, l]) => ({ nombre, foto: l.find((p) => p._e) || l.find((p) => p.imagen_url) }))
+  }, [todos])
 
-  // Las variantes de un mismo artículo (Talla S, M, L…) se ven como UNA tarjeta.
-  const publicaciones = useMemo(() => agruparPublicaciones(productos), [productos]);
+  const q = plano(texto.trim())
+  const palabras = q.split(/\s+/).filter(Boolean)
+  const lista = todos.filter((p) => (q ? palabras.every((w) => p._b.includes(w)) : !categoria || p.categoria === categoria))
 
-  const productosFiltrados = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const visibles = publicaciones.filter((p) =>
-      // Al buscar se revisan TODAS las categorías; el chip activo solo filtra cuando no hay búsqueda.
-      (q !== '' || categoriaActiva === 'Todos' || p.categoria === categoriaActiva) &&
-      (q === '' || p.nombre.toLowerCase().includes(q) ||
-        (p.categoria || '').toLowerCase().includes(q) ||
-        (p.variantes || []).some((v) => (v.nombre || '').toLowerCase().includes(q)))
-    );
-    // Orden: con stock y con foto primero, luego con stock sin foto (siguen
-    // activos pero al final), y al fondo los agotados (también con foto antes).
-    // Antes de este orden iban revueltos: de 303 productos publicados 81 están
-    // en cero. Una repisa donde uno de cada cuatro no se puede comprar se siente
-    // vacía aunque esté llena.
-    const hayStock = (p) => (Number(p.stock) || 0) > 0;
-    const conFoto = (p) => !!p.imagen_url;
-    const conStock = visibles.filter(hayStock);
-    const agotados = visibles.filter((p) => !hayStock(p));
-    return [
-      ...conStock.filter(conFoto), ...conStock.filter((p) => !conFoto(p)),
-      ...agotados.filter(conFoto), ...agotados.filter((p) => !conFoto(p)),
-    ];
-  }, [publicaciones, categoriaActiva, query]);
+  const elegir = (c) => {
+    setTexto(''); setVer(POR_TANDA)
+    if (c !== categoria) window.history.pushState(null, '', c ? `/mercadito?categoria=${encodeURIComponent(c)}` : '/mercadito')
+    setCategoria(c)
+    window.scrollTo({ top: 0 })
+  }
+  const buscar = (t) => { setTexto(t); setVer(POR_TANDA) }
+  const poner = (p) => {
+    if (p.variantes) { router.push(`/mercadito/producto/${p.id}`); return }
+    if (agregar(p)) avisar('Agregado', { texto: 'Ver carrito', al: abrirCarrito })
+    else avisar(Number(p.stock) === 1 ? 'Es la última pieza y ya está en tu carrito' : `Solo hay ${p.stock} en la tienda`)
+  }
+  const tarjeta = (p) => <TarjetaProducto key={p.id} producto={p} enCarrito={cantidadDe(p)} onAgregar={poner} />
 
-  const disponibles = useMemo(
-    () => productosFiltrados.filter((p) => (Number(p.stock) || 0) > 0).length,
-    [productosFiltrados]
-  );
+  const busqueda = (
+    <label className="bus"><Search size={20} />
+      <input type="search" value={texto} onChange={(e) => buscar(e.target.value)} placeholder="Busca una marca o un producto" aria-label="Buscar en el Mercadito" enterKeyHint="search" />
+    </label>
+  )
+  const fichas = (
+    <div className="chs">{['', ...categorias.map((c) => c.nombre)].map((c) => (
+      <button key={c} type="button" className="ch" aria-pressed={!q && c === categoria} onClick={() => elegir(c)}>{c || 'Todo'}</button>
+    ))}</div>
+  )
+  const rejilla = (
+    <>
+      <div className="gri">{lista.slice(0, ver).map(tarjeta)}</div>
+      {lista.length > ver && <button type="button" className="cla" style={{ maxWidth: 320, margin: '8px auto 0' }} onClick={() => setVer((v) => v + POR_TANDA)}>Ver más productos</button>}
+    </>
+  )
 
-  const agregar = (producto) => {
-    const next = agregarAlCarrito(cart, producto, 1);
-    setCart(next);
-    guardarCarrito(next);
-  };
+  if (!productos) return <>{busqueda}<div className="esq" style={{ height: 410 }} /><div className="gri">{[1, 2, 3, 4].map((i) => <div key={i} className="esq" style={{ aspectRatio: '.7' }} />)}</div></>
+  if (!todos.length) return <>{busqueda}<p className="vac">{falla ? 'No pudimos cargar los productos. Revisa tu internet y vuelve a abrir la página.' : 'Por ahora no hay productos publicados.'}</p></>
 
-  const { totalArticulos, total } = calcularTotales(cart);
+  if (q || categoria) {
+    return <>{busqueda}<Seccion titulo={q ? 'Resultados' : categoria} nota={cuantos(lista.length, 'producto', 'productos')}>{fichas}{lista.length ? rejilla : <p className="vac">No encontramos ese producto. Prueba con la marca.</p>}</Seccion></>
+  }
 
+  // Las repisas solo llevan productos con foto de estudio, para que se vean parejas.
+  const lindos = todos.filter((p) => p._e)
+  const bbw = lindos.filter((p) => presentar(p.nombre).marca === 'Bath & Body Works')
+  const regalos = lindos.filter((p) => Number(p.precio_venta) >= 80 && Number(p.precio_venta) <= 300 && /cuidado|velas|accesorios|tazas|juguetes/i.test(plano(p.categoria)))
   return (
-    <TarjetaCliente maxWidth={1240} plano>
-      <style>{`.pcard{transition:transform .25s ease,box-shadow .25s ease}.pcard:hover{transform:translateY(-6px);box-shadow:0 34px 60px rgba(120,80,50,.22),0 6px 14px rgba(120,80,50,.08)!important}.chip-mas{display:none!important}@media(max-width:760px){.chip-mas{display:flex!important}.chips-row:not(.abierto) .chip-extra{display:none!important}}`}</style>
-      <div style={{ paddingBottom: totalArticulos > 0 ? 84 : 24 }}>
-        {/* Encabezado: cápsula de cristal flotante */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '10px 14px', borderRadius: 999, background: 'rgba(255,255,255,0.55)', backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)', border: '1px solid rgba(255,255,255,0.9)', boxShadow: '0 18px 44px rgba(120,80,50,0.14), inset 0 1px 0 #fff' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <div onClick={() => volverSeguro(router, '/')} style={{ ...botonGris, fontSize: 20 }}>←</div>
-            <div onClick={() => irAInicio(router, cliente)} style={botonNaranja} title="Inicio">
-              <IconHouse size={18} fill="#fff" />
-            </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <img src="/assets/wordmark-v2.png" alt="Denog" width={44} height={40} style={{ width: 44, height: 'auto', filter: 'drop-shadow(0 4px 10px rgba(63,95,154,.28))' }} />
-            <div style={{ fontFamily: 'var(--font-baloo2)', color: '#2a2118', fontWeight: 700, fontSize: 22 }}>Mercadito</div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <div onClick={() => router.push('/mercadito/carrito')} style={{ ...botonCaja, position: 'relative', background: 'rgba(193,85,58,0.13)' }} title="Carrito">
-              <IconCart size={18} fill="#c1553a" />
-              {totalArticulos > 0 && (
-                <span style={{ position: 'absolute', top: -4, right: -4, width: 16, height: 16, background: '#c1553a', color: '#fff', fontSize: 9, fontWeight: 800, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1.5px solid #fbf8f3' }}>
-                  {totalArticulos}
-                </span>
-              )}
-            </div>
-            <MenuUsuario cliente={cliente} onLogin={setCliente} />
-          </div>
-        </div>
-        <div style={{ color: 'rgba(42,33,24,0.65)', fontSize: 13, textAlign: 'center', margin: '14px 4px 0' }}>
-          Productos listos para agregar a tu próxima entrega o de entrega inmediata
-        </div>
-
-        {/* Publicidad del grupo de WhatsApp: a esta página llega el QR de la lona */}
-        <a
-          href={LINK_GRUPO_WHATSAPP}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{ display: 'flex', alignItems: 'center', gap: 12, maxWidth: 560, margin: '14px auto 0', padding: '12px 16px', borderRadius: 18, background: 'linear-gradient(135deg,#1f8a4c,#17693a)', color: '#fff', textDecoration: 'none', boxShadow: '0 12px 28px rgba(31,138,76,0.28)' }}
-        >
-          <span style={{ fontSize: 26 }}>💬</span>
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ display: 'block', fontWeight: 800, fontSize: 15 }}>Únete a nuestro grupo de WhatsApp</span>
-            <span style={{ display: 'block', fontSize: 12.5, opacity: 0.9 }}>Ahí publicamos las ventas en línea</span>
-          </span>
-          <span style={{ flex: 'none', background: '#fff', color: '#17693a', fontWeight: 800, fontSize: 13, borderRadius: 999, padding: '8px 14px' }}>Unirme</span>
-        </a>
-
-        {/* Buscador + categorías sueltas (sin tarjetón) */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, margin: '16px 4px 6px' }}>
-          <div style={{ flex: '1 1 260px', maxWidth: 420, display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(255,255,255,0.8)', border: '1px solid rgba(255,255,255,0.95)', boxShadow: '0 8px 22px rgba(120,80,50,0.1), inset 0 1px 0 #fff', borderRadius: 14, padding: '11px 14px' }}>
-            <span style={{ opacity: 0.5, fontSize: 14 }}>🔍</span>
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar producto…"
-              style={{ flex: 1, minWidth: 0, background: 'transparent', border: 'none', outline: 'none', color: '#2a2118', fontSize: 14 }}
-            />
-          </div>
-          <div className={'chips-row' + (verTodas ? ' abierto' : '')} style={{ flex: '1 1 100%', display: 'flex', flexWrap: 'wrap', gap: 8, padding: '4px 2px 10px' }}>
-            {categorias.map((c, idx) => {
-              const activa = query.trim() === '' && c === categoriaActiva;
-              return (
-                <button
-                  key={c}
-                  className={idx >= 7 && !activa ? 'chip-extra' : ''}
-                  onClick={() => { setQuery(''); setCategoriaActiva(c); }}
-                  style={{
-                    flex: 'none', display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap',
-                    padding: '9px 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit',
-                    fontSize: 12.5, fontWeight: 700,
-                    background: activa ? '#c1553a' : 'rgba(255,255,255,0.8)',
-                    color: activa ? '#fff' : '#2a2118',
-                    border: activa ? '1px solid #c1553a' : '1px solid rgba(255,255,255,0.95)',
-                    boxShadow: activa ? '0 8px 20px rgba(193,85,58,0.3)' : '0 4px 12px rgba(120,80,50,0.08)',
-                  }}
-                >
-                  <span>{c === 'Todos' ? '✨' : emojiPara(c)}</span>{c === 'Todos' ? 'Lo nuevo' : c}
-                </button>
-              );
-            })}
-            {categorias.length > 8 && (
-              <button
-                className="chip-mas"
-                onClick={() => setVerTodas((v) => !v)}
-                style={{ flex: 'none', padding: '9px 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 700, background: 'transparent', color: '#a3432b', border: '1.5px dashed rgba(193,85,58,0.5)' }}
-              >
-                {verTodas ? 'Ver menos ▴' : `Ver todas (${categorias.length - 1}) ▾`}
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Catálogo */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" style={{ padding: 6, gap: 18 }}>
-          {cargando ? (
-            <div style={{ gridColumn: '1 / -1', color: 'rgba(42,33,24,0.4)', fontSize: 13, textAlign: 'center', padding: '40px 0' }}>Cargando catálogo…</div>
-          ) : productosFiltrados.length === 0 ? (
-            <div style={{ gridColumn: '1 / -1', color: 'rgba(42,33,24,0.4)', fontSize: 13, textAlign: 'center', padding: '40px 0' }}>No hay productos que coincidan.</div>
-          ) : (
-            <>
-              {productosFiltrados.map((p, i) => (
-                <React.Fragment key={p.id}>
-                  {/* Separador justo donde empiezan los agotados, para que se
-                      entienda que la repisa de arriba sí se puede comprar. */}
-                  {i === disponibles && disponibles > 0 && (
-                    <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: 12, margin: '14px 0 2px' }}>
-                      <div style={{ flex: 1, height: 1, background: 'rgba(42,33,24,0.10)' }} />
-                      <span style={{ color: 'rgba(42,33,24,0.45)', fontSize: 11.5, fontWeight: 700, letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
-                        Por ahora agotados
-                      </span>
-                      <div style={{ flex: 1, height: 1, background: 'rgba(42,33,24,0.10)' }} />
-                    </div>
-                  )}
-                  <ProductoCard producto={p} onAdd={agregar} enCarrito={enCarritoDe(p)} etiqueta={i < 2 && p.imagen_url && categoriaActiva === 'Todos' && query === '' ? 'NUEVO' : null} />
-                </React.Fragment>
-              ))}
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Barra inferior fija del carrito */}
-      {totalArticulos > 0 && (
-        <div
-          onClick={() => router.push('/mercadito/carrito')}
-          style={{
-            position: 'fixed', bottom: 14, left: 14, right: 14, zIndex: 30,
-            maxWidth: 620, margin: '0 auto', borderRadius: 18,
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            padding: '14px 20px', background: 'linear-gradient(135deg,#c1553a,#a3432b)', cursor: 'pointer', boxShadow: '0 -10px 30px rgba(193,85,58,0.28)',
-          }}
-        >
-          <div style={{ color: '#fff', fontWeight: 700, fontSize: 13 }}>🛒 {totalArticulos} artículo(s)</div>
-          <div style={{ color: '#fff', fontWeight: 800, fontSize: 14 }}>Ver carrito · ${money(total)} →</div>
-        </div>
+    <>
+      {busqueda}
+      <Portadas productos={lindos} onBuscar={buscar} />
+      <Seccion titulo="Explora">
+        <div className="cats">{categorias.slice(0, 6).map(({ nombre, foto }) => {
+          const f = foto && fotoDe(foto.id, foto.imagen_url)
+          return <button key={nombre} type="button" className="cat" onClick={() => elegir(nombre)}><span style={f?.tono ? { '--t': f.tono } : { '--t': '#efe5d8', position: 'relative' }}>{f ? <Imagen foto={f} /> : <span className="sinf"><Package size={36} strokeWidth={1.3} /></span>}</span>{nombre}</button>
+        })}</div>
+      </Seccion>
+      {lindos.length > 0 && <Seccion titulo="Recién llegado" nota="Ya está en la tienda"><div className="riel">{lindos.slice(0, 10).map(tarjeta)}</div></Seccion>}
+      {bbw.length > 3 && (
+        <section className="rep">
+          <div><h2>Bath & Body Works</h2><p>Body mist, cremas y antibacteriales.</p><button type="button" className="mas" onClick={() => buscar('bath & body')}>Ver la marca</button></div>
+          <div className="fil">{repisa(bbw).map((p) => <a key={p.id} href={`/mercadito/producto/${p.id}`} aria-label={presentar(p.nombre).nombre}><Imagen foto={fotoDe(p.id, p.imagen_url)} /></a>)}</div>
+        </section>
       )}
-    </TarjetaCliente>
-  );
+      <a className="grupo-wa" href={LINK_GRUPO_WHATSAPP} target="_blank" rel="noopener noreferrer"><MessageCircle size={34} strokeWidth={1.7} /><span><b>Únete al grupo de WhatsApp</b>Ahí publicamos las ventas en línea.</span><em>Unirme</em></a>
+      {regalos.length > 3 && <Seccion titulo="Para regalar" nota="Todo de $300 o menos"><div className="riel">{regalos.slice(0, 10).map(tarjeta)}</div></Seccion>}
+      <div className="ofr">
+        <div><Wallet size={26} /><span><b>No pagas al pedir</b>Primero confirmamos que esté.</span></div>
+        <div><Store size={26} /><span><b>Recoge en la tienda</b>Solo o junto con tu entrega.</span></div>
+        <div><Truck size={26} /><span><b>A domicilio</b>Desde $50, el día que elijas.</span></div>
+      </div>
+      <Seccion titulo="Todo el Mercadito" nota={cuantos(todos.length, 'producto', 'productos')}>{fichas}{rejilla}</Seccion>
+    </>
+  )
+}
+
+// Cuatro distintos para la repisa: un body mist, un spray, una vela, una crema…
+function repisa(l) {
+  const tipos = new Map()
+  l.forEach((p) => { const t = presentar(p.nombre).nombre.split(' ')[0]; if (!tipos.has(t)) tipos.set(t, p) })
+  const unos = [...tipos.values()].slice(0, 4)
+  return [...unos, ...l.filter((p) => !unos.includes(p))].slice(0, 4)
 }

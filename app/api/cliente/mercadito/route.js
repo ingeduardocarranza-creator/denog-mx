@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { requerirDuenoOStaff } from '@/lib/auth/session'
+import { comoRecibe } from '@/lib/mercadito/recibir'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -18,7 +19,7 @@ export async function GET(req) {
 
   const { data: pedidos, error } = await supabase
     .from('pedidos_mercadito')
-    .select('*')
+    .select('id, folio, items, estado, motivo_cancelacion, creado_en, actualizado_en, domicilio_id, historial')
     .eq('cliente_id', cliente_id)
     .order('creado_en', { ascending: false })
 
@@ -31,8 +32,19 @@ export async function GET(req) {
     imagenPorProducto = Object.fromEntries((productos || []).map((p) => [p.id, p.imagen_url]))
   }
 
-  const pedidosConFoto = (pedidos || []).map((p) => ({
+  // Lo que ya abonó a cada pedido: sin esto su anticipo no se descontaba.
+  const pagado = {}
+  if ((pedidos || []).length > 0) {
+    const { data: pagos } = await supabase.from('pagos').select('pedido_mercadito_id, monto')
+      .in('pedido_mercadito_id', pedidos.map((p) => p.id))
+    for (const g of pagos || []) pagado[g.pedido_mercadito_id] = (pagado[g.pedido_mercadito_id] || 0) + (Number(g.monto) || 0)
+  }
+
+  // Sin las notas internas ni el historial del equipo.
+  const pedidosConFoto = (pedidos || []).map(({ historial, ...p }) => ({
     ...p,
+    recibir: comoRecibe(historial),
+    pagado: pagado[p.id] || 0,
     items: (p.items || []).map((it) => ({ ...it, imagen_url: imagenPorProducto[it.producto_id] || null })),
   }))
 

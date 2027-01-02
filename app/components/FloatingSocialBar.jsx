@@ -1,9 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
-import dynamic from 'next/dynamic';
-
-const DogWalker = dynamic(() => import('./DogWalker'), { ssr: false });
 
 const IconWhatsApp = () => (
   <svg viewBox="0 0 24 24" fill="#fff">
@@ -39,40 +35,16 @@ const RESTO = [
 export default function FloatingSocialBar() {
   const pathname = usePathname();
 
-  // El perrito se suma a la barra (arriba de Instagram) cada vez que se
-  // entra al Mercadito, se reproduce completo una sola vez y desaparece.
-  const [mostrarPerrito, setMostrarPerrito] = useState(false);
-  const [perritoSaliendo, setPerritoSaliendo] = useState(false);
-
-  useEffect(() => {
-    if (pathname === '/mercadito' || pathname === '/cliente') {
-      setMostrarPerrito(true);
-      setPerritoSaliendo(false);
-    } else {
-      setMostrarPerrito(false);
-      setPerritoSaliendo(false);
-    }
-  }, [pathname]);
-
-  const onPerritoTermino = () => {
-    setPerritoSaliendo(true);
-    setTimeout(() => setMostrarPerrito(false), 400);
-  };
-
   // Bodega (Nogales) es una herramienta de trabajo: la barra tapaba botones.
   // La portada (/) ya trae sus redes sociales en la sección 4 y sus puntos de
   // navegación en el mismo lado: la barra flotante sobraba y se encimaba.
   if (pathname === '/') return null;
 
   if (pathname?.startsWith('/admin') || pathname?.startsWith('/pos') || pathname?.startsWith('/bodega') || pathname?.startsWith('/pantalla')) return null;
-  if (pathname === '/mercadito/carrito' || pathname === '/mercadito/checkout') return null;
+  // Lo del cliente ya trae WhatsApp y sus redes: las burbujas tapaban precios y montos.
+  if (pathname?.startsWith('/mercadito') || pathname?.startsWith('/cliente')) return null;
   // Seguimiento del repartidor: el mapa ocupa toda la pantalla y los botones lo tapaban.
   if (pathname?.startsWith('/seguimiento')) return null;
-
-  // El catálogo del Mercadito (/mercadito) tiene su propia barra fija de
-  // carrito pegada abajo cuando hay artículos — subimos la barra social ahí
-  // para que no se encimen.
-  const elevada = pathname === '/mercadito';
 
   return (
     <>
@@ -80,7 +52,7 @@ export default function FloatingSocialBar() {
         .denog-fab-wrap {
           position: fixed;
           right: 20px;
-          bottom: calc(20px + env(safe-area-inset-bottom) + var(--fab-raise, 0px));
+          bottom: calc(20px + env(safe-area-inset-bottom));
           z-index: 9999;
           display: flex;
           flex-direction: column;
@@ -105,35 +77,17 @@ export default function FloatingSocialBar() {
         .denog-fab--facebook { background: #1877F2; }
         .denog-fab--tiktok { background: #000; }
         .denog-fab--instagram { background: linear-gradient(135deg, #feda75 0%, #fa7e1e 25%, #d62976 55%, #962fbf 80%, #4f5bd5 100%); }
-        .denog-fab--perrito { background: #fff; border: 1.5px solid rgba(193,85,58,0.15); }
 
         @media (max-width: 900px) {
-          .denog-fab-wrap { right: 16px; bottom: calc(16px + env(safe-area-inset-bottom) + var(--fab-raise, 0px)); gap: 10px; }
+          .denog-fab-wrap { right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); gap: 10px; }
           .denog-fab { width: 46px; height: 46px; }
         }
         @media (max-width: 560px) {
-          .denog-fab-wrap { right: 12px; bottom: calc(12px + env(safe-area-inset-bottom) + var(--fab-raise, 0px)); gap: 8px; }
+          .denog-fab-wrap { right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); gap: 8px; }
           .denog-fab { width: 42px; height: 42px; }
         }
       `}</style>
-      <div className="denog-fab-wrap" style={{ '--fab-raise': elevada ? '66px' : '0px' }}>
-        {mostrarPerrito && (
-          <div
-            className="denog-fab denog-fab--perrito"
-            title="¡Hola! 🐶"
-            style={{ opacity: perritoSaliendo ? 0 : 1, transform: perritoSaliendo ? 'scale(0.85)' : 'scale(1)' }}
-          >
-            <DogWalker
-              src="/assets/dog-green.mp4"
-              bg="green"
-              crop="0.26,0.02,0.76,1.0"
-              height="34px"
-              shadow="none"
-              once
-              onEnded={onPerritoTermino}
-            />
-          </div>
-        )}
+      <div className="denog-fab-wrap">
         <a href={WHATSAPP.href} target="_blank" rel="noreferrer" title={WHATSAPP.label} className={`denog-fab ${WHATSAPP.clase}`}>
           {WHATSAPP.icon}
         </a>

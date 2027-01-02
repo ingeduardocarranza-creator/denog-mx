@@ -9,6 +9,9 @@ import Foto, { FotoGrande } from './ProductoFoto';
 import DescuentoForm from './DescuentoForm';
 import { AlertTriangle, Banknote, Check, Lock, Minus, MoreVertical, Plus, QrCode, Search, ShoppingBag, Store } from 'lucide-react';
 import { calcularCuentaEntrega, indicePrimerBloqueCobrable } from '../../../lib/pos/cuentaEntrega';
+import { leerPase } from '../../../lib/pos/lectorCliente';
+import { dejaViejo } from '../../../lib/recogidas/regla';
+import { CabezaCobro, Ventana } from './VentanaCobro';
 
 const money = (n) => (Number(n) || 0).toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
@@ -31,7 +34,8 @@ const Renglon = ({ a, b, color }) => (
 
 // Encabezado de cada entrega: la fecha es el dato con el que se busca la bolsa,
 // así que va como hoja de calendario. `estado`: 'lista' | 'atrasada' | 'camino'.
-function CabezaEntrega({ entrega, estado, orden, piezas, llevan, fragiles, tipos, monto }) {
+// Sin `monto` (Por recoger) no enseña dinero.
+export function CabezaEntrega({ entrega, estado, orden, piezas, llevan, fragiles, tipos, monto }) {
   const d = new Date(`${entrega.fecha_entrega}T12:00:00`);
   const parte = (o) => d.toLocaleDateString('es-MX', o).replace('.', '');
   const anio = d.getFullYear() !== new Date().getFullYear() ? ` de ${d.getFullYear()}` : '';
@@ -54,10 +58,10 @@ function CabezaEntrega({ entrega, estado, orden, piezas, llevan, fragiles, tipos
           {fragiles > 0 && <span className="pv-pildora pv-alerta"><AlertTriangle size={14} aria-hidden /> {fragiles} {fragiles === 1 ? 'frágil' : 'frágiles'}</span>}
         </div>
       </div>
-      <div style={{ marginLeft: 'auto', textAlign: 'right' }}>
+      {monto != null && <div style={{ marginLeft: 'auto', textAlign: 'right' }}>
         <div className="pv-suave" style={{ fontSize: 13, fontWeight: 600 }}>{estado === 'camino' ? 'Todavía no se cobra' : 'Esta entrega'}</div>
         <div className="tabular-nums" style={{ fontSize: 24, fontWeight: 800, letterSpacing: -0.6 }}>${money(monto)}</div>
-      </div>
+      </div>}
     </header>
   );
 }
@@ -85,6 +89,10 @@ export default function EncargosEntrega({
   onCobrar,
   onReserva,
   loading,
+  conPermiso = false,      // leyó el permiso de otra persona, no el código del cliente
+  avisoPreparado = null,
+  noEncontradas = [],
+  setNoEncontradas,
 }) {
   const [query, setQuery] = useState('');
   // Lo normal es que el cliente muestre su QR. Buscar por nombre es la salida
@@ -100,6 +108,18 @@ export default function EncargosEntrega({
   const [priceDraft, setPriceDraft] = useState('');
   const [discountType, setDiscountType] = useState('percent');
   const [discountDraft, setDiscountDraft] = useState('');
+
+  // Primero sale lo más antiguo: no se lleva lo nuevo dejando una entrega
+  // anterior (lib/recogidas/regla.js; el servidor revisa lo mismo al cobrar).
+  const [deja, setDeja] = useState(null);
+  const enTienda = bloquesEntregas.filter((b) => !b.bloqueada).map((b) => ({ fecha: b.entrega.fecha_entrega || '', pedidos: b.pedidos.map((p) => p.id) }));
+  const alternar = (p, bloque) => {
+    const quedaria = { ...productosSeleccionados, [p.id]: !productosSeleccionados[p.id] };
+    const faltan = dejaViejo(enTienda, new Set(Object.keys(quedaria).filter((id) => quedaria[id])), new Set(noEncontradas));
+    if (!faltan.length) { setProductosSeleccionados(quedaria); return; }
+    setDeja({ quedaria, faltan, fecha: bloque.entrega.fecha_entrega || '', quita: !quedaria[p.id] });
+  };
+  const nombresDeja = deja ? bloquesEntregas.flatMap((b) => b.pedidos).filter((p) => deja.faltan.includes(p.id)).map((p) => p.descripcion) : [];
 
   // El resumen de arriba (piezas, empaque, frágiles) es para lo que el
   // colaborador va a entregar HOY. Una entrega que todavía no llega no cuenta.
@@ -278,7 +298,7 @@ export default function EncargosEntrega({
                     style={{ fontSize: 16, fontWeight: 600 }}
                   />
                 </label>
-                {busquedaCliente.replace(/[^a-z0-9]/gi, '').length > 5 && (
+                {busquedaCliente.replace(/[^a-z0-9]/gi, '').length > (/^p/i.test(busquedaCliente.trim()) ? 10 : 5) && !leerPase(busquedaCliente) && (
                   <div role="alert" style={{ fontSize: 14, fontWeight: 700, color: '#a3241b', padding: '10px 4px 0' }}>Ese código no es de ningún cliente. Vuelve a escanearlo.</div>
                 )}
                 <button type="button" className="pv-qr-nombre" onClick={() => cambiarModo(true)}>El cliente no trae su código</button>
@@ -339,7 +359,7 @@ export default function EncargosEntrega({
                   <div className="pv-suave tabular-nums" style={{ fontSize: 14, marginTop: 2 }}>{clienteSeleccionado.telefono}</div>
                   <span className={`pv-pildora ${conCodigo ? 'pv-verificado' : 'pv-sincodigo'}`}>
                     {conCodigo ? <Check size={15} strokeWidth={3} aria-hidden /> : <AlertTriangle size={14} aria-hidden />}
-                    {conCodigo ? 'Código verificado' : 'Sin código: confirma quién recoge'}
+                    {conPermiso ? 'Permiso verificado: recoge otra persona' : conCodigo ? 'Código verificado' : 'Sin código: confirma quién recoge'}
                   </span>
                 </div>
               </div>
@@ -349,6 +369,8 @@ export default function EncargosEntrega({
             </>
           )}
         </section>
+
+        {clienteSeleccionado && avisoPreparado}
 
         {/* Piezas, bolsa y frágil: lo que se revisa antes de entregar */}
         {(totalPiezas > 0 || bolsas.length > 0 || totalPiezasFragil > 0) && (
@@ -453,7 +475,7 @@ export default function EncargosEntrega({
                         aria-pressed={checked}
                         aria-label={`Entregar ${p.descripcion}`}
                         disabled={bloqueada}
-                        onClick={() => setProductosSeleccionados({ ...productosSeleccionados, [p.id]: !checked })}
+                        onClick={() => alternar(p, bloque)}
                       >
                         {checked && <Check size={18} strokeWidth={3} aria-hidden />}
                       </button>
@@ -714,6 +736,17 @@ export default function EncargosEntrega({
           onAceptar={() => { setRevisando(null); onCobrar(); }}
           onCerrar={() => setRevisando(null)}
         />
+      )}
+
+      {deja && (
+        <Ventana etiqueta="Primero lo más antiguo" ancho={480} onCerrar={() => setDeja(null)}>
+          <CabezaCobro sobre={clienteSeleccionado?.nombre} nombre="Primero se entrega lo más antiguo" detalle={`${nombresDeja.slice(0, 3).join(', ')}${nombresDeja.length > 3 ? ` y ${nombresDeja.length - 3} más` : ''}: es de una entrega anterior. No se puede quedar si se lleva algo más nuevo.`} onCerrar={() => setDeja(null)} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingBottom: 24 }}>
+            <button type="button" className="pv-btn pv-cobrar" onClick={() => { setProductosSeleccionados({ ...deja.quedaria, ...Object.fromEntries(deja.faltan.map((id) => [id, true])) }); setDeja(null); }}>Sí se lo lleva</button>
+            {deja.quita && <button type="button" className="pv-claro" style={{ minHeight: 52, whiteSpace: 'normal' }} onClick={() => { const nuevas = bloquesEntregas.filter((b) => (b.entrega.fecha_entrega || '') > deja.fecha).flatMap((b) => b.pedidos); setProductosSeleccionados({ ...deja.quedaria, ...Object.fromEntries(nuevas.map((p) => [p.id, false])) }); setDeja(null); }}>Dejar también lo más nuevo</button>}
+            <button type="button" className="pv-claro" style={{ minHeight: 52, whiteSpace: 'normal' }} onClick={() => { setNoEncontradas([...new Set([...noEncontradas, ...deja.faltan])]); setProductosSeleccionados(deja.quedaria); setDeja(null); }}>No lo encontramos en la tienda</button>
+          </div>
+        </Ventana>
       )}
 
       {/* MODAL: Editar precio */}

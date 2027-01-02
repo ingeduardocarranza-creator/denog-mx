@@ -1,12 +1,14 @@
 'use client';
 
 import './vidrio.css';
+import './pickup.css';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Package, Store, Wallet } from 'lucide-react';
+import { Package, PackageCheck, Store, Wallet } from 'lucide-react';
 
 const SECCIONES = {
   modo1: { nombre: 'Encargos', Icono: Package, desc: 'Compras que llegaron de USA' },
   modo2: { nombre: 'Tienda', Icono: Store, desc: 'Venta en el mostrador' },
+  modo3: { nombre: 'Por recoger', Icono: PackageCheck, desc: 'Clientes que avisaron que vienen' },
 };
 
 // Hora de la tienda. Se revisa cada segundo, pero solo repinta al cambiar el minuto.
@@ -46,7 +48,7 @@ export function SeccionPos({ modo, children }) {
 
 // Encabezado del punto de venta, el mismo para admin y colaboradores. El
 // "estás en" se queda porque sirve para saber en qué sección se está cobrando.
-export default function EncabezadoPos({ modo, modos, onModo, quien, detalle, onSalir }) {
+export default function EncabezadoPos({ modo, modos, onModo, porRecoger = 0, quien, detalle, onSalir }) {
   const { nombre, desc } = SECCIONES[modo];
 
   // La gota terracota que se desliza de una pestaña a otra. Se mide porque cada
@@ -80,7 +82,7 @@ export default function EncabezadoPos({ modo, modos, onModo, quien, detalle, onS
           const { nombre: n, Icono } = SECCIONES[m];
           return (
             <button key={m} type="button" className="pv-tab" aria-pressed={modo === m} onClick={() => onModo(m)}>
-              <Icono size={19} aria-hidden /> {n}
+              <Icono size={19} aria-hidden /> {n}{m === 'modo3' && porRecoger > 0 && <i className="pk-n" aria-label={`${porRecoger} por preparar`}>{porRecoger}</i>}
             </button>
           );
         })}

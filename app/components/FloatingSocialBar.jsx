@@ -44,7 +44,7 @@ export default function FloatingSocialBar() {
   // Lo del cliente ya trae WhatsApp y sus redes: las burbujas tapaban precios y montos.
   if (pathname?.startsWith('/mercadito') || pathname?.startsWith('/cliente')) return null;
   // Seguimiento del repartidor: el mapa ocupa toda la pantalla y los botones lo tapaban.
-  if (pathname?.startsWith('/seguimiento')) return null;
+  if (pathname?.startsWith('/seguimiento') || pathname?.startsWith('/recoger')) return null;
 
   return (
     <>

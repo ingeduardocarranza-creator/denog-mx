@@ -15,6 +15,8 @@ import AvisoRetiro from '../../components/caja/AvisoRetiro';
 import PantallaClienteEnlace from '../../components/pos/PantallaClienteEnlace';
 import { armarEstadoPantalla } from '../../../lib/pantallaCliente/estado';
 import { useLectorCliente } from '../../../lib/pos/lectorCliente';
+import PorRecoger, { AvisoRecogida, YaPreparado } from '../../components/pos/PorRecoger';
+import { pedir, useRecogidas } from '../../../lib/recogidas/useRecogidas';
 
 async function cargarDatosIniciales() {
   const [clRes, prRes, enRes] = await Promise.all([
@@ -143,6 +145,14 @@ export default function PuntoDeVenta() {
     return `${d.getDate()} ${meses[d.getMonth()]} ${d.getFullYear()}`
   }
 
+  // Clientes que avisaron que vienen por su pedido (pestaña "Por recoger").
+  const recogidas = useRecogidas(turnoEstado === 'activo');
+  const [verRecogida, setVerRecogida] = useState(null);
+  const [clienteConPermiso, setClienteConPermiso] = useState(null);
+  const [noEncontradas, setNoEncontradas] = useState([]);
+  const recogidaCliente = clienteSeleccionado ? recogidas.lista.find((r) => r.cliente_id === clienteSeleccionado.id) : null;
+  const irAPreparar = (id) => { cambiarDeModoLimpiandoTodo('modo3'); setVerRecogida(id); };
+
   const cambiarDeModoLimpiandoTodo = (nuevoModo) => {
     setModo(nuevoModo);
     setClienteSeleccionado(null);
@@ -172,6 +182,9 @@ export default function PuntoDeVenta() {
   };
 
   const seleccionarClienteEncargo = async (cliente) => {
+    // Lo que no apareció al preparar entra sin seleccionar: no se cobra.
+    const noAparecio = recogidas.lista.find((r) => r.cliente_id === cliente.id)?.noEncontrados || [];
+    setNoEncontradas(noAparecio);
     setClienteSeleccionado(cliente);
     setBusquedaCliente('');
     setCarritoEncargoTienda([]);
@@ -184,7 +197,7 @@ export default function PuntoDeVenta() {
 
     setPedidosMercaditoCliente(pedidosMercaditoConSaldo);
     const seleccionMercaditoInicial = {};
-    pedidosMercaditoConSaldo.forEach((pm) => { seleccionMercaditoInicial[pm.id] = true; });
+    pedidosMercaditoConSaldo.forEach((pm) => { seleccionMercaditoInicial[pm.id] = !noAparecio.includes(pm.id); });
     setMercaditoSeleccionado(seleccionMercaditoInicial);
 
     setListaAnticipos(pagos);
@@ -226,7 +239,7 @@ export default function PuntoDeVenta() {
     // palomear: no debe poder entrar a un cobro ni por descuido.
     const entregasBloqueadas = new Set(bloques.filter(b => b.bloqueada).map(b => b.entrega.id));
     const seleccionInicial = {};
-    historialPedidos.forEach(p => { seleccionInicial[p.id] = !entregasBloqueadas.has(p.entrega_id); });
+    historialPedidos.forEach(p => { seleccionInicial[p.id] = !entregasBloqueadas.has(p.entrega_id) && !noAparecio.includes(p.id); });
     setProductosSeleccionados(seleccionInicial);
   };
 
@@ -239,10 +252,25 @@ export default function PuntoDeVenta() {
     onCliente: (cliente) => {
       // Escanear al siguiente cliente también cierra la pantalla de cobro listo.
       if (cobroListo) siguienteCliente();
-      if (modo === 'modo2') { setClienteTienda(cliente); return; }
+      const avisoQueVenia = recogidas.lista.some((r) => r.cliente_id === cliente.id);
+      if (modo === 'modo2' && !(avisoQueVenia && carritoVentaTienda.length === 0)) { setClienteTienda(cliente); return; }
+      if (modo !== 'modo1') cambiarDeModoLimpiandoTodo('modo1');
+      setClienteConPermiso(null);
       setClienteConCodigo(cliente.id);
       // Volver a escanear al mismo cliente no debe borrar lo que ya lleva.
       if (cliente.id !== clienteSeleccionado?.id) seleccionarClienteEncargo(cliente);
+    },
+    onPase: async (codigo) => {
+      setBusquedaCliente('');
+      const d = await pedir(`/api/recogidas?pase=${codigo}`);
+      const cliente = d.ok && todosClientes.find((c) => c.id === d.cliente_id);
+      if (!cliente) { setMensaje({ tipo: 'error', texto: d.mensaje || 'Ese permiso no se pudo leer. Vuelve a escanearlo.' }); return; }
+      if (cobroListo) siguienteCliente();
+      if (modo !== 'modo1') cambiarDeModoLimpiandoTodo('modo1');
+      setMensaje({ tipo: '', texto: '' });
+      setClienteConCodigo(cliente.id);
+      setClienteConPermiso(cliente.id);
+      if (cliente.id !== clienteSeleccionado?.id || modo !== 'modo1') seleccionarClienteEncargo(cliente);
     },
   });
 
@@ -373,6 +401,7 @@ export default function PuntoDeVenta() {
           descuentoVentaTienda,
           clienteTiendaId: clienteTienda?.id ?? null,
           autorizadoDescuentoPor,
+          noEncontradas,
         }),
       });
 
@@ -436,6 +465,7 @@ export default function PuntoDeVenta() {
       setAutorizadoDescuentoPor('');
       setClienteTienda(null);
       setMostrarModalCobro(false);
+      recogidas.cargar();
     } catch (err) {
       setMensaje({ tipo: 'error', texto: err?.message || 'Error de conexión.' });
     } finally {
@@ -566,10 +596,11 @@ export default function PuntoDeVenta() {
       {turnoEstado === 'activo' && (
     <div className="pv">
       <div className="pv-marco">
-        <EncabezadoPos modo={modo} modos={['modo1', 'modo2']} onModo={cambiarDeModoLimpiandoTodo}
+        <EncabezadoPos modo={modo} modos={['modo1', 'modo2', 'modo3']} porRecoger={recogidas.pendientes} onModo={cambiarDeModoLimpiandoTodo}
           quien={colaborador?.nombre || 'Admin'} detalle="Turno abierto" />
         <AvisoRetiro ocupado={mostrarModalCobro || !!cobroListo} />
         <AvisoPedidos pendientes={reservas.pendientes} />
+        {recogidas.nuevo && modo !== 'modo3' && !clienteSeleccionado && !cobroListo && <AvisoRecogida r={recogidas.nuevo} onPreparar={() => irAPreparar(recogidas.nuevo.id)} />}
         {!cobroListo && <AvisosPos mensaje={mensaje} ticketListo={ticketListo} envio={envioTicketEstado} onEnviar={enviarWhatsApp} />}
 
         {/* Transferencias que el cliente ya mandó y no se han aplicado. Solo
@@ -602,7 +633,7 @@ export default function PuntoDeVenta() {
             busquedaCliente={busquedaCliente}
             setBusquedaCliente={setBusquedaCliente}
             clientesFiltrados={clientesFiltrados}
-            onSeleccionarCliente={(c) => { setClienteConCodigo(null); seleccionarClienteEncargo(c); }}
+            onSeleccionarCliente={(c) => { setClienteConCodigo(null); setClienteConPermiso(null); seleccionarClienteEncargo(c); }}
             bloquesEntregas={bloquesEntregas}
             productosSeleccionados={productosSeleccionados}
             setProductosSeleccionados={setProductosSeleccionados}
@@ -617,6 +648,10 @@ export default function PuntoDeVenta() {
             setMercaditoSeleccionado={setMercaditoSeleccionado}
             sumaMercaditoSeleccionado={sumaMercaditoSeleccionado}
             loading={loading}
+            conPermiso={!!clienteSeleccionado && clienteConPermiso === clienteSeleccionado.id}
+            avisoPreparado={clienteSeleccionado && <YaPreparado key={clienteSeleccionado.id} r={recogidaCliente} clienteId={clienteSeleccionado.id} onVer={() => irAPreparar(recogidaCliente.id)} />}
+            noEncontradas={noEncontradas}
+            setNoEncontradas={setNoEncontradas}
             onCobrar={() => {
               if (!clienteSeleccionado) return;
               if (totalGeneral === 0 && !descuentoInfo.esGrande) {
@@ -627,6 +662,8 @@ export default function PuntoDeVenta() {
             }}
           />
         )}
+
+        {modo === 'modo3' && <PorRecoger lista={recogidas.lista} cargar={recogidas.cargar} clientes={todosClientes} elegida={verRecogida} onElegir={setVerRecogida} />}
 
         {modo === 'modo2' && (
           <TiendaTienda
@@ -667,7 +704,7 @@ export default function PuntoDeVenta() {
     {turnoEstado === 'activo' && (
       <PantallaClienteEnlace
         estado={armarEstadoPantalla({
-          modo, clienteSeleccionado, clienteTienda, bloquesEntregas, productosSeleccionados, listaAnticipos,
+          modo: modo === 'modo3' ? 'modo1' : modo, clienteSeleccionado, clienteTienda, bloquesEntregas, productosSeleccionados, listaAnticipos,
           pedidosMercaditoCliente, mercaditoSeleccionado, carritoEncargoTienda, carritoVentaTienda, descuentoVentaTienda,
           totalGeneral,
           cobrando: mostrarModalCobro,

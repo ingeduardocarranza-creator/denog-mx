@@ -19,13 +19,13 @@ html:has(.mn-riel) { --menu-izq: 166px; }
 .mn-contenido { margin-left: 166px; min-width: 0; overflow-x: clip; }
 .mn-tope, .mn-cel { display: none; }
 
-/* Liquid glass: cuerpo translúcido que desenfoca y aviva lo que pasa detrás,
-   canto de luz de colores y brillo arriba. */
+/* Vidrio: cuerpo casi lleno, canto de luz de colores y brillo arriba. SIN
+   backdrop-filter: el menú está en todas las pantallas y el desenfoque se
+   recalcula en cada cuadro en que algo se mueve; en el celular lo trababa. */
 .mn-riel, .mn-panel {
   border: 1px solid rgba(255,255,255,0.75);
   background:
     linear-gradient(165deg, rgba(255,255,255,0.72), rgba(255,255,255,0.30) 38%, rgba(255,250,246,0.52));
-  -webkit-backdrop-filter: blur(22px) saturate(1.9); backdrop-filter: blur(22px) saturate(1.9);
   box-shadow:
     0 22px 48px rgba(120,80,50,0.20), 0 3px 10px rgba(120,80,50,0.10),
     inset 0 2px 1px rgba(255,255,255,0.95), inset 0 -14px 26px rgba(255,255,255,0.42), inset 0 0 18px rgba(255,255,255,0.5);
@@ -70,10 +70,8 @@ html:has(.mn-riel) { --menu-izq: 166px; }
 .mn-panel {
   position: fixed; z-index: 101; left: 178px; top: 12px; width: min(840px, calc(100vw - 202px)); max-height: calc(100vh - 24px);
   overflow-y: auto; overscroll-behavior: contain; padding: 16px 18px 10px; border-radius: 30px;
-  /* Detrás pasa la pantalla completa: más cuerpo y más desenfoque para leer bien. */
-  background:
-    linear-gradient(165deg, rgba(255,255,255,0.80), rgba(255,250,246,0.62));
-  -webkit-backdrop-filter: blur(34px) saturate(1.8); backdrop-filter: blur(34px) saturate(1.8);
+  /* Detrás pasa la pantalla completa: sólido para leer bien. */
+  background: linear-gradient(165deg, #fffdfa, #fbf0e7);
   transform-origin: 0 90%;
   animation: mn-abre 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
@@ -112,9 +110,8 @@ html:has(.mn-riel) { --menu-izq: 166px; }
   .mn-riel {
     left: 8px; right: 8px; top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); width: auto; max-height: none; z-index: 110;
     display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 5px; border-radius: 24px; overflow: visible;
-    /* Aquí la pantalla pasa por debajo: un poco más de cuerpo. */
-    background:
-      linear-gradient(165deg, rgba(255,255,255,0.84), rgba(255,250,246,0.66));
+    /* Aquí la pantalla pasa por debajo: casi sólido. */
+    background: linear-gradient(165deg, rgba(255,255,255,0.97), rgba(252,243,235,0.95));
   }
   .mn-riel > img, .mn-boton:nth-of-type(n+5):not(.mn-mas) { display: none; }
   .mn-boton { min-height: 56px; font-size: 13px; gap: 4px; border-radius: 19px; }

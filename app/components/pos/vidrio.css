@@ -111,6 +111,8 @@
 .pv-item { background: rgba(255,255,255,0.62); border: 1px solid rgba(255,255,255,0.95); border-radius: 20px; padding: 11px;
   box-shadow: inset 0 1px 0 #fff, 0 5px 14px rgba(120,80,50,0.08); }
 .pv-productos { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+/* El catálogo trae cientos de productos: solo se dibujan los que se ven. */
+.pv-productos > .pv-item { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .pv-total { font-size: 50px; line-height: 1.1; font-weight: 800; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
 
 /* La tarjeta del total, con Chapo parado encima. */

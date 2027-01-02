@@ -8,6 +8,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Plus, X } from 'lucide-react'
 import { Cerrar, Pregunta, Ventana } from '@/app/components/catalogo/Piezas'
+import AccesoNuevo from '@/app/components/clientes/AccesoNuevo'
+import { claveNueva } from '@/lib/clientes/acceso'
+import { a10Digitos } from '@/lib/whatsapp/telefono'
 
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 // Con centavos van siempre los dos dígitos ($108.60); los enteros, sin ceros.
@@ -82,6 +85,7 @@ export function BuscaCliente({ clientes, clienteId, onElegir, onCreado, falta, n
   const [alta, setAlta] = useState(null) // { nombre, telefono }
   const [creando, setCreando] = useState(false)
   const [error, setError] = useState('')
+  const [acceso, setAcceso] = useState(null) // { c, clave } de quien se acaba de dar de alta
   const elegido = clientes.find(c => c.id === clienteId)
 
   if (clienteId) {
@@ -91,6 +95,7 @@ export function BuscaCliente({ clientes, clienteId, onElegir, onCreado, falta, n
           <i aria-hidden>{iniciales(elegido?.nombre)}</i>{elegido?.nombre || 'Cliente'}
           <button type="button" aria-label="Cambiar cliente" disabled={disabled} onClick={() => { onElegir(null); setQ('') }}><X size={18} aria-hidden /></button>
         </div>
+        {acceso?.c.id === clienteId && <AccesoNuevo acceso={acceso} />}
       </div>
     )
   }
@@ -98,21 +103,24 @@ export function BuscaCliente({ clientes, clienteId, onElegir, onCreado, falta, n
   const t = q.trim().toLowerCase()
   const sugeridos = t ? clientes.filter(c => c.rol === 'cliente' && (c.nombre?.toLowerCase().includes(t) || c.telefono?.includes(t))).slice(0, 6) : []
   const crear = async () => {
-    if (!alta.nombre.trim() || !alta.telefono.trim()) { setError('Faltan el nombre o el teléfono.'); return }
+    const nombre = alta.nombre.trim(), tel = a10Digitos(alta.telefono), clave = claveNueva()
+    if (!nombre) { setError('Falta el nombre.'); return }
+    if (tel.length !== 10) { setError('El teléfono lleva diez números.'); return }
     setCreando(true)
     setError('')
     try {
       const res = await fetch('/api/clientes/crear', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          nombre: alta.nombre, telefono: alta.telefono,
-          usuario: alta.telefono, password: alta.telefono,
+          nombre, telefono: tel,
+          usuario: tel, password: clave,
           limite_credito: 0, requiere_anticipo: false,
         }),
       }).then(r => r.json())
       if (res.ok) {
         onCreado(res.cliente)
         onElegir(res.cliente.id)
+        setAcceso({ c: res.cliente, clave })
         setAlta(null)
       } else setError('No se pudo crear: ' + res.mensaje)
     } catch (err) { setError('No se pudo crear: ' + err.message) }
@@ -138,7 +146,7 @@ export function BuscaCliente({ clientes, clienteId, onElegir, onCreado, falta, n
             <Campo et="Nombre"><input value={alta.nombre} onChange={e => setAlta({ ...alta, nombre: e.target.value })} /></Campo>
             <Campo et="Teléfono"><input type="tel" value={alta.telefono} placeholder="10 dígitos" onChange={e => setAlta({ ...alta, telefono: e.target.value })} /></Campo>
           </div>
-          <p className="pv-suave" style={{ fontSize: 13 }}>Su usuario y contraseña iniciales serán su teléfono. Límite de crédito: $0.</p>
+          <p className="pv-suave" style={{ fontSize: 13 }}>Su usuario es su teléfono. Su contraseña se hace sola.</p>
           {error && <p className="pd-msg pd-mal">{error}</p>}
           <div className="pd-d2">
             <button type="button" className="pv-claro" disabled={creando} onClick={() => { setAlta(null); setError('') }}>Cancelar</button>

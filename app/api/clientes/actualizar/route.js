@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import bcrypt from 'bcryptjs'
 import { NextResponse } from 'next/server'
 import { requerirAdmin } from '@/lib/auth/session'
+import { guardarCopia } from '@/lib/clientes/claves'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -51,10 +52,12 @@ export async function PUT(req) {
       .from('clientes')
       .update(campos)
       .eq('id', id)
-      .select('id, nombre, usuario, telefono, celular_contacto, limite_credito, requiere_anticipo, activo, codigo_recoleccion')
+      .select('id, nombre, usuario, telefono, celular_contacto, limite_credito, requiere_anticipo, activo, codigo_recoleccion, rol')
       .single()
 
     if (error) return NextResponse.json({ ok: false, mensaje: error.message })
+    // Solo de clientes: las del equipo no se guardan en ningún lado.
+    if (password && data.rol === 'cliente') await guardarCopia(supabase, id, password)
     return NextResponse.json({ ok: true, cliente: data })
   } catch {
     return NextResponse.json({ ok: false, mensaje: 'Error del servidor' })

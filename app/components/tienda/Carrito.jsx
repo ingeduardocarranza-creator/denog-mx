@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { createClient } from '@supabase/supabase-js'
-import { MessageCircle, Minus, Package, Plus, Store, Trash2, Truck } from 'lucide-react'
+import { Check, MessageCircle, Minus, Package, Plus, Store, Trash2, Truck } from 'lucide-react'
 import { leerCarrito, guardarCarrito, vaciarCarrito, actualizarCantidad, quitarLinea, calcularTotales, sincronizarStock } from '../../../lib/mercadito/carritoUtils'
 import { presentar } from '../../../lib/mercadito/nombres'
 import { separarTalla } from '../../../lib/tallas'
@@ -14,10 +14,7 @@ const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL || '', proces
 const WHATSAPP = '526625486432'
 const nombreDe = (n) => presentar(n).nombre
 
-export const Chapo = () => (
-  // eslint-disable-next-line @next/next/no-img-element
-  <img className="chapo" src="/assets/chapo/chapo-neutral.webp" alt="Chapo, el perrito de Denog" />
-)
+export const Listo = () => <span className="bien"><Check size={38} strokeWidth={2.6} aria-hidden="true" /></span>
 
 export default function Carrito({ cliente, onCerrar }) {
   const [carrito, setCarrito] = useState(() => leerCarrito())
@@ -84,7 +81,7 @@ export default function Carrito({ cliente, onCerrar }) {
     const texto = `Pedido ${listo.folio || 'del Mercadito'}\nCliente: ${cliente?.nombre || nombre}\n\n${listo.lineas.map((l) => `• ${l.cantidad} x ${l.nombre}, ${dinero(l.precioUnitario * l.cantidad)}`).join('\n')}\n\nTotal: ${dinero(listo.total)}`
     return (
       <Ventana titulo="Lo recibimos" onCerrar={onCerrar}>
-        <Chapo />
+        <Listo />
         <p className="nota cen">{listo.folio && <>Tu pedido es el <b>{listo.folio}</b>. </>}{cliente ? 'Lo revisamos y se suma a tu cuenta.' : 'Te escribimos por WhatsApp para confirmarlo.'}</p>
         <div className="lis">{listo.lineas.map((l) => <Renglon key={l.productoId} id={l.productoId} foto={l.imagenUrl} nombre={l.nombre} cantidad={l.cantidad} precio={l.precioUnitario * l.cantidad} />)}</div>
         {cliente && <Link className="btn" href="/cliente/detalle" onClick={onCerrar}>Verlo en mi cuenta</Link>}

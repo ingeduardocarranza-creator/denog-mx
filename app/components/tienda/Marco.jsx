@@ -74,7 +74,7 @@ export default function Marco({ tab, titulo = '', inicio = false, ficha = false,
         <main className={`pag ${ficha ? 'una' : ''}`}>
           <header className={`cab ${inicio ? 'ini' : ''}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <Link className="logo" href={destino('/cliente')} aria-label="Denog, inicio"><img src="/logo-menu.webp" alt="Denog" /></Link>
+            <Link className="logo" href={destino('/cliente')} aria-label="Denog, inicio"><img src="/logo-denog.webp" alt="Denog" /></Link>
             {inicio ? <h1 aria-hidden="true">&nbsp;</h1> : <h1>{titulo}</h1>}
             <nav aria-label="Secciones">{TABS.map(([k, x, , r]) => <Link key={k} href={destino(r)} className={k === tab ? 'on' : ''} onClick={(e) => alTocar(e, r)}>{x}</Link>)}</nav>
             {carrito()}

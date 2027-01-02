@@ -8,7 +8,6 @@ import { PedidoPorConfirmar, SinConexion, TarjetaDomicilio, TarjetaEntrega, Tarj
 import { cuantos, Seccion, TarjetaProducto, VerMas } from '../components/tienda/Piezas'
 import { useCarrito } from '../components/tienda/useCarrito'
 import { useCuenta } from '../components/tienda/useCuenta'
-import PerritoRincon from '../components/cliente/PerritoRincon'
 import Seguimiento from '../seguimiento/[token]/Seguimiento'
 import { agruparPublicaciones } from '../../lib/mercadito/variantes'
 import { COLUMNAS_PUBLICAS } from '../../lib/mercadito/columnas'
@@ -32,7 +31,6 @@ function Inicio() {
 
   return (
     <>
-      <PerritoRincon />
       <div className="hola"><h1>{cliente ? `Hola, ${primerNombre(cliente.nombre)}` : '\u00a0'}</h1></div>
       {!cuenta ? <Cargando /> : !cuenta.ok ? <SinConexion onOtra={recargar} /> : (
         <div className="dosc">
@@ -45,7 +43,7 @@ function Inicio() {
           </div>
           <div className="pila">
             {demoMapa && <Seguimiento token="demo" compacto />}
-            {cuenta.activos.map((d) => <TarjetaDomicilio key={d.id} d={d} onVer={setVer} />)}
+            {cuenta.activos.map((d) => <TarjetaDomicilio key={d.id} d={d} cuenta={cuenta} onVer={setVer} />)}
             {cuenta.entregas.map((e) => <TarjetaEntrega key={e.k} e={e} onVer={setVer} />)}
             {cuenta.porConfirmar.map((p) => <PedidoPorConfirmar key={p.id} p={p} />)}
             {!cuenta.entregas.length && !cuenta.activos.length && !cuenta.porConfirmar.length && <section className="hoja"><h3>No tienes entregas pendientes</h3><p className="nota">Cuando compres algo, aquí verás cómo va.</p></section>}

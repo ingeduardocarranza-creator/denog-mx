@@ -75,7 +75,7 @@ export async function GET(req) {
       .not('tipo', 'in', '("Envío","Envío Foráneo")'),
     supabase
       .from('apartados_tienda')
-      .select('id, producto_id, nombre_producto, cantidad, precio_unitario, creado_en, productos_tienda!apartados_tienda_producto_id_fkey(imagen_url)')
+      .select('id, domicilio_id, producto_id, nombre_producto, cantidad, precio_unitario, creado_en, productos_tienda!apartados_tienda_producto_id_fkey(imagen_url)')
       .eq('cliente_id', cliente_id)
       .eq('estado', 'apartado')
       .order('creado_en', { ascending: true }),
@@ -88,6 +88,7 @@ export async function GET(req) {
   const apartados = (apartadosRes.data || []).map(a => ({
     id: a.id,
     producto_id: a.producto_id,
+    domicilio_id: a.domicilio_id || null,
     nombre: a.nombre_producto,
     cantidad: Number(a.cantidad) || 1,
     creado_en: a.creado_en,

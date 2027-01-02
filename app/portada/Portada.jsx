@@ -256,13 +256,9 @@ export default function Portada() {
                     </>
                   )}
                 </form>
-                <svg className="tear" id="tear" aria-hidden="true"></svg>
               </div>
-              <button className="dogpull" id="dogpull" type="button" aria-label="El perrito arranca la esquina de la tarjeta; tócalo para verlo otra vez">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img id="pd1" alt="" width="180" height="140" />
-              </button>
-              <svg className="tear tear2" id="tear2" aria-hidden="true"></svg>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <div className="chapo-s" id="chapo" aria-hidden="true"><img id="chapoimg" alt="" width="420" height="417" /></div>
             </div>
           </div></div>
         </section>

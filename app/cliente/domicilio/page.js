@@ -1,124 +1,98 @@
 'use client'
 import Link from 'next/link'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@supabase/supabase-js'
-import { Clock, MapPin, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Check, MapPin, Plus } from 'lucide-react'
 import Marco, { Cargando, useMarco } from '../../components/tienda/Marco'
-import { Chapo } from '../../components/tienda/Carrito'
+import { Listo as Palomita } from '../../components/tienda/Carrito'
 import { SinConexion, TarjetaDomicilio, VentanasCuenta } from '../../components/tienda/Cuenta'
-import { cuantos, diaLargo, diaMes, dinero, Elegir, Mini, TarjetaProducto, Ventana } from '../../components/tienda/Piezas'
+import { cuantos, diaLargo, dinero, TarjetaProducto, Ventana } from '../../components/tienda/Piezas'
 import { useCuenta } from '../../components/tienda/useCuenta'
-import FormDireccion, { FORM_VACIO } from '../../components/cliente/FormDireccion'
-import CalendarioEntrega, { iso } from '../../components/cliente/CalendarioEntrega'
+import { Campo, CamposContacto, CamposDireccion, puntoDe } from '../../components/domicilios/CamposRutaDomicilio'
+import EntregaCard from '../../components/domicilios/EntregaCard'
+import FechaHorario, { horariosCliente } from '../../components/domicilios/FechaHorario'
+import ResumenDomicilio from '../../components/domicilios/ResumenDomicilio'
+import { Mini as MiniDom, Numero } from '../../components/domicilios/Partes'
 import { COLUMNAS_PUBLICAS } from '../../../lib/mercadito/columnas'
 import { fotoDe } from '../../../lib/mercadito/estudio'
-import { horariosDelDia, parsearVentana } from '../../../lib/domicilios/horarios'
+import { presentar } from '../../../lib/mercadito/nombres'
 import { sumaArticulos } from '../../../lib/cliente/cuenta'
 
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL || '', process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '')
 const mandar = (url, method, cuerpo) => fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) }).then((r) => r.json()).catch(() => ({ ok: false, mensaje: 'No hay conexión. Intenta otra vez.' }))
 
-// Horarios de ese día; si es hoy, solo los que todavía no terminan.
-function horariosLibres(f) {
-  const ahora = new Date()
-  const min = ahora.getHours() * 60 + ahora.getMinutes()
-  return horariosDelDia(f).filter((h) => f !== iso(ahora) || (parsearVentana(h)?.finMin ?? 1440) > min)
-}
-
-// 14 días, sin domingos. Después de las 4:15 pm ya no se alcanza hoy.
-function diasDisponibles() {
-  const ahora = new Date()
-  const dias = []
-  for (let i = ahora.getHours() * 60 + ahora.getMinutes() >= 16 * 60 + 15 ? 1 : 0; dias.length < 14; i++) {
-    const d = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() + i)
-    if (horariosLibres(iso(d)).length) dias.push(d)
-  }
-  return dias
-}
-
 export default function Domicilio() {
   return <Marco tab="domicilio" titulo="A domicilio"><Pedir /></Marco>
 }
 
+const VACIA = { direccion: '', colonia: '', entre_calles: '', codigo_postal: '', referencias: '', instrucciones_acceso: '', celular_contacto: '', celular_contacto_adicional: '', alias: '', lat: '', lng: '', lat_ok: '' }
+const deGuardada = (d) => ({
+  ...VACIA, direccion: d.direccion || '', colonia: d.colonia || '', entre_calles: d.entre_calles || '', codigo_postal: d.codigo_postal || '', referencias: d.referencias || '',
+  instrucciones_acceso: d.instrucciones_acceso || '', celular_contacto: d.celular_contacto || '', alias: d.alias || '',
+  lat: d.lat ?? '', lng: d.lng ?? '', lat_ok: d.lat != null ? `${d.direccion || ''}|${d.colonia || ''}` : '',
+})
+const Paso = ({ n, t, children }) => <section className="dm-paso"><h3><Numero n={n} />{t}</h3>{children}</section>
+
+// Los mismos pasos y piezas que "Agendar" del panel y del punto de venta
+// (app/components/domicilios), sin elegir cliente ni lo del empaque y la ruta.
 function Pedir() {
   const { avisar } = useMarco()
   const { cuenta, recargar } = useCuenta()
   const [fuera, setFuera] = useState([]) // entregas que NO quiere en este domicilio
+  const [conApartado, setConApartado] = useState({})
   const [direcciones, setDirecciones] = useState(null)
-  const [dirId, setDirId] = useState(null)
-  const [dias] = useState(diasDisponibles)
-  const [fecha, setFecha] = useState(() => iso(dias[0]))
-  const [horario, setHorario] = useState('')
-  const [notas, setNotas] = useState('')
-  const [ventana, setVentana] = useState(null) // { dir } | { borrar }
+  const [dirId, setDirId] = useState(null) // id guardado o 'nueva'
+  const [editar, setEditar] = useState(false)
+  const [borrando, setBorrando] = useState(false)
+  const [form, setForm] = useState({ ...VACIA, fecha_preferida: '', horario: '', notas: '' })
   const [ver, setVer] = useState(null)
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [listo, setListo] = useState(null)
+  const celular = useRef('')
   const id = cuenta?.cliente.id
+  const poner = (x) => { setError(''); setForm((f) => ({ ...f, ...x })) }
+
+  const usar = (d) => { setDirId(d.id); setEditar(false); setForm((f) => ({ ...f, ...deGuardada(d), celular_contacto: d.celular_contacto || celular.current })) }
+  const usarNueva = () => { setDirId('nueva'); setEditar(true); setForm((f) => ({ ...f, ...VACIA, celular_contacto: celular.current })) }
 
   useEffect(() => {
     if (!id) return
-    fetch(`/api/clientes/direcciones?cliente_id=${id}`).then((r) => r.json()).then((d) => {
+    fetch(`/api/clientes/direcciones?cliente_id=${id}`).then((r) => r.json()).catch(() => ({})).then((d) => {
       const l = d.direcciones || []
-      setDirecciones(l); setDirId((x) => x || l[0]?.id || null)
-    }).catch(() => setDirecciones([]))
+      celular.current = d.perfil?.celular || ''
+      setDirecciones(l)
+      if (l[0]) usar(l[0]); else usarNueva()
+    })
   }, [id])
 
   const entregas = useMemo(() => {
     if (!cuenta) return []
     const yaVan = new Set(cuenta.activos.flatMap((d) => d.entrega_ids || []))
-    return cuenta.entregas.filter((e) => e.lista && e.entrega_id && e.porRecoger.length && !yaVan.has(e.entrega_id))
+    return cuenta.entregas.filter((e) => e.lista && e.entrega_id && e.fecha && e.porRecoger.length && !yaVan.has(e.entrega_id))
       // Lo que ya se llevó de esa entrega también cuenta: sus pagos lo cubren.
-      .map((e) => ({ ...e, paga: Math.min(sumaArticulos(e.porRecoger), e.falta) }))
+      .map((e) => { const total = sumaArticulos(e.porRecoger); return { ...e, productos: e.porRecoger, total, paga: Math.min(total, e.falta) } })
   }, [cuenta])
-  const elegidas = entregas.filter((e) => !fuera.includes(e.entrega_id))
-  const productos = elegidas.reduce((s, e) => s + e.paga, 0)
-  const dir = direcciones?.find((d) => d.id === dirId)
-  const envio = useEnvio(dir)
-
-  // Primero sale lo más antiguo: al quitar una, se quitan las que le siguen.
-  const tocar = (i) => setFuera(fuera.includes(entregas[i].entrega_id) ? entregas.slice(i + 1).map((e) => e.entrega_id).filter((x) => fuera.includes(x)) : entregas.slice(i).map((e) => e.entrega_id))
-
-  const pedir = async () => {
-    if (!elegidas.length) return setError('Elige qué te llevamos.')
-    if (!dir) return setError('Agrega tu dirección.')
-    if (!horario) return setError('Elige a qué hora.')
-    setEnviando(true); setError('')
-    const r = await mandar('/api/domicilios/crear', 'POST', {
-      cliente_id: id, entrega_ids: elegidas.map((e) => e.entrega_id),
-      direccion: dir.direccion, colonia: dir.colonia, referencias: dir.referencias || '', entre_calles: dir.entre_calles || '',
-      instrucciones_acceso: dir.instrucciones_acceso || '', direccion_id: dir.id,
-      lat: typeof dir.lat === 'number' ? dir.lat : null, lng: typeof dir.lng === 'number' ? dir.lng : null, celular_contacto: dir.celular_contacto || '',
-      fecha_preferida: fecha, horario, notas, distancia_km: null, costo_envio: null, subtotal: productos, total: null,
-    })
-    setEnviando(false)
-    if (!r.ok) return setError(r.mensaje || 'No se pudo pedir tu domicilio.')
-    setListo({ id: r.domicilio?.id, fecha, horario })
-    window.scrollTo({ top: 0 })
-  }
-
-  const borrar = async (d) => {
-    const r = await mandar('/api/clientes/direcciones', 'DELETE', { id: d.id, cliente_id: id })
-    if (!r.ok) return avisar('No se pudo borrar')
-    const l = direcciones.filter((x) => x.id !== d.id)
-    setDirecciones(l); setVentana(null)
-    if (dirId === d.id) setDirId(l[0]?.id || null)
-  }
 
   if (!cuenta || !direcciones) return <Cargando />
   if (!cuenta.ok) return <SinConexion onOtra={recargar} />
   if (listo) return <Listo {...listo} cliente={cuenta.cliente} />
 
-  const activos = cuenta.activos.map((d) => <TarjetaDomicilio key={d.id} d={d} onVer={setVer} />)
+  const apartados = cuenta.apartados.filter((a) => !a.domicilio_id)
+  const lleva = entregas.filter((e) => !fuera.includes(e.entrega_id))
+  const llevaAp = apartados.filter((a) => conApartado[a.id])
+  const porPagar = lleva.reduce((s, e) => s + e.paga, 0) + llevaAp.reduce((s, a) => s + a.saldo, 0)
+  const activos = cuenta.activos.map((d) => <TarjetaDomicilio key={d.id} d={d} cuenta={cuenta} onVer={setVer} />)
   const ventanas = <VentanasCuenta cuenta={cuenta} ver={ver} onVer={setVer} />
-  if (!entregas.length) {
+  const titulo = <div className="hola solo"><h1 style={{ fontSize: 44 }}>A domicilio</h1></div>
+
+  if (!entregas.length && !apartados.length) {
     return (
       <>
-        <div className="hola solo"><h1 style={{ fontSize: 44 }}>A domicilio</h1></div>
-        <div className="pila" style={{ maxWidth: 620, width: '100%', margin: '0 auto' }}>
+        {titulo}
+        <div className="pila" style={{ maxWidth: 720, width: '100%', margin: '0 auto' }}>
           {activos}
-          {!activos.length && <div className="vacio"><Chapo /><h2>Nada por llevarte hoy</h2><p className="nota">Cuando tu entrega esté en la tienda, aquí la pides a tu casa.</p></div>}
+          {!activos.length && <div className="vacio"><h2>Nada por llevarte hoy</h2><p className="nota">Cuando tu entrega esté en la tienda, aquí la pides a tu casa.</p></div>}
           <Link className="btn" href="/mercadito">Ver el Mercadito</Link>
         </div>
         {ventanas}
@@ -126,94 +100,100 @@ function Pedir() {
     )
   }
 
+  // Siempre de la más antigua a la más nueva: quitar una quita las que siguen.
+  const tocar = (i) => { setError(''); setFuera(fuera.includes(entregas[i].entrega_id) ? entregas.slice(i + 1).map((e) => e.entrega_id).filter((x) => fuera.includes(x)) : entregas.slice(i).map((e) => e.entrega_id)) }
+  const guardada = direcciones.find((d) => d.id === dirId)
+  const punto = puntoDe(form)
+  const verCampos = !guardada || editar
+  const falta = !lleva.length && !llevaAp.length ? 'Elige qué te llevamos' : !form.direccion.trim() || !form.colonia.trim() ? 'Falta tu dirección' : verCampos && !punto ? 'Confirma tu casa en el mapa' : !form.fecha_preferida ? 'Elige el día' : !horariosCliente(form.fecha_preferida).includes(form.horario) ? 'Elige el horario' : ''
+
+  const pedir = async () => {
+    setEnviando(true); setError('')
+    const { direccion, colonia, referencias, celular_contacto, entre_calles, instrucciones_acceso } = form
+    // La dirección nueva, o lo que corrigió, queda guardado para la próxima.
+    let direccion_id = guardada?.id || null
+    if (verCampos) {
+      const g = await mandar('/api/clientes/direcciones', guardada ? 'PATCH' : 'POST', { ...(guardada ? { id: guardada.id } : {}), cliente_id: id, alias: form.alias || null, direccion, colonia, referencias, celular_contacto, entre_calles, instrucciones_acceso, codigo_postal: form.codigo_postal || null, lat: punto.lat, lng: punto.lng })
+      if (!g.ok) { setEnviando(false); setError(g.mensaje || 'No se pudo guardar tu dirección.'); return }
+      direccion_id = g.direccion.id
+      setDirecciones((l) => [g.direccion, ...l.filter((x) => x.id !== g.direccion.id)]); setDirId(g.direccion.id); setEditar(false)
+    }
+    const r = await mandar('/api/domicilios/crear', 'POST', {
+      cliente_id: id, entrega_ids: lleva.map((e) => e.entrega_id), apartado_ids: llevaAp.map((a) => a.id),
+      direccion, colonia, referencias, entre_calles, instrucciones_acceso, direccion_id, lat: punto?.lat ?? null, lng: punto?.lng ?? null,
+      celular_contacto, celular_contacto_adicional: form.celular_contacto_adicional,
+      fecha_preferida: form.fecha_preferida, horario: form.horario, notas: form.notas, distancia_km: null, costo_envio: null,
+      // El total de la mercancía, igual que en el panel: lo pagado se descuenta allá.
+      subtotal: lleva.reduce((s, e) => s + e.total, 0) + llevaAp.reduce((s, a) => s + (a.total || 0), 0), total: null,
+    })
+    setEnviando(false)
+    if (!r.ok) { setError(r.mensaje || 'No se pudo pedir tu domicilio.'); return }
+    setListo({ id: r.domicilio?.id, fecha: form.fecha_preferida, horario: form.horario })
+    window.scrollTo({ top: 0 })
+  }
+
+  const borrar = async () => {
+    const r = await mandar('/api/clientes/direcciones', 'DELETE', { id: guardada.id, cliente_id: id })
+    setBorrando(false)
+    if (!r.ok) { avisar('No se pudo borrar'); return }
+    const l = direcciones.filter((x) => x.id !== guardada.id)
+    setDirecciones(l)
+    if (l[0]) usar(l[0]); else usarNueva()
+  }
+
   return (
     <>
-      <div className="hola solo"><h1 style={{ fontSize: 44 }}>A domicilio</h1></div>
-      <div className="dosc">
-        <div className="pila">
-          {activos}
-          <section className="hoja"><h3>Te llevamos</h3>
-            <div className="grup">{entregas.map((e, i) => (
-              <div key={e.k} className="grup" style={{ gap: 12 }}>
-                <Elegir on={!fuera.includes(e.entrega_id)} onClick={() => tocar(i)} titulo={`Entrega del ${diaMes(e.fecha)}`}>{cuantos(e.porRecoger.length, 'artículo', 'artículos')}{e.paga > 0 ? `, faltan ${dinero(e.paga)}` : ', ya pagada'}</Elegir>
-                <div className="mins" style={{ paddingLeft: 6 }}>{e.porRecoger.slice(0, 4).map((p) => <Mini key={p.id} url={p.imagen_url_firmada} cantidad={p.cantidad} nombre={p.descripcion} onClick={() => setVer({ v: 'entrega', k: e.k })} />)}{e.porRecoger.length > 4 && <span className="nota">+{e.porRecoger.length - 4}</span>}</div>
+      {titulo}
+      {activos}
+      <section className="hoja dmc dm-ven dm-cu">
+        <div className="dm-pasos">
+          <Paso n={1} t="Qué te llevamos">
+            {entregas.map((e, i) => (
+              <EntregaCard key={e.k} cliente entrega={e} esPrimera={i === 0 && entregas.length > 1} seleccionada={lleva.includes(e)} bloqueada={i > 0 && !lleva.includes(entregas[i - 1])}
+                anticipos={[{ monto: e.total - e.paga }]} onToggle={() => tocar(i)} />
+            ))}
+            {apartados.map((a) => (
+              <button key={a.id} type="button" className="dm-eg" aria-pressed={!!conApartado[a.id]} onClick={() => { setError(''); setConApartado((c) => ({ ...c, [a.id]: !c[a.id] })) }}>
+                <span className="pv-casilla" aria-hidden>{conApartado[a.id] && <Check size={18} />}</span>
+                <MiniDom it={{ foto: fotoDe(a.producto_id, a.imagen_url, true)?.src, cantidad: a.cantidad }} />
+                <span className="dm-q"><b>{presentar(a.nombre).nombre}</b><span className="cj-su">Apartado en la tienda</span></span>
+                <span className={`dm-m ${a.saldo ? '' : 'ok'}`}>{a.saldo ? `Falta ${dinero(a.saldo)}` : 'Pagado'}</span>
+              </button>
+            ))}
+          </Paso>
+          <Paso n={2} t="A dónde">
+            {direcciones.length > 0 && (
+              <div className="dm-ops">
+                {direcciones.map((d) => <button key={d.id} type="button" className="dm-op" aria-pressed={dirId === d.id} onClick={() => usar(d)}>{d.alias && <b>{d.alias}</b>}{d.direccion}<br />{d.colonia}</button>)}
+                <button type="button" className="dm-op" aria-pressed={dirId === 'nueva'} onClick={usarNueva}><Plus size={22} aria-hidden /><b>Otra dirección</b></button>
               </div>
-            ))}</div>
-          </section>
-          <section className="hoja"><h3>A dónde</h3>
-            <div className="grup">{direcciones.map((d) => (
-              <div key={d.id} style={{ display: 'grid', gap: 2 }}>
-                <Elegir on={d.id === dirId} onClick={() => setDirId(d.id)} icono={MapPin} titulo={d.alias || d.direccion}>{d.alias ? `${d.direccion}, ${d.colonia}` : d.colonia}</Elegir>
-                {d.id === dirId && <div style={{ display: 'flex', gap: 22, paddingLeft: 10 }}><button type="button" className="link" onClick={() => setVentana({ dir: d })}><Pencil size={16} />Cambiar</button><button type="button" className="link" onClick={() => setVentana({ borrar: d })}><Trash2 size={16} />Borrar</button></div>}
-              </div>
-            ))}</div>
-            <button type="button" className="cla" onClick={() => setVentana({ dir: null })}><Plus size={20} />Agregar dirección</button>
-          </section>
+            )}
+            {verCampos ? (
+              <>
+                <CamposDireccion key={dirId} form={form} onChange={poner} />
+                <Campo form={form} onChange={poner} et="Ponle un nombre" k="alias" placeholder="Casa, Trabajo, Mamá" />
+              </>
+            ) : (
+              <>
+                {punto && <p className="dm-aviso"><MapPin size={20} aria-hidden />Punto confirmado en el mapa</p>}
+                <div style={{ display: 'flex', gap: 22 }}><button type="button" className="dm-liga" onClick={() => setEditar(true)}>Ver o corregir esta dirección</button><button type="button" className="dm-liga" onClick={() => setBorrando(true)}>Borrarla</button></div>
+              </>
+            )}
+            <CamposContacto form={form} onChange={poner} />
+          </Paso>
+          <Paso n={3} t="Cuándo">
+            <FechaHorario cliente form={form} onChange={poner} />
+            <Campo form={form} onChange={poner} et="Notas" k="notas" placeholder="Algo más que debamos saber" />
+          </Paso>
         </div>
-        <div className="pila">
-          <section className="hoja"><h3>Cuándo</h3>
-            <CalendarioEntrega dias={dias} seleccionada={fecha} onSelect={(f) => { setFecha(f); if (!horariosLibres(f).includes(horario)) setHorario('') }} />
-            <div className="grup">{horariosLibres(fecha).map((h) => <Elegir key={h} on={horario === h} onClick={() => { setHorario(h); setError('') }} icono={Clock} titulo={h.replace(' - ', ' a ').replace(/(am|pm)/g, ' $1')}>{diaLargo(fecha)}</Elegir>)}</div>
-            <label className="cam">¿Algo que debamos saber?<textarea value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Opcional" /></label>
-          </section>
-          <section className="hoja">
-            <div className="sum">
-              <div>Lo que falta pagar<b>{dinero(productos)}</b></div>
-              <div>Envío<b>{!dir ? 'Elige tu dirección' : !envio ? 'Calculando…' : envio.costo != null ? dinero(envio.costo) : 'Te lo confirmamos'}</b></div>
-              <div className="tt">Pagas al recibir<b>{dinero(productos + (envio?.costo || 0))}</b></div>
-            </div>
-            {error && <div className="avi r" role="alert">{error}</div>}
-            <button type="button" className="btn" disabled={enviando} onClick={pedir}>{enviando ? 'Mandando…' : 'Pedir mi domicilio'}</button>
-          </section>
-        </div>
-      </div>
+        <ResumenDomicilio cliente direccion={form.direccion} colonia={form.colonia} porPagar={porPagar}>
+          {error && <p className="dm-msg mal" role="alert">{error}</p>}
+          <button type="button" className="pv-btn dm-g" disabled={!!falta || enviando} onClick={pedir}>{enviando ? 'Mandando…' : falta || 'Pedir mi domicilio'}</button>
+        </ResumenDomicilio>
+      </section>
       {ventanas}
-      {ventana && 'dir' in ventana && <VentanaDireccion clienteId={id} dir={ventana.dir} onCerrar={() => setVentana(null)} onListo={(d) => { setDirecciones((l) => (ventana.dir ? l.map((x) => (x.id === d.id ? d : x)) : [d, ...l])); setDirId(d.id); setVentana(null); setError('') }} />}
-      {ventana?.borrar && <Ventana titulo="¿Borrar esta dirección?" onCerrar={() => setVentana(null)}><p className="nota">{ventana.borrar.direccion}, {ventana.borrar.colonia}</p><button type="button" className="btn" onClick={() => borrar(ventana.borrar)}>Sí, borrarla</button><button type="button" className="cla" onClick={() => setVentana(null)}>Dejarla</button></Ventana>}
+      {borrando && <Ventana titulo="¿Borrar esta dirección?" onCerrar={() => setBorrando(false)}><p className="nota">{guardada.direccion}, {guardada.colonia}</p><button type="button" className="btn" onClick={borrar}>Sí, borrarla</button><button type="button" className="cla" onClick={() => setBorrando(false)}>Dejarla</button></Ventana>}
     </>
-  )
-}
-
-// Envío: $50 hasta 5 km, $70 de ahí en adelante. A más de 15 km se confirma
-// por WhatsApp (lo calcula /api/domicilios/distancia).
-function useEnvio(dir) {
-  const [res, setRes] = useState(null)
-  const clave = dir ? `${dir.direccion}|${dir.colonia}` : ''
-  useEffect(() => {
-    if (!clave) return
-    let vivo = true
-    const [direccion, colonia] = clave.split('|')
-    mandar('/api/domicilios/distancia', 'POST', { direccion, colonia }).then((d) => { if (vivo) setRes({ clave, costo: d.ok && d.dentroCobertura ? d.costoEnvio : null }) })
-    return () => { vivo = false }
-  }, [clave])
-  return res?.clave === clave ? res : null
-}
-
-function VentanaDireccion({ clienteId, dir, onCerrar, onListo }) {
-  const [f, setF] = useState(() => (dir ? {
-    alias: dir.alias || '', calle: dir.direccion || '', colonia: dir.colonia || '', cp: dir.codigo_postal || '', entre_calles: dir.entre_calles || '', referencias: dir.referencias || '',
-    instrucciones_acceso: dir.instrucciones_acceso || '', celular: dir.celular_contacto || '', lat: dir.lat ?? '', lng: dir.lng ?? '', punto_ok: typeof dir.lat === 'number' && typeof dir.lng === 'number',
-  } : FORM_VACIO))
-  const [error, setError] = useState('')
-  const [guardando, setGuardando] = useState(false)
-  const guardar = async () => {
-    if (!f.calle.trim() || !f.colonia.trim()) return setError('Escribe tu calle y tu colonia.')
-    if (!f.punto_ok || f.lat === '' || f.lng === '') return setError('Falta confirmar tu casa en el mapa.')
-    setGuardando(true); setError('')
-    const r = await mandar('/api/clientes/direcciones', dir ? 'PATCH' : 'POST', {
-      ...(dir ? { id: dir.id } : {}), cliente_id: clienteId, lat: Number(f.lat), lng: Number(f.lng), alias: f.alias || null, direccion: f.calle, colonia: f.colonia, codigo_postal: f.cp || null,
-      entre_calles: f.entre_calles, referencias: f.referencias, instrucciones_acceso: f.instrucciones_acceso, celular_contacto: f.celular,
-    })
-    setGuardando(false)
-    if (!r.ok) return setError(r.mensaje || 'No se pudo guardar.')
-    onListo(r.direccion)
-  }
-  return (
-    <Ventana titulo={dir ? 'Cambiar dirección' : 'Nueva dirección'} onCerrar={onCerrar}>
-      <FormDireccion f={f} setF={setF} />
-      {error && <div className="avi r" role="alert">{error}</div>}
-      <button type="button" className="btn" disabled={guardando} onClick={guardar}>{guardando ? 'Guardando…' : 'Guardar dirección'}</button>
-    </Ventana>
   )
 }
 
@@ -241,7 +221,7 @@ function Listo({ id, fecha, horario, cliente }) {
   }
   return (
     <div className="pila" style={{ paddingTop: 20 }}>
-      <div className="vacio"><Chapo /><h2>Ya quedó tu domicilio</h2><p className="nota">{diaLargo(fecha)}, {horario.replace(' - ', ' a ')}.<br />Te avisamos por WhatsApp cuando salga.</p></div>
+      <div className="vacio"><Palomita /><h2>Ya quedó tu domicilio</h2><p className="nota">{diaLargo(fecha)}, {horario.replace(' - ', ' a ')}.<br />Te avisamos por WhatsApp cuando salga.</p></div>
       {estado === 'sumado' ? <div className="avi v cen">Lo del Mercadito va en el mismo viaje.</div> : l.length > 0 && id && (
         <section className="sec"><div className="cabs"><div><h2>¿Te llevamos algo más?</h2><p>Va en el mismo viaje</p></div></div>
           <div className="riel">{l.map((p) => <TarjetaProducto key={p.id} producto={p} href={null} enCarrito={lleva[p.id] || 0} onAgregar={sumar} />)}</div>

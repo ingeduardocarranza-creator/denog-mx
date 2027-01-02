@@ -1,10 +1,15 @@
 'use client'
+import '../pos/vidrio.css'
+import '../caja/caja.css'
+import '../domicilios/domicilios.css'
 // Tarjetas y ventanas de la cuenta del cliente: las usan Inicio y Mi cuenta.
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { create as crearMatrizQR } from 'qrcode/lib/core/qrcode.js'
-import { Banknote, Camera, CircleCheck, Landmark, QrCode } from 'lucide-react'
+import { Banknote, Camera, CircleCheck, Landmark, MapPin, MessageCircle, QrCode } from 'lucide-react'
 import Seguimiento from '../../seguimiento/[token]/Seguimiento'
+import { Tira } from '../domicilios/Partes'
+import { fotoDe } from '../../../lib/mercadito/estudio'
 import { CONFIRMADOS, totalPedidoMercadito } from '../../../lib/cliente/cuenta'
 import { cuantos, diaLargo, diaMes, dinero, Hojita, Mini, Pasos, Renglon, Ventana } from './Piezas'
 
@@ -61,7 +66,7 @@ export const PedidoPorConfirmar = ({ p }) => (
   </section>
 )
 
-const DOM = { pendiente: ['Por confirmar', 1, ''], confirmado: ['Confirmado', 2, 'v'], en_camino: ['En camino', 3, 'v'] }
+const DOM = { pendiente: ['Por confirmar', 1], confirmado: ['Confirmado', 2], en_camino: ['En camino', 3] }
 const cuentaDom = (d) => {
   const grupos = {}
   ;(d.productos_detalle || []).forEach((p) => { (grupos[p.entrega_id] ||= { id: p.entrega_id, fecha: p.entregas?.fecha_entrega, items: [], total: 0 }).items.push(p); grupos[p.entrega_id].total += p.precio_venta || 0 })
@@ -75,20 +80,36 @@ const cuentaDom = (d) => {
   return { g, mk, ap, prod, pagado, envio, paga: Math.max(0, prod + mk + ap + envio - pagado) }
 }
 
-export function TarjetaDomicilio({ d, onVer }) {
-  const [t, n, c] = DOM[d.estado] || [d.estado, 1, '']
-  const q = cuentaDom(d)
+// Lo que va en un domicilio. No trae fotos: se toman de sus pedidos.
+const llevaDom = (d, cuenta) => {
+  const suyo = Object.fromEntries(cuenta.pedidos.map((p) => [p.id, p]))
+  return [
+    ...(d.productos_detalle || []).map((p, n) => ({ clave: `e${n}`, nombre: p.descripcion, cantidad: p.cantidad || 1, precio: p.precio_venta, foto: fotoPedido(suyo[p.id] || p), fragil: !!suyo[p.id]?.apartado_fragil, nota: p.estado?.toLowerCase() === 'entregado' ? 'Ya lo recogiste' : '' })),
+    ...(d.mercadito_detalle || []).flatMap((m) => (m.items || []).map((i, n) => ({ clave: `${m.id}${n}`, id: i.producto_id, nombre: i.nombre, cantidad: i.cantidad, precio: (i.precio_unitario || 0) * (i.cantidad || 0), foto: fotoDe(i.producto_id, i.imagen_url, true)?.src || null, url: i.imagen_url, nota: CONFIRMADOS.includes(m.estado) ? '' : 'Por confirmar' }))),
+    ...(d.apartados_detalle || []).map((a) => ({ clave: a.id, nombre: a.nombre, cantidad: a.cantidad, precio: a.saldo, foto: a.foto })),
+  ]
+}
+
+// Mismas piezas que la tarjeta de reparto del panel.
+export function TarjetaDomicilio({ d, cuenta, onVer }) {
+  const [t, n] = DOM[d.estado] || [d.estado, 1]
+  const abrir = () => onVer({ v: 'domicilio', k: d.id })
   return (
     <>
       {d.estado === 'en_camino' && d.seguimiento_token && <Seguimiento token={d.seguimiento_token} compacto />}
-      <section className="hoja">
-        <button type="button" className="ent" style={{ alignItems: 'center' }} onClick={() => onVer({ v: 'domicilio', k: d.id })}>
+      <section className="hoja dm-hero dmc">
+        <div className="dm-ar">
           <Hojita fecha={d.fecha_preferida} />
-          <span className="q"><h3>Tu domicilio</h3><p>{d.horario || (d.fecha_preferida ? diaLargo(d.fecha_preferida) : '')}</p></span>
-          <span className="m"><small>Al recibir</small>{dinero(q.paga)}</span>
-        </button>
-        <div className="chis"><span className={`chi ${c}`}>{t}</span></div>
+          <span className="dm-q"><span className="dm-et">{t}</span><h2>Tu domicilio</h2><span className="cj-su">{d.horario}</span></span>
+          <span className="dm-cob"><small>Al recibir</small><b>{dinero(cuentaDom(d).paga)}</b></span>
+        </div>
+        <div className="dm-ir">
+          <a className="dm-mapa" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.lat && d.lng ? `${d.lat},${d.lng}` : `${d.direccion}, ${d.colonia}, Hermosillo`)}`} target="_blank" rel="noreferrer"><MapPin size={24} /><span><b>{d.direccion}</b>{d.colonia}{d.referencias && <small>{d.referencias}</small>}</span></a>
+          <a className="dm-tel" href={WA} target="_blank" rel="noreferrer"><MessageCircle size={24} /><b>WhatsApp</b></a>
+        </div>
+        <Tira items={llevaDom(d, cuenta).filter((i) => i.nota !== 'Ya lo recogiste')} nombre="tu domicilio" onVer={abrir} />
         <Pasos van={n} pasos={['Pedido', 'Confirmado', 'En camino']} />
+        <button type="button" className="pv-claro dm-g" onClick={abrir}>Ver el detalle</button>
       </section>
     </>
   )
@@ -172,15 +193,11 @@ export function VentanasCuenta({ cuenta, ver, onVer }) {
     const d = cuenta.activos.find((x) => x.id === ver.k)
     if (!d) return null
     const q = cuentaDom(d)
-    // El domicilio no trae fotos: se toman de sus pedidos.
-    const suyo = Object.fromEntries(cuenta.pedidos.map((p) => [p.id, p]))
     return (
       <Ventana titulo="Tu domicilio" onCerrar={cerrar}>
         <p className="nota">{[d.fecha_preferida && diaLargo(d.fecha_preferida), d.horario].filter(Boolean).join(', ')}{d.direccion && <><br />{[d.direccion, d.colonia].filter(Boolean).join(', ')}</>}</p>
         <div className="lis">
-          {q.g.flatMap((g) => g.items.map((p, n) => <Renglon key={`${g.id}${n}`} foto={fotoPedido(suyo[p.id] || p)} nombre={p.descripcion} cantidad={p.cantidad} precio={p.precio_venta} fragil={suyo[p.id]?.apartado_fragil} nota={p.estado?.toLowerCase() === 'entregado' ? 'Ya lo recogiste' : ''} onFoto={setFoto} />))}
-          {(d.mercadito_detalle || []).flatMap((m) => (m.items || []).map((i, n) => <Renglon key={`${m.id}${n}`} id={i.producto_id} foto={i.imagen_url} nombre={i.nombre} cantidad={i.cantidad} precio={(i.precio_unitario || 0) * (i.cantidad || 0)} nota={CONFIRMADOS.includes(m.estado) ? '' : 'Por confirmar'} />))}
-          {(d.apartados_detalle || []).map((a) => <Renglon key={a.id} foto={a.foto} nombre={a.nombre} cantidad={a.cantidad} precio={a.saldo} />)}
+          {llevaDom(d, cuenta).map((i) => <Renglon key={i.clave} id={i.id} foto={i.id ? i.url : i.foto} nombre={i.nombre} cantidad={i.cantidad} precio={i.precio} fragil={i.fragil} nota={i.nota} onFoto={setFoto} />)}
         </div>
         <Suma filas={[['Tus artículos', q.prod + q.mk + q.ap], q.envio > 0 && ['Envío', q.envio], q.pagado > 0 && ['Ya pagaste', q.pagado], ['Pagas al recibir', q.paga, 1]]} />
         {d.estado === 'pendiente' && <div className="avi">Te confirmamos{q.envio > 0 ? '' : ' el costo del envío'} por WhatsApp.</div>}

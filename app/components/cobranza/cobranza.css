@@ -1,0 +1,47 @@
+/* Cobranza: la lista de quién debe y su ficha. Se apoya en estados-cuenta/,
+   domicilios/, caja/ y pos/; aquí todo empieza con .cz-. */
+.cz-cifras { display:flex;gap:30px;flex:1 1 300px }
+.cz-cifras b { font-size:30px;line-height:1.1 }
+.cz-cifras>:first-child b { color:#8f3219 }
+.cz-sep { display:flex;justify-content:space-between;gap:10px;padding:14px 11px 5px;font-size:14px;font-weight:800;color:#98391f }
+.cz .ec-no.az, .dm-ven .ec-no.az { color:#2f4f78 }
+.cz .ec-din .ec-no { justify-content:flex-end;margin-bottom:3px }
+.cz .ec-din>div:last-child { min-width:0 }
+.cz-cuatro { display:grid;grid-template-columns:1fr 1fr;gap:9px }
+.cz-cuatro>* { min-height:54px;padding:0 10px;font-size:15px }
+.cz-liga { min-height:44px;font-weight:700;color:#98391f;text-decoration:underline;text-underline-offset:3px;cursor:pointer }
+
+.cz-his>div { display:flex;gap:12px;padding:10px 0 }
+.cz-his>div+div { border-top:1px solid rgba(42,33,24,.1) }
+.cz-his svg { flex:none;color:#98391f;margin-top:1px }
+.cz-his .ok svg { color:#0b6e4f }
+.cz-his b { display:block;font-weight:800;line-height:1.3 }
+.cz-his small { display:block;font-size:14px;font-weight:600;color:var(--pv-suave);overflow-wrap:anywhere }
+
+.cz-ent { padding:13px 15px;border-radius:20px;background:rgba(255,255,255,.66);border:1px solid #fff }
+.cz-ent-t { display:flex;align-items:center;gap:10px;flex-wrap:wrap }
+.cz-ent-t>b { font-size:16.5px;font-weight:800 }
+.cz-ent-t>.dm-m { margin-left:auto }
+.cz-pie { display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:10px;border-top:1px solid rgba(42,33,24,.1);font-size:14px;font-weight:700;color:var(--pv-suave) }
+.cz-pie b { font-weight:800;color:var(--tinta) }
+
+.cz-marca { display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:7px 2px;text-align:left;cursor:pointer }
+.cz-marca+.cz-marca { border-top:1px solid rgba(42,33,24,.1) }
+.cz-marca b { display:block;font-weight:800 }
+.cz-marca i { flex:none;width:32px;height:32px;border-radius:11px;border:2.5px solid #c1553a;background:#fff;display:grid;place-items:center;color:transparent }
+.cz-marca[aria-checked=true] i { background:#98391f;border-color:#98391f;color:#fff }
+.cz-fuera { display:flex;justify-content:space-between;align-items:center;gap:2px 10px;flex-wrap:wrap;padding:9px 0 }
+.cz-fuera+.cz-fuera { border-top:1px solid rgba(42,33,24,.1) }
+.cz-fuera b { font-weight:800 }
+.cz-fuera.no b { font-weight:600;color:var(--pv-suave) }
+.dm-ven .cz-pap { max-height:340px }
+.cz-ops .dm-op { min-height:58px }
+
+@media (max-width:640px) {
+  .cz-cifras { justify-content:space-between;gap:10px;flex:1 1 100% }
+  .cz-cifras b { font-size:24px }
+  .cz-res { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .cz-res div { padding:11px 10px }
+  .cz-res b { font-size:19px }
+  .cz-ops { grid-template-columns:1fr 1fr }
+}

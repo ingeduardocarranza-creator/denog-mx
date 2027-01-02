@@ -43,6 +43,7 @@ export async function POST(req) {
       .select('monto')
       .eq('cliente_id', cliente_id)
       .eq('entrega_id', entrega_id)
+      .neq('tipo', 'Envío Foráneo')   // paga la paquetería, no la mercancía
 
     const totalPedidos = (pedidosEntrega || []).reduce((s, p) => s + (p.precio_venta || 0), 0)
     const totalPagado = (pagosEntrega || []).reduce((s, p) => s + (p.monto || 0), 0)

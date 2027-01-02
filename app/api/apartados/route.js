@@ -220,7 +220,7 @@ export async function POST(req) {
           .eq('cliente_id', a.cliente_id).eq('entrega_id', entregaId).eq('pendiente_aprobacion', false)
           .not('estado', 'in', '("Cancelado","no_llego","pendiente","descartado")'),
         supabase.from('pagos').select('*')
-          .eq('cliente_id', a.cliente_id).eq('entrega_id', entregaId).neq('tipo', 'Envío')
+          .eq('cliente_id', a.cliente_id).eq('entrega_id', entregaId).not('tipo', 'in', '("Envío","Envío Foráneo")')
           .order('creado_en', { ascending: false }),
       ])
       const valor = (peds || []).reduce((s, p) => s + (Number(p.precio_venta) || 0), 0)

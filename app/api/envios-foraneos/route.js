@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requerirStaff } from '@/lib/auth/session'
 import { supabaseConSesion } from '@/lib/auth/supabaseConSesion'
+import { sacarPiezas } from '@/lib/enviosForaneos/salida'
 
 // Lista y crea envíos foráneos (paquetería dentro del país, distinto de
 // domicilio local). Ver claude/envios-foraneos-plan.md para el diseño
@@ -72,5 +73,11 @@ export async function POST(req) {
     .single()
 
   if (error) return NextResponse.json({ ok: false, mensaje: error.message })
-  return NextResponse.json({ ok: true, envio: data })
+  try {
+    return NextResponse.json({ ok: true, envio: await sacarPiezas(supabase, data, sesion.nombre) })
+  } catch (e) {
+    // Sin piezas marcadas no sirve la caja: se deshace para poder repetirla.
+    await supabase.from('envios_foraneos').update({ estado: 'cancelado' }).eq('id', data.id)
+    return NextResponse.json({ ok: false, mensaje: e.message })
+  }
 }

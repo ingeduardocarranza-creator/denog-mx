@@ -36,7 +36,7 @@ export async function GET(req) {
         .select('monto, tipo, creado_en')
         .eq('cliente_id', clienteId)
         .eq('entrega_id', entregaId)
-        .neq('tipo', 'Envío')
+        .not('tipo', 'in', '("Envío","Envío Foráneo")')
         .order('creado_en'),
     ])
     if (pedRes.error) throw new Error(pedRes.error.message)

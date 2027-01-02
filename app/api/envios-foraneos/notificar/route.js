@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requerirStaff } from '@/lib/auth/session'
 import { supabaseConSesion } from '@/lib/auth/supabaseConSesion'
+import { horaLocal } from '@/lib/enviosForaneos/hora'
 import { enviarEnvioForaneoPorWhatsapp } from '@/lib/whatsapp/enviarEnvioForaneo'
 
 // Reintentar el aviso de WhatsApp de un envío ya aprobado (por ejemplo, si
@@ -15,18 +16,13 @@ export async function POST(req) {
 
   const { data: envio } = await supabase.from('envios_foraneos').select('estado').eq('id', id).single()
   if (!envio) return NextResponse.json({ ok: false, mensaje: 'No se encontró el envío' })
-  if (envio.estado === 'borrador') {
-    return NextResponse.json({ ok: false, mensaje: 'Este envío todavía no está aprobado.' })
+  if (!['aprobado', 'notificado'].includes(envio.estado)) {
+    return NextResponse.json({ ok: false, mensaje: envio.estado === 'cancelado' ? 'Este envío está cancelado.' : 'Este envío todavía no está aprobado.' })
   }
 
   const resultado = await enviarEnvioForaneoPorWhatsapp(supabase, { envioForaneoId: id, enviadoPor: sesion.id })
   if (resultado.ok) {
-    const p = new Intl.DateTimeFormat('sv-SE', {
-      timeZone: 'America/Hermosillo',
-      year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
-    }).format(new Date()).replace(' ', 'T')
-    await supabase.from('envios_foraneos').update({ estado: 'notificado', notificado_en: p }).eq('id', id)
+    await supabase.from('envios_foraneos').update({ estado: 'notificado', notificado_en: horaLocal() }).eq('id', id)
   }
 
   return NextResponse.json(resultado)

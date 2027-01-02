@@ -56,7 +56,7 @@ export async function GET(req) {
     const porMetodo = {}, porTipo = {}
     for (const p of semanaPagos) {
       porMetodo[p.metodo] = (porMetodo[p.metodo] || 0) + (Number(p.monto) || 0)
-      const t = p.tipo === 'Anticipo' ? 'Anticipos' : p.tipo === 'Envío' ? 'Envíos' : 'Cobros de entregas y ventas'
+      const t = p.tipo === 'Anticipo' ? 'Anticipos' : ['Envío', 'Envío Foráneo'].includes(p.tipo) ? 'Envíos' : 'Cobros de entregas y ventas'
       porTipo[t] = (porTipo[t] || 0) + (Number(p.monto) || 0)
     }
     const lista = (o) => Object.entries(o).map(([nombre, total]) => ({ nombre, total: r2(total) })).sort((a, b) => b.total - a.total)

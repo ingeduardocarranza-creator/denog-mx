@@ -634,7 +634,18 @@ export default function PuntoDeVenta() {
           <div className="pv-marco">
             <EncabezadoPos modo={modo} modos={['modo1', 'modo2', 'modo3']} porRecoger={recogidas.pendientes} onModo={cambiarDeModoLimpiandoTodo}
               quien={colaborador?.nombre?.split(' ')[0] || 'Colaborador'}
-              detalle={`Turno abierto ${getTiempoTurno()}`} />
+              detalle={`Turno abierto ${getTiempoTurno()}`}>
+              <PantallaClienteEnlace
+                estado={armarEstadoPantalla({
+                  modo: modo === 'modo3' ? 'modo1' : modo, clienteSeleccionado, clienteTienda, bloquesEntregas, productosSeleccionados, listaAnticipos,
+                  pedidosMercaditoCliente, mercaditoSeleccionado, carritoEncargoTienda, carritoVentaTienda, descuentoVentaTienda,
+                  totalGeneral,
+                  cobrando: mostrarModalCobro,
+                  recibido: mostrarModalCobro ? recibidoCobro : 0,
+                  gracias: mensaje.tipo === 'exito',
+                })}
+              />
+            </EncabezadoPos>
 
             <AvisoRetiro ocupado={mostrarModalCobro || !!cobroListo} />
             <AvisoPedidos pendientes={reservas.pendientes} />
@@ -722,18 +733,6 @@ export default function PuntoDeVenta() {
     <VentanaReserva reservas={reservas} esAdmin={colaborador?.rol === 'admin'} />
     {cobroListo && (
       <CobroListo venta={cobroListo} envio={envioTicketEstado} puedeEnviar={!!ticketListo} onEnviar={enviarWhatsApp} onSiguiente={siguienteCliente} />
-    )}
-    {turnoEstado === 'activo' && (
-      <PantallaClienteEnlace
-        estado={armarEstadoPantalla({
-          modo: modo === 'modo3' ? 'modo1' : modo, clienteSeleccionado, clienteTienda, bloquesEntregas, productosSeleccionados, listaAnticipos,
-          pedidosMercaditoCliente, mercaditoSeleccionado, carritoEncargoTienda, carritoVentaTienda, descuentoVentaTienda,
-          totalGeneral,
-          cobrando: mostrarModalCobro,
-          recibido: mostrarModalCobro ? recibidoCobro : 0,
-          gracias: mensaje.tipo === 'exito',
-        })}
-      />
     )}
     </>
   );

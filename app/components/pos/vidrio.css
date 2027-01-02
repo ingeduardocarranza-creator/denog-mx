@@ -296,3 +296,30 @@
 @media (prefers-reduced-motion: reduce) {
   .pv-listo, .pv-listo * { animation: none !important; }
 }
+
+/* Pantalla del cliente: el botón del encabezado y la ventana para conectarla. */
+.pv-pantalla i { width: 10px; height: 10px; border-radius: 50%; background: #a99c8e; }
+.pv-pantalla[data-estado='lista'] i { background: #12a06f; box-shadow: 0 0 0 4px rgba(18,160,111,0.2); }
+.pv-pantalla[data-estado='espera'] i { background: #e0a100; }
+.pv-tableta { font-family: var(--font-plus-jakarta), system-ui, sans-serif; }
+@media (min-width: 901px) and (max-width: 1439px) {
+  .pv .pv-cab { gap: 10px; }
+  .pv-cab-turno { gap: 10px; }
+  .pv-cab-botones .pv-claro { padding: 0 13px; }
+  .pv-pantalla { position: relative; }
+  .pv-pantalla span { display: none; }
+  .pv-pantalla i { position: absolute; top: 6px; right: 6px; }
+}
+.pv-tableta-cima { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pv-tableta-cima h2 { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+.pv-tableta p { font-size: 16px; font-weight: 600; text-align: center; }
+.pv-tableta-dibujo { align-self: center; width: 260px; height: 170px; padding: 11px; border-radius: 24px; background: #2a2118; box-shadow: 0 18px 36px rgba(80,45,25,0.3); }
+.pv-tableta-dibujo > div { height: 100%; border-radius: 15px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 14px; font-weight: 700; color: #63564a; background: linear-gradient(160deg, #fff, #f9e6dc); }
+.pv-tableta-dibujo b { font-size: 30px; line-height: 1.2; font-weight: 800; letter-spacing: 3px; color: #24405f; }
+.pv-tableta-bien { display: flex; align-items: center; gap: 10px; padding: 14px; border-radius: 18px; font-weight: 700; background: rgba(11,110,79,0.1); color: #0b6e4f; }
+.pv-codigo { position: relative; display: block; }
+.pv-codigo input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; }
+.pv-codigo span { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.pv-codigo i { height: 66px; border-radius: 17px; display: grid; place-items: center; font-style: normal; font-size: 29px; font-weight: 800; background: #fff; border: 2px solid rgba(42,33,24,0.15); }
+.pv-codigo input:focus + span .aqui { border-color: #c1553a; box-shadow: 0 0 0 4px rgba(193,85,58,0.16); }
+@media (max-width: 640px) { .pv-codigo i { height: 56px; font-size: 24px; } .pv-codigo span { gap: 5px; } }

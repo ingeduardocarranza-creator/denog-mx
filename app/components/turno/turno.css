@@ -59,7 +59,6 @@ textarea.tn-tx { padding:12px 15px;resize:vertical }
 .tn-sem button[aria-pressed=true] { box-shadow:0 0 0 3px #fff,0 0 0 5px #98391f }
 .tn-ra { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;font-weight:700 }
 .tn-ra i { grid-column:1/-1;height:12px;border-radius:9px;background:#98391f;margin-bottom:8px }
-.tn-viejas { max-width:640px;width:100%;margin:0 auto }
 .tn button:focus-visible, .tn a:focus-visible { outline:3px solid #466d9b;outline-offset:2px }
 @media (max-width:1040px) { .tn-dos { grid-template-columns:minmax(0,1fr) } }
 @media (max-width:640px) {

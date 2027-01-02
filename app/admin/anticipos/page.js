@@ -40,6 +40,7 @@ export default function Anticipos() {
   const [busqueda, setBusqueda] = useState('')
   const [filtro, setFiltro] = useState('todos')
   const [abierto, setAbierto] = useState(null)
+  const enfocar = useRef(null) // a quién se vino a abonar desde Cobranza
   const [aviso, setAviso] = useState(null)
   const [confirmando, setConfirmando] = useState(null)
   const [cancelando, setCancelando] = useState(null)
@@ -53,11 +54,24 @@ export default function Anticipos() {
     fetch('/api/entregas').then(r => r.json()).then(d => {
       const lista = (d.entregas || []).slice().sort((a, b) => (b.fecha_entrega || '').localeCompare(a.fecha_entrega || ''))
       setEntregas(lista)
-      if (lista[0] && !entregaId) setEntregaId(lista[0].id)
+      // Desde Cobranza se llega con ?entrega=ID&cliente=ID: abre ahí mismo.
+      const q = new URLSearchParams(window.location.search)
+      const pedida = lista.find(e => e.id === q.get('entrega'))
+      if (pedida) { setAbierto(q.get('cliente')); enfocar.current = q.get('cliente') }
+      if (lista[0] && !entregaId) setEntregaId((pedida || lista[0]).id)
     })
   }, [])
 
   useEffect(() => { if (entregaId) cargar() }, [entregaId])
+
+  // Al llegar la lista, deja a la vista solo a quien se vino a abonar.
+  useEffect(() => {
+    const fila = enfocar.current && datos?.roster?.find(r => r.cliente_id === enfocar.current)
+    if (!fila) return
+    enfocar.current = null
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setBusqueda(fila.nombre || '')
+  }, [datos])
 
   const cargar = async ({ callado = false } = {}) => {
     if (!callado) setCargando(true)

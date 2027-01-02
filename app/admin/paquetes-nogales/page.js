@@ -1,294 +1,210 @@
 'use client'
-import { useState, useEffect, useCallback } from 'react'
+// Paquetes Nogales: lo comprado en línea (según los correos de las tiendas)
+// cruzado con lo que se escaneó en la bodega. A la izquierda los paquetes de
+// la pestaña, a la derecha el que se eligió. En el celular la ficha se abre en
+// una ventana. Solo admin; la pantalla de la bodega (/bodega) es otra.
+import '@/app/components/pos/vidrio.css'
+import '@/app/components/catalogo/catalogo.css'
+import '@/app/components/caja/caja.css'
+import '@/app/components/domicilios/domicilios.css'
+import '@/app/components/pedidos/pedidos.css'
+import '@/app/components/estados-cuenta/estados.css'
+import '@/app/components/paquetes-nogales/nogales.css'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Archive, Search } from 'lucide-react'
+import Encabezado from '@/app/components/catalogo/Encabezado'
+import { Espera } from '@/app/components/caja/Piezas'
+import { useAvisos } from '@/app/components/pedidos/Piezas'
+import { Ficha, Franja, Renglon, buscarEn } from '@/app/components/paquetes-nogales/Partes'
+import { Caja, Ligar, Preguntar, Recibir, Viejos } from '@/app/components/paquetes-nogales/Ventanas'
+import { diaDe, diasDesde, grupo, ordenar, plural, suelto, viejos } from '@/lib/bodega/lista'
+import { limpiarGuia } from '@/lib/bodega/guias'
 
-// Paquetes que la bodega de Nogales registró. Los que llegaron dañados
-// traen de 1 a 3 fotos de evidencia y una nota opcional.
-// El admin puede borrar un registro equivocado (se borran también sus fotos).
-//
-// Pestaña "Pedidos en línea": lo que las tiendas avisan por correo (pedido
-// confirmado, enviado con guía, entregado), cruzado por guía con lo que la
-// bodega escaneó. Solo lo ve el admin; la pantalla de Diego no cambia.
+const URL_PEDIDOS = '/api/bodega/pedidos-en-linea'
+const pedir = (url, cuerpo, method = 'PATCH') => fetch(url, { cache: 'no-store', method: cuerpo ? method : 'GET', ...(cuerpo && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) }) })
+  .then(r => (r.status === 401 ? { ok: false, mensaje: 'Tu sesión se venció. Vuelve a entrar.' } : r.json()))
+  .catch(() => ({ ok: false, mensaje: 'Sin conexión. Intenta otra vez.' }))
 
-const ESTADOS = {
-  confirmado:   { t: 'Confirmado',   c: 'var(--w55)',  bg: 'var(--w05)' },
-  listo_pickup: { t: 'Listo para pickup', c: '#a16207', bg: 'rgba(161,98,7,0.10)' },
-  enviado:      { t: 'En camino',    c: '#466D9B',     bg: 'rgba(70,109,155,0.12)' },
-  en_reparto:   { t: 'Llega hoy',    c: '#466D9B',     bg: 'rgba(70,109,155,0.18)' },
-  entregado:    { t: 'Entregado (según la tienda)', c: '#a16207', bg: 'rgba(161,98,7,0.10)' },
-  cancelado:    { t: 'Cancelado',    c: 'var(--rojo)', bg: 'rgba(185,28,28,0.08)' },
-}
-const fechaCorta = (iso) => iso ? new Date(String(iso).length === 10 ? iso + 'T12:00:00' : iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', timeZone: 'America/Hermosillo' }) : ''
-
-const fechaLocal = (dias = 0) => {
-  const d = new Date(Date.now() - 7 * 3600 * 1000 - dias * 86400000)
-  return d.toISOString().slice(0, 10)
-}
-const fechaHora = (iso) =>
-  new Date(iso).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Hermosillo' })
-
-const inputEstilo = { background: 'var(--w05)', border: '1px solid var(--w10)', borderRadius: 8, padding: '7px 10px', color: 'var(--tinta)', fontSize: 13, outline: 'none' }
-const chip = (activo) => ({
-  padding: '6px 12px', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer',
-  border: `1px solid ${activo ? '#466D9B' : 'var(--w10)'}`,
-  background: activo ? 'rgba(70,109,155,0.12)' : 'var(--w04)',
-  color: activo ? '#466D9B' : 'var(--w50)',
-})
+const PESTANAS = [['bus', 'Buscar'], ['lle', 'Por llegar'], ['rec', 'Recoger'], ['bod', 'En bodega']]
+const TITULO = { bus: 'Falta encontrar', lle: 'Por llegar', rec: 'Recoger en tienda', bod: 'En bodega' }
+const VACIO = { bus: 'No falta encontrar nada.', lle: 'No viene nada en camino.', rec: 'Nada por recoger en tienda.', bod: 'No llegó nada en esas fechas.' }
+const TIPOS = [['', 'Todos'], ['mal', 'Dañados'], ['sin', 'Sin pedido']]
+const PERIODOS = [[45, 'Últimos 45 días'], [0, 'Hoy'], [1, 'Ayer'], [6, 'Últimos 7 días'], [29, 'Últimos 30 días'], ['otras', 'Otras fechas']]
+const ANGOSTA = '(max-width: 860px)'
+const hoyDe = () => diaDe(new Date().toISOString())
 
 export default function PaquetesNogales() {
-  const [desde, setDesde] = useState(fechaLocal())
-  const [hasta, setHasta] = useState(fechaLocal())
-  const [guia, setGuia] = useState('')
-  const [paquetes, setPaquetes] = useState([])
-  const [cargando, setCargando] = useState(false)
+  const [datos, setDatos] = useState(null)
   const [error, setError] = useState('')
-  const [fotoGrande, setFotoGrande] = useState(null)
-  const [soloDanados, setSoloDanados] = useState(false)
-  const [pestana, setPestana] = useState('escaneados')        // escaneados | pedidos
-  const [pedidos, setPedidos] = useState(null)                // pedidos en línea (correos de las tiendas)
-  const [correoListo, setCorreoListo] = useState(true)
-  const [leyendo, setLeyendo] = useState(false)
-  const [avisoCorreo, setAvisoCorreo] = useState('')
-  const [filtroPed, setFiltroPed] = useState('todos')
-  const [buscarPed, setBuscarPed] = useState('')
+  const [hoy, setHoy] = useState(hoyDe)
+  const [tab, setTab] = useState('bus')
+  const [sel, setSel] = useState(null)
+  const [abierta, setAbierta] = useState(false)
+  const [angosta, setAngosta] = useState(false)
+  const [q, setQ] = useState('')
+  const [tipo, setTipo] = useState('')
+  const [periodo, setPeriodo] = useState(45)
+  const [rango, setRango] = useState({ desde: '', hasta: '' })
+  const [antes, setAntes] = useState({ clave: '', lista: [] }) // lo que se trae aparte: otras fechas o una guía vieja
+  const [fuera, setFuera] = useState(false)
+  const [ventana, setVentana] = useState(null)
+  const [ocupado, setOcupado] = useState(false)
+  const [lectura, setLectura] = useState(null)
+  const turno = useRef(0)
+  const { avisar, preguntar, mensajes } = useAvisos()
 
-  const cargarPedidos = useCallback(async () => {
-    try {
-      const d = await fetch('/api/bodega/pedidos-en-linea', { cache: 'no-store' }).then(r => r.json())
-      if (d.ok) { setPedidos(d.pedidos); setCorreoListo(d.correoConfigurado) }
-    } catch {}
+  const cargar = useCallback(async () => {
+    const n = ++turno.current
+    const d = await pedir(URL_PEDIDOS)
+    if (n !== turno.current) return
+    setHoy(hoyDe())
+    if (d.ok) { setDatos(d); setError('') } else setError(d.mensaje || 'No se pudieron leer los paquetes.')
+    return d.ok
   }, [])
-  useEffect(() => { cargarPedidos() }, []) // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    cargar()
+    const m = window.matchMedia(ANGOSTA), medir = () => setAngosta(m.matches)
+    medir()
+    m.addEventListener('change', medir)
+    return () => m.removeEventListener('change', medir)
+  }, [cargar])
+
+  const lista = datos?.paquetes || []
+  const buscando = q.trim().length > 0
+  const otras = tab === 'bod' && periodo === 'otras' && !buscando
+  // Escaneos de antes de los 45 días: por fechas, o por guía si aquí no está.
+  const claveAntes = otras ? (rango.desde && rango.hasta ? `desde=${rango.desde}&hasta=${rango.hasta}` : '') : ''
+  const traerAntes = useCallback(async clave => {
+    if (!clave) return
+    const d = await pedir(`/api/bodega/paquetes?${clave}`)
+    setAntes({ clave, lista: d.ok ? d.paquetes.map(suelto) : [], error: d.ok ? '' : d.mensaje || 'No se pudo buscar.' })
+  }, [])
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { traerAntes(claveAntes) }, [traerAntes, claveAntes])
+  const conocidos = new Map(lista.filter(x => x.recibido?.escaneado).map(x => [x.recibido.id, x]))
+  const deAntes = l => l.map(x => conocidos.get(x.id) || x)
+
+  const enPeriodo = x => {
+    if (periodo === 45) return true
+    const d = diasDesde(diaDe(x.recibido.en), hoy)
+    return periodo === 1 ? d === 1 : d <= periodo
+  }
+  const guia = limpiarGuia(q), claveGuia = guia.length >= 4 ? `guia=${guia}` : ''
+  const encontrados = buscando ? buscarEn(lista, q) : []
+  let ver
+  if (buscando) ver = encontrados.length ? encontrados : antes.clave === claveGuia && claveGuia ? deAntes(antes.lista) : []
+  else if (tab === 'bod') ver = (otras ? (antes.clave === claveAntes ? deAntes(antes.lista) : []) : lista.filter(x => x.recibido && enPeriodo(x))).filter(x => !tipo || (tipo === 'mal' ? x.recibido.danado : x.suelto))
+  else ver = lista.filter(x => grupo(x) === tab)
+  ver = ordenar(ver)
+  const quitados = !buscando && tab === 'lle' ? ordenar(lista.filter(x => grupo(x) === 'fuera')) : []
+  const todos = fuera ? [...ver, ...quitados] : ver
+  const x = todos.find(y => y.id === sel) || (angosta ? null : todos[0]) || null
+  const cuenta = Object.fromEntries(PESTANAS.map(([k]) => [k, lista.filter(y => grupo(y) === k).length]))
+  const atrasados = tab === 'bus' && !buscando ? viejos(lista, hoy) : []
+  const porPaqueteria = tab === 'bod' && !buscando ? Object.entries(ver.reduce((a, y) => { const k = y.guia ? y.paqueteria || 'Otra' : 'sin guía'; a[k] = (a[k] || 0) + 1; return a }, {})).sort((a, b) => b[1] - a[1]) : []
+
+  const irA = t => { setTab(t); setSel(null); setQ(''); setTipo(''); setFuera(false); setAbierta(false) }
+  const elegir = y => { setSel(y.id); setAbierta(true) }
+
+  const guardar = async (cuerpo, listo) => {
+    setOcupado(true)
+    const d = await pedir(URL_PEDIDOS, cuerpo)
+    if (!d.ok) { setOcupado(false); avisar(d.mensaje || 'No se guardó.', true); return false }
+    setVentana(null)
+    setAbierta(false)
+    setSel(null)
+    const fresco = await cargar()
+    setOcupado(false)
+    avisar(fresco === false ? 'Se guardó, pero no se pudo actualizar la pantalla. Recárgala.' : listo, fresco === false)
+    return true
+  }
+
+  const accion = async (que, y) => {
+    if (que === 'foto') { setVentana({ t: 'foto', f: y }); return }
+    if (['recibir', 'preguntar', 'ligar'].includes(que)) { setVentana({ t: que, x: y }); return }
+    if (que === 'esperar') { guardar({ accion: 'esperar', ids: y.ids }, 'Volvió a tus pendientes'); return }
+    if (que === 'descartar') {
+      if (await preguntar({ titulo: '¿No va a llegar?', texto: 'Sale de tus pendientes. Queda en Por llegar, en los quitados, por si aparece.', si: 'Sí, quitarlo', no: 'Seguir esperándolo' })) guardar({ accion: 'descartar', ids: y.ids }, 'Salió de tus pendientes')
+      return
+    }
+    if (que === 'regresar') {
+      const liga = y.recibido.escaneado
+      if (await preguntar({ titulo: liga ? '¿No es de este pedido?' : '¿No ha llegado?', texto: liga ? 'El paquete escaneado se queda en bodega, sin pedido. Este pedido vuelve a tus pendientes.' : 'Se quita la marca y vuelve a tus pendientes.', si: liga ? 'Sí, separarlos' : 'Sí, regresarlo', no: 'Dejarlo así' })) guardar({ accion: 'regresar', ids: y.ids }, 'Volvió a tus pendientes')
+      return
+    }
+    if (que === 'borrar') {
+      if (!(await preguntar({ titulo: '¿Borrar este registro?', texto: `Se borra lo que registró la bodega${y.recibido.fotos.length ? ' y sus fotos' : ''}. No se puede deshacer.`, si: 'Borrar', peligro: true }))) return
+      setOcupado(true)
+      const d = await pedir(`/api/bodega/paquetes?id=${y.recibido.id}`, {}, 'DELETE')
+      if (!d.ok) { setOcupado(false); avisar(d.mensaje || 'No se pudo borrar.', true); return }
+      setAbierta(false)
+      setSel(null)
+      await Promise.all([cargar(), traerAntes(antes.clave)])
+      setOcupado(false)
+      avisar('Registro borrado')
+    }
+  }
 
   // Lee en vueltas de hasta 120 correos hasta que no queden pendientes.
   const leerCorreos = async () => {
-    setLeyendo(true); setAvisoCorreo('')
+    setLectura({ leyendo: true, texto: 'Leyendo los correos de las tiendas…' })
     const total = { correos: 0, avisos: 0, ofertas: 0 }
-    try {
-      for (let vuelta = 0; vuelta < 25; vuelta++) {
-        const d = await fetch('/api/bodega/pedidos-en-linea/leer', { method: 'POST' }).then(r => r.json())
-        if (!d.ok) { setAvisoCorreo(d.mensaje || 'No se pudo leer el correo.'); break }
-        if (d.correos === 0 && d.errores?.length) { setAvisoCorreo(`No se pudo leer el correo: ${d.errores[0]}`); break }
-        total.correos += d.correos; total.avisos += d.avisos; total.ofertas += d.ofertas
-        setAvisoCorreo(total.correos === 0 ? 'No hay correos nuevos desde que empezó la venta.'
-          : `${total.correos} correos leídos: ${total.avisos} avisos de pedido, ${total.ofertas} ofertas para Tendencias.${d.pendientes ? ` Faltan ${d.pendientes}, sigo leyendo…` : ' Listo.'}`)
-        await cargarPedidos()
-        if (!d.pendientes) break
-      }
-    } catch { setAvisoCorreo('Sin conexión.') }
-    setLeyendo(false)
+    let fin = null
+    for (let vuelta = 0; vuelta < 25 && !fin; vuelta++) {
+      const d = await pedir(`${URL_PEDIDOS}/leer`, {}, 'POST')
+      if (!d.ok || (d.correos === 0 && d.errores?.length)) { fin = { mal: true, texto: d.ok ? `No se pudo leer el correo: ${d.errores[0]}` : d.mensaje || 'No se pudo leer el correo.' }; break }
+      for (const k in total) total[k] += d[k]
+      const texto = total.correos ? `${plural(total.correos, 'correo leído', 'correos leídos')}: ${plural(total.avisos, 'aviso de pedido', 'avisos de pedido')} y ${plural(total.ofertas, 'oferta', 'ofertas')} para Tendencias.` : 'No hay correos nuevos.'
+      if (!d.pendientes) fin = { texto }
+      else { setLectura({ leyendo: true, texto: `${texto} Faltan ${d.pendientes}, sigo leyendo…` }); cargar() }
+    }
+    await cargar()
+    setLectura(fin || { texto: 'Se leyó una parte. Toca Leer correos para seguir.' })
   }
 
-  const cargar = useCallback(async () => {
-    setCargando(true)
-    setError('')
-    const qs = guia.trim() ? `guia=${encodeURIComponent(guia.trim())}` : `desde=${desde}&hasta=${hasta}`
-    try {
-      const r = await fetch(`/api/bodega/paquetes?${qs}`)
-      const d = await r.json()
-      if (d.ok) setPaquetes(d.paquetes)
-      else setError(d.mensaje || 'No se pudo cargar.')
-    } catch {
-      setError('Sin conexión.')
-    }
-    setCargando(false)
-  }, [desde, hasta, guia])
-
-  useEffect(() => { cargar() }, [desde, hasta]) // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect
-
-  const rango = (dias) => { setGuia(''); setDesde(fechaLocal(dias)); setHasta(dias === 1 ? fechaLocal(1) : fechaLocal()) }
-  const rangoActivo = (dias) => !guia && hasta === (dias === 1 ? fechaLocal(1) : fechaLocal()) && desde === fechaLocal(dias)
-
-  const borrar = async (p) => {
-    const nombre = p.numero_guia ? `de la guía ${p.numero_guia}` : `sin guía (${p.tienda || ''})`
-    if (!confirm(`¿Borrar el registro ${nombre}? También se borran sus fotos.`)) return
-    const r = await fetch(`/api/bodega/paquetes?id=${p.id}`, { method: 'DELETE' })
-    const d = await r.json()
-    if (d.ok) setPaquetes(ps => ps.filter(x => x.id !== p.id))
-    else alert(d.mensaje || 'No se pudo borrar.')
-  }
-
-  const pedidoPorGuia = new Map((pedidos || []).filter(p => p.guia).map(p => [p.guia, p]))
-  const sinEscanear = (pedidos || []).filter(p => p.estado === 'entregado' && !p.recibido)
-  const pedVisibles = (pedidos || []).filter(p => {
-    if (buscarPed.trim()) {
-      const q = buscarPed.trim().toLowerCase()
-      if (!`${p.tienda} ${p.numero_pedido} ${p.guia} ${(p.productos || []).map(x => x.nombre).join(' ')}`.toLowerCase().includes(q)) return false
-    }
-    if (filtroPed === 'camino') return ['confirmado', 'enviado', 'en_reparto', 'listo_pickup'].includes(p.estado) && !p.recibido
-    if (filtroPed === 'sin_escanear') return p.estado === 'entregado' && !p.recibido
-    if (filtroPed === 'recibidos') return !!p.recibido
-    if (filtroPed === 'sin_guia') return !p.guia && p.estado !== 'cancelado'
-    return true
-  })
-
-  const danados = paquetes.filter(p => p.danado).length
-  const visibles = soloDanados ? paquetes.filter(p => p.danado) : paquetes
-  // Sin guía (delivery en bolsa / pickup) se agrupan como "Sin guía".
-  const grupo = (p) => p.numero_guia ? (p.paqueteria || 'Otra') : 'Sin guía'
-  const porPaqueteria = paquetes.reduce((acc, p) => { acc[grupo(p)] = (acc[grupo(p)] || 0) + 1; return acc }, {})
-
+  const ficha = x && <Ficha key={x.id} x={x} hoy={hoy} ocupado={ocupado} avisar={avisar} onAccion={accion} />
+  const cerrar = () => setVentana(null)
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--fondo)', padding: '22px 24px 60px' }}>
-      <div style={{ maxWidth: 900, margin: '0 auto' }}>
-        <div style={{ marginBottom: 18 }}>
-          <div style={{ color: 'var(--tinta)', fontSize: 25, fontWeight: 800, letterSpacing: -0.6 }}>Paquetes Nogales</div>
-          <div style={{ color: 'var(--w40)', fontSize: 13, marginTop: 4 }}>Lo que la bodega escaneó al recibir; los dañados traen foto de evidencia</div>
-        </div>
-
-        <div style={{ display: 'flex', gap: 4, padding: 4, background: 'var(--w04)', borderRadius: 12, width: 'fit-content', marginBottom: 16 }}>
-          {[['escaneados', 'Escaneados en bodega'], ['pedidos', `Pedidos en línea${pedidos ? ` · ${pedidos.length}` : ''}`]].map(([v, t]) => (
-            <button key={v} onClick={() => setPestana(v)} aria-pressed={pestana === v}
-              style={{ minHeight: 38, padding: '0 14px', borderRadius: 9, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: pestana === v ? 800 : 600,
-                background: pestana === v ? 'var(--sup)' : 'transparent', color: pestana === v ? 'var(--tinta)' : 'var(--w50)', boxShadow: pestana === v ? '0 1px 3px rgba(0,0,0,0.08)' : 'none' }}>{t}</button>
-          ))}
-        </div>
-
-        {pestana === 'pedidos' && (
-          <div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
-              <button onClick={leerCorreos} disabled={leyendo || !correoListo}
-                style={{ minHeight: 38, padding: '0 16px', borderRadius: 9, border: 'none', background: '#466D9B', color: '#fff', fontWeight: 700, fontSize: 13, cursor: leyendo ? 'wait' : 'pointer', opacity: leyendo || !correoListo ? 0.6 : 1 }}>
-                {leyendo ? 'Leyendo correos…' : 'Leer correos de las tiendas'}
-              </button>
-              <input style={{ ...inputEstilo, flex: 1, minWidth: 180 }} placeholder="Buscar pedido, guía o producto" value={buscarPed} onChange={e => setBuscarPed(e.target.value)} />
-            </div>
-            {!correoListo && (
-              <div style={{ background: 'rgba(161,98,7,0.08)', border: '1px solid rgba(161,98,7,0.3)', color: 'var(--ambar)', borderRadius: 10, padding: '10px 14px', fontSize: 13, marginBottom: 12 }}>
-                Falta conectar el Gmail de las tiendas: agrega CORREO_TIENDAS y CORREO_TIENDAS_CLAVE en .env.local (y en Vercel).
-              </div>
-            )}
-            {avisoCorreo && <div style={{ fontSize: 13, color: 'var(--w60)', marginBottom: 12 }}>{avisoCorreo}</div>}
-            <div style={{ fontSize: 12, color: 'var(--w40)', marginBottom: 12 }}>El correo se lee solo a las 6 am, 12 pm y 6 pm. El botón es por si quieres ver lo más reciente ya.</div>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
-              {[['todos', 'Todos', (pedidos || []).length], ['camino', 'En camino', (pedidos || []).filter(p => ['confirmado', 'enviado', 'en_reparto', 'listo_pickup'].includes(p.estado) && !p.recibido).length],
-                ['sin_escanear', 'Entregado y no escaneado', sinEscanear.length], ['recibidos', 'Recibidos en bodega', (pedidos || []).filter(p => p.recibido).length],
-                ['sin_guia', 'Sin guía', (pedidos || []).filter(p => !p.guia && p.estado !== 'cancelado').length]].map(([v, t, n]) => (
-                <button key={v} style={chip(filtroPed === v)} onClick={() => setFiltroPed(v)}>{t} · {n}</button>
-              ))}
-            </div>
-
-            {pedidos === null ? <div style={{ color: 'var(--w40)', fontSize: 13 }}>Cargando…</div>
-              : pedVisibles.length === 0 ? <div style={{ color: 'var(--w40)', fontSize: 13 }}>{pedidos.length === 0 ? 'Todavía no hay pedidos leídos del correo.' : 'Nada en este filtro.'}</div>
-              : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {pedVisibles.map(p => {
-                    const est = p.recibido ? { t: '✓ Recibido en bodega', c: 'var(--verde)', bg: 'rgba(15,138,99,0.10)' } : (ESTADOS[p.estado] || ESTADOS.confirmado)
-                    const prods = p.productos || []
-                    return (
-                      <div key={p.id} style={{ background: 'var(--sup)', border: `1px solid ${!p.recibido && p.estado === 'entregado' ? 'rgba(161,98,7,0.35)' : 'var(--w08)'}`, borderRadius: 12, padding: 12 }}>
-                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between' }}>
-                          <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--tinta)' }}>{p.tienda} · <span style={{ fontFamily: 'ui-monospace, monospace', fontWeight: 700 }}>#{p.numero_pedido}</span></div>
-                          <span style={{ fontSize: 11.5, fontWeight: 800, borderRadius: 6, padding: '3px 8px', color: est.c, background: est.bg }}>{est.t}</span>
-                        </div>
-                        <div style={{ fontSize: 12, color: 'var(--w50)', marginTop: 4 }}>
-                          {p.guia ? <><span style={{ fontFamily: 'ui-monospace, monospace', color: 'var(--tinta)' }}>{p.guia}</span>{p.paqueteria ? ` · ${p.paqueteria}` : ''}</> : <span style={{ color: 'var(--ambar)', fontWeight: 700 }}>Sin guía todavía</span>}
-                          {p.recibido ? ` · llegó ${fechaHora(p.recibido.recibido_en)}${p.recibido.danado ? ' · DAÑADO' : ''}`
-                            : p.entregado_en ? ` · la tienda dice entregado el ${fechaCorta(p.entregado_en)}`
-                            : p.fecha_estimada ? ` · llega aprox. ${fechaCorta(p.fecha_estimada)}` : ''}
-                          {` · último aviso ${fechaCorta(p.ultimo_correo)}`}
-                        </div>
-                        {prods.length > 0 && (
-                          <div style={{ fontSize: 12.5, color: 'var(--w60)', marginTop: 6, lineHeight: 1.45 }}>
-                            {prods.slice(0, 3).map(x => `${x.cantidad > 1 ? `${x.cantidad}× ` : ''}${x.nombre}`).join(' · ')}{prods.length > 3 ? ` · +${prods.length - 3} más` : ''}
-                          </div>
-                        )}
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-          </div>
-        )}
-
-        {pestana === 'escaneados' && (<>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 14 }}>
-          <button style={chip(rangoActivo(0))} onClick={() => rango(0)}>Hoy</button>
-          <button style={chip(rangoActivo(1))} onClick={() => rango(1)}>Ayer</button>
-          <button style={chip(rangoActivo(6))} onClick={() => rango(6)}>7 días</button>
-          <button style={chip(rangoActivo(29))} onClick={() => rango(29)}>30 días</button>
-          <input type="date" style={inputEstilo} value={desde} onChange={e => { setGuia(''); setDesde(e.target.value) }} />
-          <span style={{ color: 'var(--w40)', fontSize: 12 }}>a</span>
-          <input type="date" style={inputEstilo} value={hasta} onChange={e => { setGuia(''); setHasta(e.target.value) }} />
-          <input
-            style={{ ...inputEstilo, flex: 1, minWidth: 180 }} placeholder="Buscar guía (todas las fechas)"
-            value={guia} onChange={e => setGuia(e.target.value)} onKeyDown={e => e.key === 'Enter' && cargar()}
-          />
-          <button style={chip(false)} onClick={cargar}>Buscar</button>
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
-          <div style={{ background: 'var(--sup)', border: '1px solid var(--w08)', borderRadius: 12, padding: '10px 16px' }}>
-            <div style={{ color: 'var(--w40)', fontSize: 11, fontWeight: 700 }}>TOTAL</div>
-            <div style={{ color: 'var(--tinta)', fontSize: 22, fontWeight: 800 }}>{paquetes.length}</div>
-          </div>
-          <button onClick={() => setSoloDanados(v => !v)} title="Mostrar solo los dañados"
-            style={{ background: soloDanados ? 'rgba(185,28,28,0.08)' : 'var(--sup)', border: `1px solid ${soloDanados ? 'rgba(185,28,28,0.4)' : 'var(--w08)'}`, borderRadius: 12, padding: '10px 16px', textAlign: 'left', cursor: 'pointer' }}>
-            <div style={{ color: 'var(--rojo)', fontSize: 11, fontWeight: 700 }}>DAÑADOS{soloDanados ? ' · FILTRANDO' : ''}</div>
-            <div style={{ color: danados ? 'var(--rojo)' : 'var(--tinta)', fontSize: 22, fontWeight: 800 }}>{danados}</div>
-          </button>
-          {Object.entries(porPaqueteria).sort((a, b) => b[1] - a[1]).map(([k, v]) => (
-            <div key={k} style={{ background: 'var(--sup)', border: '1px solid var(--w08)', borderRadius: 12, padding: '10px 16px' }}>
-              <div style={{ color: 'var(--w40)', fontSize: 11, fontWeight: 700 }}>{k.toUpperCase()}</div>
-              <div style={{ color: 'var(--tinta)', fontSize: 22, fontWeight: 800 }}>{v}</div>
-            </div>
-          ))}
-        </div>
-
-        {error && <div style={{ color: 'var(--rojo)', fontSize: 13, marginBottom: 12 }}>{error}</div>}
-        {cargando ? (
-          <div style={{ color: 'var(--w40)', fontSize: 13 }}>Cargando…</div>
-        ) : visibles.length === 0 ? (
-          <div style={{ color: 'var(--w40)', fontSize: 13 }}>{soloDanados ? 'No hay paquetes dañados en este rango.' : 'No hay paquetes registrados en este rango.'}</div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {visibles.map(p => (
-              <div key={p.id} style={{ background: 'var(--sup)', border: '1px solid var(--w08)', borderRadius: 12, padding: 12, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  {(p.fotos_url || []).map((u, i) => (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img key={i} src={u} alt="Evidencia" onClick={() => setFotoGrande(u)}
-                      style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 8, cursor: 'zoom-in', background: 'var(--w06)' }} />
-                  ))}
-                </div>
-                <div style={{ flex: 1, minWidth: 200 }}>
-                  {p.numero_guia ? (
-                    <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 14, fontWeight: 700, color: 'var(--tinta)', wordBreak: 'break-all' }}>{p.numero_guia}</div>
-                  ) : (
-                    <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--tinta)' }}>
-                      {p.tienda} · {p.tipo === 'pickup' ? 'Pickup en tienda' : 'Delivery (sin guía)'}
-                    </div>
-                  )}
-                  <div style={{ fontSize: 12, color: 'var(--w50)', marginTop: 2 }}>
-                    {p.danado && <span style={{ background: 'rgba(185,28,28,0.10)', color: 'var(--rojo)', fontWeight: 800, fontSize: 10.5, borderRadius: 5, padding: '1px 6px', marginRight: 6 }}>DAÑADO</span>}
-                    {p.numero_guia
-                      ? <span style={{ color: '#466D9B', fontWeight: 700 }}>{p.paqueteria}</span>
-                      : <span style={{ background: 'rgba(161,98,7,0.12)', color: 'var(--ambar)', fontWeight: 800, fontSize: 10.5, borderRadius: 5, padding: '1px 6px' }}>SIN GUÍA</span>}
-                    {' · '}{fechaHora(p.recibido_en)}{p.recibido_por_nombre ? ` · ${p.recibido_por_nombre}` : ''}
+    <main className="pv ct cj dm pd ec ng">
+      <div className="pv-marco">
+        <Encabezado seccion="Paquetes Nogales" titulo={TITULO[tab]} pestanas={PESTANAS} tab={tab} cuenta={datos ? cuenta : {}} onTab={irA} />
+        {!datos ? <Espera error={error} texto="Cargando los paquetes…" onReintentar={() => { setError(''); cargar() }} /> : (
+          <>
+            {error && <p className="ec-avi ro" role="alert"><span>{error} Lo que ves puede no estar al día.</span><button type="button" className="pv-claro" onClick={cargar}>Reintentar</button></p>}
+            <Franja lista={lista} hoy={hoy} ultimoEscaneo={datos.ultimoEscaneo} ultimoCorreo={datos.ultimoCorreo} correoListo={datos.correoConfigurado} lectura={lectura} onLeer={leerCorreos} />
+            <div className="ec-tres">
+              <section className="pv-vidrio ec-lista">
+                <label className="pv-campo"><Search size={20} aria-hidden /><input type="search" value={q} onChange={e => { setQ(e.target.value); setSel(null) }} placeholder="Tienda, guía o artículo" aria-label="Buscar paquete en todas las pestañas" /></label>
+                {atrasados.length > 0 && <div className="ec-avi am"><Archive size={20} aria-hidden /><span>{plural(atrasados.length, 'tiene', 'tienen')} más de una semana</span><button type="button" className="pv-claro" onClick={() => setVentana({ t: 'viejos' })}>{atrasados.length === 1 ? 'Ya llegó' : 'Ya llegaron'}</button></div>}
+                {tab === 'bod' && !buscando && (
+                  <div className="ng-chs">
+                    <select className="ec-sel" aria-label="Fechas" value={periodo} onChange={e => { setPeriodo(e.target.value === 'otras' ? 'otras' : Number(e.target.value)); setSel(null) }}>{PERIODOS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>
+                    {periodo === 'otras' && <div className="ng-fechas">{[['desde', 'Desde'], ['hasta', 'Hasta']].map(([k, n]) => <label key={k} className="ct-ec">{n}<input type="date" max={hoy} value={rango[k]} onChange={e => setRango(r => ({ ...r, [k]: e.target.value }))} /></label>)}</div>}
+                    {TIPOS.map(([k, n]) => <button key={k} type="button" className="ct-cat" aria-pressed={tipo === k} onClick={() => { setTipo(k); setSel(null) }}>{n}</button>)}
                   </div>
-                  {p.notas && <div style={{ fontSize: 12, color: 'var(--ambar)', marginTop: 4 }}>Nota: {p.notas}</div>}
-                  {p.numero_guia && pedidoPorGuia.get(p.numero_guia) && (() => {
-                    const ped = pedidoPorGuia.get(p.numero_guia)
-                    return <div style={{ fontSize: 12, color: '#466D9B', marginTop: 4, fontWeight: 600 }}>{ped.tienda} · pedido #{ped.numero_pedido}{ped.productos?.length ? ` · ${ped.productos.length} artículo${ped.productos.length > 1 ? 's' : ''}` : ''}</div>
-                  })()}
+                )}
+                <div className="ec-rol">
+                  {ver.map(y => <Renglon key={y.id} x={y} hoy={hoy} actual={y.id === x?.id} onElegir={elegir} />)}
+                  {!ver.length && <p className="ct-nada">{otras && !claveAntes ? 'Elige las dos fechas.' : (otras && antes.clave !== claveAntes) ? 'Buscando…' : antes.error && antes.clave === (otras ? claveAntes : claveGuia) ? antes.error : buscando ? antes.clave === claveGuia && claveGuia ? 'Esa guía nunca se ha registrado.' : 'Nada con eso en los últimos 45 días.' : tipo ? 'Ninguno con ese filtro.' : VACIO[tab]}</p>}
+                  {buscando && !encontrados.length && claveGuia && antes.clave !== claveGuia && <button type="button" className="pv-claro dm-g" onClick={() => traerAntes(claveGuia)}>Buscar esa guía en todas las fechas</button>}
+                  {quitados.length > 0 && <button type="button" className="pv-claro dm-g" style={{ marginTop: 8 }} aria-expanded={fuera} onClick={() => setFuera(!fuera)}>{fuera ? 'Ocultar' : 'Ver'} {plural(quitados.length, 'cancelado o quitado', 'cancelados o quitados')}</button>}
+                  {fuera && quitados.map(y => <Renglon key={y.id} x={y} hoy={hoy} actual={y.id === x?.id} onElegir={elegir} />)}
                 </div>
-                <button onClick={() => borrar(p)} style={{ background: 'none', border: '1px solid var(--w10)', color: 'var(--w45)', borderRadius: 8, padding: '6px 10px', fontSize: 12, cursor: 'pointer' }}>
-                  Borrar
-                </button>
-              </div>
-            ))}
-          </div>
+                {porPaqueteria.length > 0 && <p className="ng-pie">{plural(ver.length, 'paquete', 'paquetes')}: {porPaqueteria.map(([k, n]) => `${n} ${k}`).join(', ')}</p>}
+              </section>
+              {!angosta && ficha}
+            </div>
+          </>
         )}
-        </>)}
       </div>
-
-      {fotoGrande && (
-        <div onClick={() => setFotoGrande(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 16, cursor: 'zoom-out' }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={fotoGrande} alt="Evidencia" style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 10 }} />
-        </div>
-      )}
-    </div>
+      {angosta && abierta && ficha && <Caja titulo="Paquete" onCerrar={() => setAbierta(false)}>{ficha}</Caja>}
+      {ventana?.t === 'recibir' && <Recibir x={ventana.x} ocupado={ocupado} onCerrar={cerrar} onGuardar={motivo => guardar({ accion: 'recibir', ids: ventana.x.ids, motivo }, 'Guardado, ya está en bodega')} />}
+      {ventana?.t === 'viejos' && <Viejos lista={ordenar(viejos(lista, hoy))} ocupado={ocupado} onCerrar={cerrar} onGuardar={() => guardar({ accion: 'recibir', ids: viejos(lista, hoy).flatMap(y => y.ids) }, 'Listo, ya están en bodega')} />}
+      {ventana?.t === 'preguntar' && <Preguntar x={ventana.x} hoy={hoy} bodega={datos.bodega} onCerrar={cerrar} />}
+      {ventana?.t === 'ligar' && <Ligar x={ventana.x} lista={lista} hoy={hoy} ocupado={ocupado} onCerrar={cerrar} onElegir={y => guardar({ accion: 'ligar', ids: y.ids, paquete_id: ventana.x.id }, 'Ligado a su pedido')} />}
+      {ventana?.t === 'foto' && <Caja titulo="Foto del paquete" encima ancha onCerrar={cerrar}><img className="ng-amplia" src={ventana.f} alt="Paquete" /></Caja>}
+      {mensajes}
+    </main>
   )
 }

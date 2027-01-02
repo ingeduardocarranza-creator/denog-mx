@@ -10,6 +10,7 @@ import CapturaUno from '@/app/components/pedidos/CapturaUno'
 import CapturaLote from '@/app/components/pedidos/CapturaLote'
 import TodosPedidos from '@/app/components/pedidos/TodosPedidos'
 import { useAvisos } from '@/app/components/pedidos/Piezas'
+import { recogerPedido } from '@/lib/precios/pasarAPedido'
 
 const PESTANAS = [['aprobar', 'Por aprobar'], ['solicitudes', 'Solicitudes'], ['capturar', 'Capturar'], ['todos', 'Todos']]
 const leer = url => fetch(url).then(r => r.json()).catch(() => ({ ok: false }))
@@ -18,6 +19,7 @@ export default function Pedidos() {
   // Abre en Por aprobar: es la sección que más se usa (Lalo, 13 dic 2026).
   const [tab, setTab] = useState('aprobar')
   const [captura, setCaptura] = useState('uno')
+  const [cotizado, setCotizado] = useState(null)
   const [cuenta, setCuenta] = useState({})
   const [clientes, setClientes] = useState([])
   const [entregas, setEntregas] = useState([])
@@ -30,6 +32,13 @@ export default function Pedidos() {
   const contarPorAprobar = useCallback(n => setCuenta(c => ({ ...c, aprobar: n })), [])
   const traerClientes = useCallback(() => leer('/api/clientes/listar').then(d => { if (d.ok) setClientes(d.clientes || []) }), [])
 
+  // Si viene del Cotizador, abre en Capturar con todo ya escrito.
+  useEffect(() => {
+    const p = recogerPedido()
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (p) { setCotizado(p); setTab('capturar') }
+  }, [])
+
   useEffect(() => {
     traerClientes()
     contarSolicitudes()
@@ -39,7 +48,7 @@ export default function Pedidos() {
   }, [traerClientes, contarSolicitudes])
 
   // En las otras pestañas también se dan de alta clientes: al cambiar se releen.
-  const irA = t => { if (t === tab) return; setTab(t); traerClientes(); window.scrollTo({ top: 0 }) }
+  const irA = t => { if (t === tab) return; setTab(t); setCotizado(null); traerClientes(); window.scrollTo({ top: 0 }) }
   const vendedores = clientes.filter(c => c.rol === 'admin' || c.rol === 'vendedor')
 
   return (
@@ -53,11 +62,11 @@ export default function Pedidos() {
             <section className="pv-vidrio pd-barra">
               <div className="pv-dosop pd-modo">
                 <button type="button" aria-pressed={captura === 'uno'} onClick={() => setCaptura('uno')}>Uno por uno</button>
-                <button type="button" aria-pressed={captura === 'lote'} onClick={() => setCaptura('lote')}>Varias fotos</button>
+                <button type="button" aria-pressed={captura === 'lote'} onClick={() => { setCaptura('lote'); setCotizado(null) }}>Varias fotos</button>
               </div>
             </section>
             {captura === 'uno'
-              ? <CapturaUno clientes={clientes} onCliente={c => setClientes(l => [...l, { rol: 'cliente', ...c }])} entregas={entregas} vendedores={vendedores} categorias={categorias} avisar={avisar} />
+              ? <CapturaUno inicial={cotizado} clientes={clientes} onCliente={c => setClientes(l => [...l, { rol: 'cliente', ...c }])} entregas={entregas} vendedores={vendedores} categorias={categorias} avisar={avisar} />
               : <CapturaLote avisar={avisar} onTerminar={() => irA('todos')} />}
           </>
         )}

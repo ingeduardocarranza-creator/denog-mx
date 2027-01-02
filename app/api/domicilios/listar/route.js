@@ -72,6 +72,7 @@ export async function GET(req) {
         .select('id, items, estado')
         .eq('domicilio_id', d.id)
         .neq('estado', 'cancelado')
+        .eq('en_apartados', false) // ya confirmado: viene abajo, como apartado
 
       // Apartados de tienda que van en este domicilio. Lo que ya pagó de cada
       // uno (anticipos de tienda, o el cobro si ya se entregó) entra como un

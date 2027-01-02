@@ -1,3 +1,4 @@
+import { cuentasParaTransferir } from '@/lib/cliente/cuentasBanco'
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { requerirDuenoOStaff } from '@/lib/auth/session'
@@ -99,5 +100,5 @@ export async function GET(req) {
   }))
   const pagos = todosPagos.filter(p => p.entrega_id && !p.apartado_id).map(({ apartado_id, ...p }) => p)
 
-  return NextResponse.json({ ok: true, pedidos, domicilios: domicilios || [], sin_llegar, pagos, apartados, codigo: perfilRes.data?.codigo_recoleccion || null })
+  return NextResponse.json({ ok: true, pedidos, domicilios: domicilios || [], sin_llegar, pagos, apartados, cuentas_banco: cuentasParaTransferir(), codigo: perfilRes.data?.codigo_recoleccion || null })
 }

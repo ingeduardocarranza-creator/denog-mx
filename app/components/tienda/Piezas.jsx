@@ -70,10 +70,10 @@ export function TarjetaProducto({ producto: p, enCarrito = 0, onAgregar, href })
   )
 }
 
-export function Seccion({ titulo, nota, mas, children, ...resto }) {
+export function Seccion({ titulo, nota, icono: Icono, mas, children, ...resto }) {
   return (
     <section className="sec" {...resto}>
-      <div className="cabs"><div><h2>{titulo}</h2>{nota && <p>{nota}</p>}</div>{mas}</div>
+      <div className="cabs titu">{Icono && <span className="ico" aria-hidden="true"><Icono size={27} strokeWidth={2} /></span>}<div><h2>{titulo}</h2>{nota && <p>{nota}</p>}</div>{mas}</div>
       {children}
     </section>
   )

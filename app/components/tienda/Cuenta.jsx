@@ -6,7 +6,7 @@ import '../domicilios/domicilios.css'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { create as crearMatrizQR } from 'qrcode/lib/core/qrcode.js'
-import { Banknote, Camera, CircleCheck, Landmark, MapPin, MessageCircle, QrCode } from 'lucide-react'
+import { Banknote, Check, CircleCheck, Copy, Landmark, MapPin, MessageCircle, QrCode } from 'lucide-react'
 import Seguimiento from '../../seguimiento/[token]/Seguimiento'
 import { Tira } from '../domicilios/Partes'
 import { fotoDe } from '../../../lib/mercadito/estudio'
@@ -63,7 +63,16 @@ export const PedidoPorConfirmar = ({ p }) => (
     <h3>Pedido {p.folio}<span className="est">Por confirmar</span></h3>
     <div className="lis">{(p.items || []).map((i, n) => <Renglon key={n} id={i.producto_id} foto={i.imagen_url} nombre={i.nombre} cantidad={i.cantidad} precio={(i.precio_unitario || 0) * (i.cantidad || 1)} />)}</div>
     <Pasos van={1} pasos={['Recibido', 'Confirmado', TERMINA[p.recibir] || 'Listo']} />
-    <p className="nota">Se suma a tu cuenta al confirmarlo.</p>
+    <p className="nota">Estamos revisando que esté en la tienda. Todavía no pagues: se suma a tu cuenta al confirmarlo.</p>
+  </section>
+)
+
+export const SinAlcanzar = ({ p }) => (
+  <section className="hoja">
+    <h3>{p.faltantes.length === 1 ? 'Ya no alcanzamos a apartarlo' : 'Ya no alcanzamos a apartarlos'}</h3>
+    <div className="lis">{p.faltantes.map((i, n) => <Renglon key={n} id={i.producto_id} foto={i.imagen_url} nombre={i.nombre} cantidad={i.cantidad} nota="No se te cobra" />)}</div>
+    <p className="nota">Se vendió antes en la tienda.{p.estado === 'cancelado' ? '' : ' Lo demás de tu pedido sí está apartado.'}</p>
+    <Link className="cla" href="/mercadito">Ver qué más hay</Link>
   </section>
 )
 
@@ -148,6 +157,21 @@ export function Codigo({ texto }) {
   return <svg viewBox={`0 0 ${m.n} ${m.n}`} width="100%" shapeRendering="crispEdges" role="img" aria-label="Código QR de tu cuenta"><path d={camino} fill="#2a2118" /></svg>
 }
 
+function CuentaBanco({ c }) {
+  const [copiada, setCopiada] = useState(null)
+  const copiar = async () => {
+    try { await navigator.clipboard.writeText(c.clabe); setCopiada(true); setTimeout(() => setCopiada(null), 2500) } catch { setCopiada(false) }
+  }
+  return (
+    <div className="banco">
+      <div className="q"><b>{c.banco}</b><span>{c.titular}</span></div>
+      <div className="clabe" aria-label={`CLABE ${c.clabe}`}>{c.clabe.replace(/^(.{3})(.{3})(.{11})(.)$/, '$1 $2 $3 $4')}</div>
+      <button type="button" className={copiada ? 'ya' : ''} onClick={copiar}>{copiada ? <Check size={19} /> : <Copy size={19} />}{copiada ? 'CLABE copiada' : 'Copiar CLABE'}</button>
+      {copiada === false && <small role="alert">No se pudo copiar. Mantén presionado el número para copiarlo.</small>}
+    </div>
+  )
+}
+
 // Ventanas de la cuenta. `ver` = { v: cuál, k: de qué entrega o pedido }.
 export function VentanasCuenta({ cuenta, ver, onVer }) {
   const [foto, setFoto] = useState(null)
@@ -164,9 +188,16 @@ export function VentanasCuenta({ cuenta, ver, onVer }) {
         <Suma filas={[cuenta.hoy > 0 && ['Para pagar hoy', cuenta.hoy, 1], cuenta.luego > 0 && ['Al llegar tu entrega', cuenta.luego]]} />
         <div className="lis">
           <div><Banknote size={26} /><span className="q"><b>En la tienda</b>Efectivo, tarjeta o transferencia</span></div>
-          <div><Landmark size={26} /><span className="q"><b>Transferencia</b>Te mandamos los datos por WhatsApp</span><a className="ch" style={{ display: 'flex', alignItems: 'center' }} href={`${WA}?text=${encodeURIComponent(`Hola, soy ${cuenta.cliente.nombre}. ¿Me pasan los datos para transferir?`)}`} target="_blank" rel="noreferrer">Pedir</a></div>
+          {cuenta.bancos.length === 0 && <div><Landmark size={26} /><span className="q"><b>Transferencia</b>Te mandamos los datos por WhatsApp</span><a className="ch" style={{ display: 'flex', alignItems: 'center' }} href={`${WA}?text=${encodeURIComponent(`Hola, soy ${cuenta.cliente.nombre}. ¿Me pasan los datos para transferir?`)}`} target="_blank" rel="noreferrer">Pedir</a></div>}
         </div>
-        <a className="btn" href={`${WA}?text=${encodeURIComponent(`Hola, soy ${cuenta.cliente.nombre}. Les mando mi comprobante de pago.`)}`} target="_blank" rel="noreferrer"><Camera size={22} />Mandar mi comprobante</a>
+        {cuenta.bancos.length > 0 && (
+          <section className="bancos">
+            <h3>Transferencia</h3>
+            {cuenta.bancos.map((c) => <CuentaBanco key={c.clabe} c={c} />)}
+          </section>
+        )}
+        {/* El saludo no dice "comprobante": la IA del WhatsApp lo registraría como un pago sin foto. */}
+        <a className="cla wa" href={`${WA}?text=${encodeURIComponent(`Hola, soy ${cuenta.cliente.nombre}.`)}`} target="_blank" rel="noreferrer"><MessageCircle size={22} />Mandar mi comprobante</a>
       </Ventana>
     )
   }

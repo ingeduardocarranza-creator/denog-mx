@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { NextResponse, after } from 'next/server'
 import { requerirStaff, requerirDuenoOStaff } from '@/lib/auth/session'
 import { registrarComisionDomicilio } from '@/lib/jarvis/comisiones'
+import { resolverReservas, mensajeReserva } from '@/lib/mercadito/reservas'
 import { avisarDomicilioNuevo } from '@/lib/push/enviar'
 import { geocodificar, dentroDeHermosillo } from '@/lib/domicilios/geocodificar'
 
@@ -54,9 +55,13 @@ export async function POST(req) {
 
     // For external orders, deduct stock immediately
     if (es_externo && items_tienda?.length) {
+      // ¿Alguien ya pidió en línea alguna de estas piezas? (lib/mercadito/reservas.js)
+      const reserva = await resolverReservas(supabase, items_tienda.map(i => ({ origen: 'catalogo', ...i })), requerirStaff(req))
+      if (reserva) return NextResponse.json({ ok: false, reserva, mensaje: mensajeReserva(reserva) }, { status: 409 })
       for (const item of items_tienda) {
         if (!item.productoId || item.stockDisponible == null) continue
-        const nuevoStock = Math.max(0, item.stockDisponible - item.cantidad)
+        const { data: hoy } = await supabase.from('productos_tienda').select('stock').eq('id', item.productoId).maybeSingle()
+        const nuevoStock = Math.max(0, (hoy?.stock ?? item.stockDisponible) - item.cantidad)
         await supabase.from('productos_tienda').update({ stock: nuevoStock }).eq('id', item.productoId)
       }
     }

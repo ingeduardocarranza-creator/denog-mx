@@ -63,6 +63,7 @@ export async function GET(req) {
       .select('id, items, estado')
       .eq('domicilio_id', d.id)
       .neq('estado', 'cancelado')
+      .eq('en_apartados', false)
     for (const m of mercadito || []) {
       ;(Array.isArray(m.items) ? m.items : []).forEach((it, n) => {
         items.push({ clave: `m:${m.id}:${n}`, nombre: it.nombre, cantidad: it.cantidad || 1, fragil: !!it.apartado_fragil, empacado: true, foto: null, origen: 'mercadito' })

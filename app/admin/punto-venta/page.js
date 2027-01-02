@@ -10,6 +10,7 @@ import EncabezadoPos, { AvisosPos, SeccionPos } from '../../components/pos/Encab
 import { calcularCuentaEntrega, indicePrimerBloqueCobrable } from '../../../lib/pos/cuentaEntrega';
 import { calcularTotalesCarrito, evaluarDescuento } from '../../../lib/pos/tiendaUtils';
 import TransferenciasPorAplicar from '../../components/cobro/TransferenciasPorAplicar';
+import { AvisoPedidos, useReservas, VentanaReserva } from '../../components/pos/Reservas';
 import AvisoRetiro from '../../components/caja/AvisoRetiro';
 import PantallaClienteEnlace from '../../components/pos/PantallaClienteEnlace';
 import { armarEstadoPantalla } from '../../../lib/pantallaCliente/estado';
@@ -54,6 +55,7 @@ export default function PuntoDeVenta() {
 
   const [todosClientes, setTodosClientes] = useState([]);
   const [todosProductos, setTodosProductos] = useState([]);
+  const reservas = useReservas(todosProductos);
   const [todasEntregas, setTodasEntregas] = useState([]);
 
   const [busquedaCliente, setBusquedaCliente] = useState('');
@@ -272,6 +274,18 @@ export default function PuntoDeVenta() {
     },
   });
 
+  // Desde Pedidos del Mercadito se llega con el cliente ya elegido (?cliente=id).
+  useEffect(() => {
+    if (turnoEstado !== 'activo' || !todosClientes.length) return;
+    const id = new URLSearchParams(window.location.search).get('cliente');
+    if (!id) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    const cliente = todosClientes.find((c) => c.id === id);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (cliente) seleccionarClienteEncargo(cliente);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turnoEstado, todosClientes]);
+
   let desgloseTicketEncargos = [];
   let sumaEncargosTotalNeto = 0;
 
@@ -392,6 +406,18 @@ export default function PuntoDeVenta() {
       });
 
       const resultado = await res.json();
+      // Entre que se armó la venta y se cobró, alguien pidió la pieza en línea.
+      if (resultado.reserva) {
+        const { producto_id, producto, tipo } = resultado.reserva;
+        const ceder = (c) => c.map((l) => (String(l.productoId) === String(producto_id) ? { ...l, cede: true } : l));
+        reservas.preguntar({
+          reserva: resultado.reserva,
+          producto: reservas.productos.find((p) => String(p.id) === String(producto_id)) || { id: producto_id, nombre: producto },
+          seguir: () => { if (tipo === 'pedido') { setCarritoEncargoTienda(ceder); setCarritoVentaTienda(ceder); } },
+        });
+        setMensaje({ tipo: 'error', texto: 'Todavía no se cobra: decide primero la pieza pedida en línea.' });
+        return;
+      }
       if (!resultado.ok) throw new Error(resultado.mensaje || 'Error al cobrar');
 
       setMensaje({ tipo: 'exito', texto: totalGeneral === 0 ? '¡Pedido entregado! Cubierto con anticipos' : '¡Cobro registrado con éxito en caja!' });
@@ -421,7 +447,7 @@ export default function PuntoDeVenta() {
 
       // En segundo plano: si falla, el cobro ya quedó y la venta sí se limpia.
       fetch('/api/productos?stock=true').then(r => r.json())
-        .then(prRes => { if (prRes.productos) setTodosProductos(prRes.productos); })
+        .then(prRes => { if (prRes.productos) setTodosProductos(prRes.productos); reservas.leer(); })
         .catch(() => {});
 
       // Reset all customer and cart state
@@ -573,6 +599,7 @@ export default function PuntoDeVenta() {
         <EncabezadoPos modo={modo} modos={['modo1', 'modo2', 'modo3']} porRecoger={recogidas.pendientes} onModo={cambiarDeModoLimpiandoTodo}
           quien={colaborador?.nombre || 'Admin'} detalle="Turno abierto" />
         <AvisoRetiro ocupado={mostrarModalCobro || !!cobroListo} />
+        <AvisoPedidos pendientes={reservas.pendientes} />
         {recogidas.nuevo && modo !== 'modo3' && !clienteSeleccionado && !cobroListo && <AvisoRecogida r={recogidas.nuevo} onPreparar={() => irAPreparar(recogidas.nuevo.id)} />}
         {!cobroListo && <AvisosPos mensaje={mensaje} ticketListo={ticketListo} envio={envioTicketEstado} onEnviar={enviarWhatsApp} />}
 
@@ -611,7 +638,8 @@ export default function PuntoDeVenta() {
             productosSeleccionados={productosSeleccionados}
             setProductosSeleccionados={setProductosSeleccionados}
             listaAnticipos={listaAnticipos}
-            productos={todosProductos}
+            productos={reservas.productos}
+            onReserva={reservas.preguntar}
             cart={carritoEncargoTienda}
             setCart={setCarritoEncargoTienda}
             sumaEncargosTotalNeto={sumaEncargosTotalNeto}
@@ -639,7 +667,8 @@ export default function PuntoDeVenta() {
 
         {modo === 'modo2' && (
           <TiendaTienda
-            productos={todosProductos}
+            productos={reservas.productos}
+            onReserva={reservas.preguntar}
             cart={carritoVentaTienda}
             setCart={setCarritoVentaTienda}
             descuentoVenta={descuentoVentaTienda}
@@ -668,6 +697,7 @@ export default function PuntoDeVenta() {
     </div>
       )}
     {renderModalCobroPOS()}
+    <VentanaReserva reservas={reservas} esAdmin={true} />
     {cobroListo && (
       <CobroListo venta={cobroListo} envio={envioTicketEstado} puedeEnviar={!!ticketListo} onEnviar={enviarWhatsApp} onSiguiente={siguienteCliente} />
     )}

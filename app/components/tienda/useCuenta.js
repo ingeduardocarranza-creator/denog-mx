@@ -61,6 +61,8 @@ function ordenar({ c, p, m, d }) {
   const mercadito = m.ok ? m.pedidos || [] : []
   const confirmados = mercadito.filter((x) => CONFIRMADOS.includes(x.estado))
   const porConfirmar = mercadito.filter((x) => POR_CONFIRMAR.includes(x.estado))
+  // Lo que pidió y ya se había vendido en la tienda. Se enseña unos días.
+  const sinAlcanzar = mercadito.filter((x) => x.faltantes?.length && Date.now() - new Date(x.confirmado_en).getTime() < 4 * 86400000)
   const apartados = p.apartados || []
   const saldoMk = confirmados.reduce((s, x) => s + saldoMercadito(x), 0)
   const saldoAp = saldoApartados(apartados)
@@ -72,7 +74,7 @@ function ordenar({ c, p, m, d }) {
 
   const domicilios = d.ok ? d.domicilios || [] : []
   return {
-    ok: !!p.ok && !!m.ok, cliente: c, codigo: p.codigo || null, pedidos, pagos, entregas, confirmados, porConfirmar, apartados, saldoMk, saldoAp, historial, domicilios,
+    ok: !!p.ok && !!m.ok, cliente: c, codigo: p.codigo || null, bancos: p.cuentas_banco || [], pedidos, pagos, entregas, confirmados, porConfirmar, sinAlcanzar, apartados, saldoMk, saldoAp, historial, domicilios,
     activos: domicilios.filter((x) => ['pendiente', 'confirmado', 'en_camino'].includes(x.estado)),
     hoy: entregas.filter((e) => e.lista).reduce((s, e) => s + e.falta, 0) + saldoMk + saldoAp,
     luego: entregas.filter((e) => !e.lista).reduce((s, e) => s + e.falta, 0),

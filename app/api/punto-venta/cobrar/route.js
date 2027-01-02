@@ -3,6 +3,7 @@ import { requerirStaff } from '@/lib/auth/session'
 import { construirVentaItems, evaluarDescuento } from '@/lib/pos/tiendaUtils'
 import { supabaseConSesion } from '@/lib/auth/supabaseConSesion'
 import { registrarComisionVenta } from '@/lib/jarvis/comisiones'
+import { resolverReservas, mensajeReserva } from '@/lib/mercadito/reservas'
 import { TIPO_ANTICIPO_TIENDA, totalApartado } from '@/lib/pos/apartadosUtils'
 import { dejaViejo } from '@/lib/recogidas/regla'
 import { VIVAS } from '@/lib/recogidas/servidor'
@@ -73,6 +74,11 @@ export async function POST(req) {
         requiereAutorizacionDescuento: true,
       }, { status: 409 })
     }
+
+    // ¿Alguien ya pidió en línea una pieza de este carrito? Antes de tocar
+    // dinero: si hay choque, la pantalla pregunta y el cobro no empezó.
+    const reserva = await resolverReservas(supabase, carritoParaDescuento, sesion)
+    if (reserva) return NextResponse.json({ ok: false, reserva, mensaje: mensajeReserva(reserva) }, { status: 409 })
 
     // Todo lo que este cobro cree, para poder amarrarlo a su transacción al
     // final. El folio se pide hasta que el cobro ya salió bien: así un cobro

@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import bcrypt from 'bcryptjs'
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
+import { avisarPedidoMercadito } from '@/lib/push/enviar'
 import { requerirDuenoOStaff } from '@/lib/auth/session'
 import { RECIBIR } from '@/lib/mercadito/recibir'
 
@@ -148,6 +149,7 @@ export async function POST(req) {
       return NextResponse.json({ ok: false, mensaje: errInsert.message })
     }
 
+    after(() => avisarPedidoMercadito(supabase, pedido))
     return NextResponse.json({ ok: true, pedido })
   } catch (err) {
     return NextResponse.json({ ok: false, mensaje: 'Error del servidor' })

@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react';
 import FotoPedido from '../FotoPedido';
 import { BOLSAS, Bolsa, TarjetaBolsa, TarjetaFragil, TarjetaPiezas, VentanaFragil } from './TarjetasPedido';
-import { crearLineaCatalogo, crearLineaMonto, calcularTotalesCarrito } from '../../../lib/pos/tiendaUtils';
+import { reservaQueChoca, sumarAlCarrito, crearLineaMonto, calcularTotalesCarrito } from '../../../lib/pos/tiendaUtils';
+import { textoStock } from './Reservas';
 import Foto, { FotoGrande } from './ProductoFoto';
 import DescuentoForm from './DescuentoForm';
 import { AlertTriangle, Banknote, Check, Lock, Minus, MoreVertical, Plus, QrCode, Search, ShoppingBag, Store } from 'lucide-react';
@@ -86,6 +87,7 @@ export default function EncargosEntrega({
   setMercaditoSeleccionado,
   sumaMercaditoSeleccionado = 0,
   onCobrar,
+  onReserva,
   loading,
   conPermiso = false,      // leyó el permiso de otra persona, no el código del cliente
   avisoPreparado = null,
@@ -157,16 +159,11 @@ export default function EncargosEntrega({
       .slice(0, 8);
   }, [productos, query]);
 
+  // Si la pieza ya la pidió alguien en línea, primero decide el cajero.
   const agregarProducto = (producto) => {
-    setCart((prev) => {
-      const existe = prev.find((l) => l.origen === 'catalogo' && l.productoId === producto.id);
-      if (existe) {
-        const tope = existe.stockDisponible;
-        if (tope != null && existe.cantidad + 1 > tope) return prev;
-        return prev.map((l) => (l === existe ? { ...l, cantidad: l.cantidad + 1 } : l));
-      }
-      return [...prev, crearLineaCatalogo(producto)];
-    });
+    const reserva = reservaQueChoca(producto, cart);
+    if (reserva && onReserva) onReserva({ reserva, producto, seguir: () => setCart((prev) => sumarAlCarrito(prev, producto, true)) });
+    else setCart((prev) => sumarAlCarrito(prev, producto));
     setQuery('');
   };
 
@@ -659,7 +656,7 @@ export default function EncargosEntrega({
                       <Foto imagenUrl={p.imagen_url} categoria={p.categoria} nombre={p.nombre} size={62} onAmpliar={setFotoModal} />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 14.5, fontWeight: 700, lineHeight: 1.25 }}>{p.nombre}</div>
-                        <div className="pv-suave" style={{ fontSize: 12.5 }}>Quedan {p.stock}</div>
+                        <div className="pv-suave" style={{ fontSize: 12.5 }}>{textoStock(p) || `Quedan ${p.stock}`}</div>
                         <div className="tabular-nums" style={{ fontSize: 16, fontWeight: 800 }}>${money(p.precio_venta)}</div>
                       </div>
                       <button type="button" className="pv-btn pv-mas" aria-label={`Agregar ${p.nombre}`} onClick={() => agregarProducto(p)}><Plus size={22} aria-hidden /></button>

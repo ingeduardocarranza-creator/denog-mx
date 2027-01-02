@@ -57,7 +57,7 @@ function Inicio() {
 }
 
 function Nuevo({ nota }) {
-  const { avisar, abrirCarrito } = useMarco()
+  const { avisar, agregado } = useMarco()
   const { agregar, cantidadDe } = useCarrito()
   const [l, setL] = useState([])
   const [categorias, setCategorias] = useState([])
@@ -73,7 +73,7 @@ function Nuevo({ nota }) {
     })
   }, [])
   if (!l.length) return null
-  const poner = (p) => (agregar(p) ? avisar('Agregado', { texto: 'Ver carrito', al: abrirCarrito }) : avisar(`Solo hay ${cuantos(p.stock, 'pieza', 'piezas')}`))
+  const poner = (p) => (agregar(p) ? agregado(p) : avisar(`Solo hay ${cuantos(p.stock, 'pieza', 'piezas')}`))
   return (
     <Seccion titulo="Recién llegado" nota={nota} mas={<VerMas href="/mercadito">Ver todo</VerMas>}>
       <div className="chs">{categorias.map((c) => <Link key={c} className="ch" style={{ display: 'flex', alignItems: 'center' }} href={`/mercadito?categoria=${encodeURIComponent(c)}`}>{c}</Link>)}</div>

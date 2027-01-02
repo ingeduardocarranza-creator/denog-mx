@@ -238,8 +238,7 @@
 /* ---- Ventana ---- */
 .cn .velo{position:fixed;inset:0;z-index:60;background:rgba(42,28,18,.5);display:grid;place-items:center;padding:20px}
 .cn .ven{max-height:calc(100dvh - 40px);overscroll-behavior:contain}
-.cn .tost{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:80;background:#2a2118;color:#fff;font-size:15px;font-weight:600;padding:8px 8px 8px 20px;min-height:48px;border-radius:99px;width:max-content;max-width:calc(100% - 28px);display:flex;align-items:center;gap:14px}
-.cn .tost a,.cn .tost button{min-height:36px;padding:0 16px;border-radius:99px;background:rgba(255,255,255,.16);font-weight:700;display:flex;align-items:center}.cn .tost.simple{padding-right:20px}
+.cn .tost{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:80;background:#2a2118;color:#fff;font-size:15px;font-weight:600;padding:8px 20px;min-height:48px;border-radius:99px;width:max-content;max-width:calc(100% - 28px);display:flex;align-items:center;gap:14px}
 
 /* ---- Vidrio: brillo arriba, filo de luz y reflejo abajo ---- */
 .cn .btn{position:relative;background:radial-gradient(120% 90% at 50% -30%,rgba(255,255,255,.55),rgba(255,255,255,0) 62%),radial-gradient(80% 60% at 50% 125%,rgba(255,196,168,.5),transparent 70%),linear-gradient(180deg,rgba(190,82,55,.96),rgba(146,52,27,.98));border:1px solid rgba(255,255,255,.38);box-shadow:inset 0 1.5px 1px rgba(255,255,255,.7),inset 0 -1px 1px rgba(255,255,255,.3),inset 0 0 14px rgba(255,214,196,.22),0 12px 26px rgba(143,50,25,.28)}
@@ -323,3 +322,17 @@
 .cn .dmc .dm-eg[aria-pressed=false] .pv-casilla{border:1.5px solid rgba(74,50,32,.35);background:#fff}.cn .dmc .dm-mi img{background:#f1e7db}
 @media(max-width:640px){.cn .dmc .dm-eg .dm-mi+.dm-q{flex-basis:90px}.cn .dmc .dm-eg .dm-mi~.dm-m{margin-left:0}}
 .cn .bien{width:84px;height:84px;margin:0 auto;border-radius:50%;display:grid;place-items:center;color:#8f3219;background:radial-gradient(circle at 34% 26%,#fff,#fbe3d8 62%,#f0c3b0);box-shadow:0 12px 26px rgba(143,50,25,.18),inset 0 1.5px 0 #fff}
+
+/* ---- Movimientos: solo cuando el cliente hace algo, menos de medio segundo y
+   una sola vez. Se mueven con transform y opacity, que no traban el iPhone. ---- */
+.cn .brinca{animation:brinca .28s cubic-bezier(.2,.9,.3,1)}@keyframes brinca{from{transform:scale(.5)}}
+.cn .llevas{position:fixed;left:0;right:0;margin:0 auto;bottom:calc(26px + env(safe-area-inset-bottom));z-index:45;width:min(430px,calc(100% - 28px));display:flex;align-items:center;gap:12px;padding:10px;border-radius:26px;background:linear-gradient(180deg,#fffefc,#fbf3e9);box-shadow:inset 0 1.5px 1px #fff,0 0 0 1px rgba(120,80,50,.08),0 16px 40px rgba(74,40,20,.26);animation:asoma .32s cubic-bezier(.2,.9,.3,1)}@keyframes asoma{from{transform:translateY(44px);opacity:0}}
+.cn .llevas .min{width:54px;height:54px;border-radius:17px}.cn .llevas .q{flex:1;min-width:0;font-size:15px;line-height:1.3;color:var(--sua)}.cn .llevas .q b{display:block;font-size:16px;color:var(--tinta)}
+.cn .llevas button{min-height:48px;padding:0 20px;border-radius:99px;background:var(--tinta);color:#fff;font-weight:700}
+@media(max-width:760px){.cn .llevas{bottom:calc(96px + env(safe-area-inset-bottom))}}
+.cn .cambia{display:grid;place-items:center;overflow:hidden}.cn .cambia span{grid-area:1/1;display:flex;align-items:center;gap:8px;transition:transform .26s cubic-bezier(.2,.9,.3,1),opacity .2s}
+.cn .cambia span+span,.cn .cambia.recien span{opacity:0;transform:translateY(16px)}.cn .cambia.recien span+span{opacity:1;transform:none}
+.cn .bien{animation:brinca .24s cubic-bezier(.2,.9,.3,1)}.cn .bien path{stroke-dasharray:1;animation:dibuja .3s .14s ease-out both}@keyframes dibuja{from{stroke-dashoffset:1}}
+.cn .llega>*{animation:llega .26s .2s cubic-bezier(.2,.9,.3,1) both}.cn .llega>*:nth-child(2){animation-delay:.24s}.cn .llega>*:nth-child(n+3){animation-delay:.28s}@keyframes llega{from{transform:translateY(14px);opacity:0}}
+.cn .tar .num.rueda{display:flex;height:1.1em;line-height:1.1;overflow:hidden;font-variant-numeric:tabular-nums}.cn .rueda span,.cn .rueda i{display:block;font-style:normal;height:1.1em}
+@media(prefers-reduced-motion:reduce){.cn *{transition:none!important;animation:none!important}}

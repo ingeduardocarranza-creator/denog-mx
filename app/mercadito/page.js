@@ -25,7 +25,7 @@ export default function Mercadito() {
 }
 
 function Tienda() {
-  const { avisar, abrirCarrito } = useMarco()
+  const { avisar, agregado } = useMarco()
   const router = useRouter()
   const { agregar, cantidadDe } = useCarrito()
   const [productos, setProductos] = useState(null)
@@ -68,7 +68,7 @@ function Tienda() {
   const buscar = (t) => { setTexto(t); setVer(POR_TANDA) }
   const poner = (p) => {
     if (p.variantes) { router.push(`/mercadito/producto/${p.id}`); return }
-    if (agregar(p)) avisar('Agregado', { texto: 'Ver carrito', al: abrirCarrito })
+    if (agregar(p)) agregado(p)
     else avisar(Number(p.stock) === 1 ? 'Es la última pieza y ya está en tu carrito' : `Solo hay ${p.stock} en la tienda`)
   }
   const tarjeta = (p) => <TarjetaProducto key={p.id} producto={p} enCarrito={cantidadDe(p)} onAgregar={poner} />

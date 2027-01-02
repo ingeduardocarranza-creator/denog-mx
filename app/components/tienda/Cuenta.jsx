@@ -11,6 +11,7 @@ import Seguimiento from '../../seguimiento/[token]/Seguimiento'
 import { Tira } from '../domicilios/Partes'
 import { fotoDe } from '../../../lib/mercadito/estudio'
 import { CONFIRMADOS, totalPedidoMercadito } from '../../../lib/cliente/cuenta'
+import Saldo from './Saldo'
 import { cuantos, diaLargo, diaMes, dinero, Hojita, Mini, Pasos, Renglon, Ventana } from './Piezas'
 
 const WA = 'https://wa.me/526625486432'
@@ -23,7 +24,7 @@ export function TarjetaPago({ cuenta, onVer }) {
   return (
     <section className="tar">
       <div className="ar">{t}</div>
-      <div className="num">{dinero(hoy || luego)}</div>
+      <Saldo key={`${t}${hoy || luego}`} cliente={cuenta.cliente.id} tipo={t} cantidad={hoy || luego} />
       <div className="par" style={codigo ? undefined : { gridTemplateColumns: '1fr' }}>
         <button type="button" className="cl" onClick={() => onVer({ v: 'pagar' })}>Cómo pagar</button>
         {codigo && <button type="button" onClick={() => onVer({ v: 'codigo' })}><QrCode size={20} />Mi código</button>}

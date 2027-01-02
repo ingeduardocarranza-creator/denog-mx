@@ -11,7 +11,7 @@ import { Elegir, Falla, Hacer, Tarea, pedir, pedirTurno, textoComentario } from 
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 const diaDe = f => DIAS[new Date(`${f}T12:00:00Z`).getUTCDay()]
 
-export default function MiTurno({ nombre, tarjeta, children }) {
+export default function MiTurno({ nombre, children }) {
   const [d, setD] = useState(null)
   const [error, setError] = useState('')
   const [clientes, setClientes] = useState(null) // null = lista cerrada
@@ -62,7 +62,7 @@ export default function MiTurno({ nombre, tarjeta, children }) {
                   <Tarea key={t.id} t={t} barra>
                     {t.hecha ? null : t.verif === 'seguimientos' && clientes ? (
                       clientes.clientes.length
-                        ? <PanelConfirmar key={clientes.clientes[0].cliente_id} seguim={clientes} tarjeta={tarjeta} meta={t.meta} restan={t.meta - t.actual} alTerminar={() => Promise.all([verClientes(), cargar()])} />
+                        ? <PanelConfirmar key={clientes.clientes[0].cliente_id} seguim={clientes} meta={t.meta} restan={t.meta - t.actual} alTerminar={() => Promise.all([verClientes(), cargar()])} />
                         : <p className="cj-su">Ya no quedan clientes por confirmar.</p>
                     ) : <Hacer t={t} onTurno={r => setD(x => ({ ...x, turno: r.turno }))} onClientes={verClientes} />}
                   </Tarea>

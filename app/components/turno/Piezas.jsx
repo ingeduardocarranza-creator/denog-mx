@@ -5,19 +5,19 @@ import './turno.css'
 import { useState } from 'react'
 import Link from 'next/link'
 import { Archive, Camera, Check, Lightbulb, PackageCheck, Phone, SearchCheck, Sparkles, Star, Tag, Video } from 'lucide-react'
-import { subirFoto } from '@/app/admin/jarvis/EnTienda'
+import { subirFoto } from '@/lib/jarvis/subirFoto'
 
 const ICONOS = { fotos: Camera, fotos3: Camera, seguimientos: Phone, conteos: Archive, codigos: Tag, ceros: SearchCheck, videos: Video, entregas: PackageCheck, idea: Lightbulb, foto: Sparkles }
 export const IconoDe = ({ t, size = 25 }) => { const I = ICONOS[t.verif] || Star; return <I size={size} aria-hidden /> }
 
 // Con tope de tiempo: con internet lento la caja no se puede quedar esperando.
-export async function pedir(url, cuerpo, ms = 10000) {
+export async function pedir(url, cuerpo, ms = 10000, metodo = 'POST') {
   const corta = new AbortController()
   const t = setTimeout(() => corta.abort(), ms)
   try {
     const r = await fetch(url, {
       signal: corta.signal, cache: 'no-store',
-      ...(cuerpo ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) } : {}),
+      ...(cuerpo ? { method: metodo, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) } : {}),
     })
     return await r.json()
   } catch { return { ok: false, mensaje: 'No hay conexión. Intenta otra vez.' } } finally { clearTimeout(t) }

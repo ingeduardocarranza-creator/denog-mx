@@ -1,0 +1,106 @@
+/* Chapo: Tareas, Por atender y Números. Se apoya en pos/vidrio.css (.pv-*),
+   caja/caja.css (.cj-*) y turno/turno.css (.tn-*); aquí todo empieza con .ch-. */
+.ch-glo { font-style:normal;min-width:22px;height:22px;padding:0 6px;border-radius:99px;display:inline-grid;place-items:center;font-size:13px;font-weight:800;background:#fbe3ab;color:#6d4204 }
+.ch-h { font-size:23px!important;letter-spacing:-.6px!important }
+.ch-bl { display:block }
+.cj-sello.mal { background:rgba(179,38,30,.12);color:#a3241b }
+.cj-sello.az { background:rgba(59,95,140,.14);color:#2f4f78 }
+.cj-ini.t { background:linear-gradient(165deg,#a8760f,#7a4a05) }
+/* Meta del día */
+.ch-meta { display:flex;align-items:center;gap:14px 26px;padding:16px 22px;flex-wrap:wrap }
+.ch-me1>div { display:flex;align-items:baseline;gap:9px;font-weight:700;color:var(--pv-suave);white-space:nowrap }
+.ch-me2 { flex:1;min-width:220px;display:flex;flex-direction:column;gap:7px }
+.ch-meta form { display:flex;gap:8px }
+.ch-meta form .tn-tx { width:130px }
+.ch-prog { height:14px;border-radius:9px;background:rgba(42,33,24,.1);overflow:hidden }
+.ch-prog i { display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#983c26,#c65f42) }
+.ch-prog i.v { background:#0b6e4f }
+/* Columnas y tareas */
+.ch-cols { display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:start }
+.ch-cols .cj-ta { padding:16px 14px }
+.ch-cols h3 { font-size:15px;font-weight:800;margin:8px 0 -3px }
+.ch-tk { display:flex;align-items:center;gap:6px;border-radius:18px;background:rgba(255,255,255,.78);border:1px solid #fff;box-shadow:0 5px 14px rgba(120,80,50,.08) }
+.ch-tkb { flex:1;min-width:0;padding:12px 4px 12px 15px;min-height:60px;text-align:left }
+button.ch-tkb { cursor:pointer;border-radius:18px }
+.ch-tkb b { display:block;font-size:16px;font-weight:700;line-height:1.28;overflow-wrap:anywhere }
+.ch-tkb>.cj-su { display:block;margin-top:2px }
+.ch-tk.p1:not(.ok) { background:linear-gradient(100deg,rgba(200,40,40,.13),rgba(255,255,255,.82) 60%) }
+.ch-tk.ok { background:rgba(11,110,79,.09) }
+.ch-pal { width:44px;height:44px;display:grid;place-items:center;color:#0b6e4f;flex:none }
+.ch-sellos { display:flex;flex-wrap:wrap;gap:5px;margin-top:7px }
+.ch-foto img, .ch-bolsa img { width:52px;height:52px;object-fit:cover;border-radius:12px;display:block }
+.ch-mv { flex:none;display:flex;flex-direction:column;padding-right:5px }
+.ch-mv button { width:44px;height:36px;display:grid;place-items:center;border-radius:12px;color:#98391f;cursor:pointer }
+.ch-mv button:not(:disabled):hover { background:#fff }
+.ch-mv button:disabled { opacity:.25;cursor:default }
+.ch-agr { min-height:52px;border-radius:18px;border:2px dashed rgba(152,57,31,.38);color:#98391f;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer }
+.ch-agr:hover { background:rgba(255,255,255,.7) }
+.ch-mini { min-height:44px;padding:13px 15px;border-radius:14px;background:rgba(255,255,255,.88);font-size:16px;font-weight:700;line-height:1.3;border:1px solid #fff;box-shadow:0 3px 9px rgba(120,80,50,.09);text-align:left;cursor:pointer }
+.ch-mini.p1 { background:#fbe3dd;color:#7c2018 }
+.ch-mini .cj-su { display:block }
+.ch-ven h2 { font-size:22px;font-weight:800;letter-spacing:-.5px }
+.ch-ven h3 { font-size:15px;font-weight:800;margin-bottom:7px }
+.ch-ven .tn-ch { display:inline-flex;align-items:center;gap:7px }
+.ch-ideas .tn-ch { font-size:14px;font-weight:600;text-align:left;background:rgba(59,95,140,.1);border-color:transparent;color:#24405f }
+.ch-dos { display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px }
+.ch-ojo { padding:13px 15px;border-radius:18px;background:#fbe3ab;color:#6d4204;font-weight:700 }
+/* Por atender */
+.ch-pe { display:flex;gap:16px;padding:18px 20px }
+.ch-pe>div { flex:1;min-width:0;display:flex;flex-direction:column;gap:3px }
+.ch-pe>div>b { font-size:18px;font-weight:800;letter-spacing:-.3px;color:var(--c) }
+.ch-pe p { flex:1;font-size:16px;font-weight:600;margin:4px 0 9px;overflow-wrap:anywhere }
+.ch-bolsa { display:flex;gap:12px;align-items:flex-start }
+.ch-bolsa img { width:72px;height:72px }
+.ch-pct { align-items:center;font-weight:700;margin-bottom:9px }
+.ch-pas { display:flex;align-items:center;gap:4px;background:#fff;border-radius:99px;padding:3px }
+.ch-pas button { width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#98391f;background:rgba(193,85,58,.1);cursor:pointer }
+.ch-pas label { font-weight:800;display:flex;align-items:center;padding-right:8px }
+.ch-pas input { width:42px;min-height:40px;text-align:right;background:none;border:0;font-weight:800 }
+.ch-din { font-size:30px;max-width:220px;margin-bottom:9px }
+.ch-din input { height:52px }
+.ch-una { flex-wrap:nowrap }
+.ch-todo { width:100% }
+.ch-mis, .ch-liga { display:flex;align-items:center;gap:12px;min-height:46px;font-weight:700;text-align:left;width:100%;color:inherit }
+button.ch-mis, label.ch-mis { cursor:pointer }
+.ch-mis small { display:block;font-weight:600;font-size:14px;color:var(--pv-suave) }
+.ch-caja { width:30px;height:30px;flex:none;border-radius:10px;border:2px solid var(--w30);background:#fff;display:grid;place-items:center;color:transparent }
+.ch-mis.si { color:var(--pv-suave) }
+.ch-mis.si .ch-caja { background:#0b6e4f;border-color:#0b6e4f;color:#fff }
+.ch-liga svg { color:#98391f;flex:none }
+/* Números */
+.ch-marc { display:flex;align-items:baseline;gap:10px;font-size:18px;font-weight:700;color:var(--pv-suave) }
+.ch-bar { position:relative;height:220px;display:flex;align-items:flex-end;gap:clamp(2px,.7vw,9px);margin-top:12px }
+.ch-bar i { flex:1;border-radius:10px 10px 4px 4px;background:rgba(193,85,58,.32) }
+.ch-bar i.s { background:linear-gradient(180deg,#178a66,#0a5a41) }
+.ch-bar span { position:absolute;left:0;right:0;border-top:2px dashed #7a4a05;pointer-events:none }
+.ch-bar em { position:absolute;right:0;bottom:4px;font-style:normal;font-weight:800;font-size:14px;color:#6d4204;background:#fbe3ab;padding:3px 9px;border-radius:99px }
+.ch-ejes { display:flex;justify-content:space-between;font-size:14px;font-weight:600;color:var(--pv-suave) }
+/* Confirmar clientes con pedido en tienda */
+.ch-conf { display:flex;flex-direction:column;gap:12px;margin-top:10px }
+.ch-ent { border-radius:20px;background:rgba(255,255,255,.72);border:1px solid #fff;padding:14px;display:flex;flex-direction:column;gap:10px }
+.ch-it { display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;line-height:1.3 }
+.ch-it>span:nth-child(2) { flex:1;min-width:0;overflow-wrap:anywhere }
+.ch-sino { display:grid;grid-template-columns:1fr 1fr;gap:8px }
+.ch-sino button { min-height:56px;border-radius:18px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;color:var(--c);background:#fff;border:2px solid var(--c) }
+.ch-sino button[aria-pressed=true] { background:var(--c);color:#fff }
+.ch-conf>img { max-height:200px;border-radius:18px;object-fit:contain;align-self:flex-start }
+.ch-zoom { position:fixed;inset:0;z-index:9400;background:rgba(0,0,0,.85);display:grid;place-items:center;padding:16px;cursor:zoom-out }
+.ch-zoom img { max-width:100%;max-height:90vh;border-radius:12px;object-fit:contain }
+.ch-avisa { grid-template-columns:minmax(0,1fr)!important }
+.ch-avisa button { min-height:54px }
+.ch-tost { position:fixed;left:50%;bottom:calc(22px + var(--barra-inf, 0px));transform:translateX(-50%);z-index:9300;display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100vw - 24px);padding:12px 20px;border-radius:26px;background:#2a2118;color:#fff;font-weight:700;box-shadow:0 12px 30px rgba(0,0,0,.28) }
+.ch-tost button { min-height:40px;padding:0 14px;border-radius:99px;background:#fff;color:#8f3219;font-weight:800;cursor:pointer }
+@media (max-width:640px) {
+  .ch-cols { grid-template-columns:minmax(0,1fr) }
+  .ch-h { font-size:20px!important }
+  .ch-me1, .ch-meta>button, .ch-meta form { width:100% }
+  .ch-meta { padding:16px }
+  .ch-meta form .tn-tx { flex:1;width:auto }
+  .ch-pe { padding:15px;gap:12px }
+  .ch-pe>.cj-pi { width:44px;height:44px }
+  .ch-pe .tn-chs>.pv-btn { flex:1 1 100% }
+  .ch-bar { height:170px }
+  .ch-fil { flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -4px;padding:4px }
+  .ch-fil .tn-ch { flex:none }
+  .chp .tn-tabs { display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));border-radius:26px;width:100% }
+}

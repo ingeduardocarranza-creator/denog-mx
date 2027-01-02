@@ -25,15 +25,20 @@ export async function GET(req) {
 
     if (url.searchParams.get('admin')) {
       if (sesion.rol !== 'admin') return NextResponse.json({ ok: false, mensaje: 'Solo el admin' }, { status: 403 })
-      const { data, error } = await supabase.from('jarvis_avisos').select('*').order('creado_en', { ascending: false }).limit(80)
+      // Lo que se resuelve en otra pantalla: aquí solo se cuenta.
+      const cuenta = (tabla, columna) => supabase.from(tabla).select('id', { count: 'exact', head: true }).eq(columna, 'pendiente')
+      const [{ data, error }, gastos, inventario] = await Promise.all([
+        supabase.from('jarvis_avisos').select('*').order('creado_en', { ascending: false }).limit(80),
+        cuenta('gastos', 'estado'), cuenta('conteos_inventario_detalle', 'estado_revision'),
+      ])
       if (error) throw new Error(error.message)
       const nom = await nombres((data || []).map(a => a.creado_por))
       const lista = (data || []).map(a => ({ ...a, autor: (nom[a.creado_por] || 'Alguien').split(' ')[0] }))
       return NextResponse.json({
-        ok: true,
+        ok: true, gastos: gastos.count || 0, inventario: inventario.count || 0,
         pendientes: lista.filter(a => a.tipo !== 'relevo' && !a.resuelto_en),
         resueltos: lista.filter(a => a.tipo !== 'relevo' && a.resuelto_en).slice(0, 10),
-        relevos: lista.filter(a => a.tipo === 'relevo').slice(0, 5),
+        relevos: lista.filter(a => a.tipo === 'relevo').slice(0, 5).map(a => ({ ...a, leida: (a.leido_por || []).some(id => id !== a.creado_por) })),
       })
     }
 
@@ -75,9 +80,10 @@ export async function POST(req) {
       if (error) throw new Error(error.message)
       return NextResponse.json({ ok: true })
     }
-    if (body.accion === 'resolver') {
+    if (body.accion === 'resolver' || body.accion === 'reabrir') {
+      const listo = body.accion === 'resolver'
       if (sesion.rol !== 'admin') return NextResponse.json({ ok: false, mensaje: 'Solo el admin' }, { status: 403 })
-      const { error } = await supabase.from('jarvis_avisos').update({ resuelto_en: new Date().toISOString(), resuelto_por: sesion.id }).eq('id', body.id)
+      const { error } = await supabase.from('jarvis_avisos').update({ resuelto_en: listo ? new Date().toISOString() : null, resuelto_por: listo ? sesion.id : null }).eq('id', body.id)
       if (error) throw new Error(error.message)
       return NextResponse.json({ ok: true })
     }

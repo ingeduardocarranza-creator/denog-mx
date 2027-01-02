@@ -141,7 +141,7 @@ export const Recibiste = ({ cuenta, onVer }) => (cuenta.historial.length ? (
   </section>
 ) : null)
 
-function Codigo({ texto }) {
+export function Codigo({ texto }) {
   const [m] = useState(() => { const q = crearMatrizQR(texto, { errorCorrectionLevel: 'M' }); return { n: q.modules.size, d: q.modules.data } })
   let camino = ''
   for (let y = 0; y < m.n; y++) for (let x = 0; x < m.n; x++) if (m.d[y * m.n + x]) camino += `M${x} ${y}h1v1h-1z`

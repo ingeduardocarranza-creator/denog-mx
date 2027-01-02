@@ -4,10 +4,12 @@
 // 4) Redes. El perrito interactúa en cada una (ver motor.js).
 // La sesión, el login y el Mercadito son los mismos de siempre; solo cambió
 // cómo se ve y se recorre.
+import '../components/tienda/tienda.css'
+import { TarjetaProducto } from '../components/tienda/Piezas'
+import { fotoDe } from '../../lib/mercadito/estudio'
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@supabase/supabase-js'
-import { emojiPara } from '../../lib/mercadito/categorias'
 import { ESTILOS } from './estilos'
 import { iniciarPortada } from './motor'
 import { iniciarPasos } from './pasos'
@@ -130,25 +132,19 @@ export default function Portada() {
   }, [])
 
   useEffect(() => {
-    // Se piden más de los que se muestran: los que traen foto van primero
-    // (los más nuevos arriba) y los que no, al final. Siguen activos en el
-    // Mercadito completo.
+    // Uno de cada categoría, los más nuevos y con foto de estudio, para que se
+    // vea de todo. Lo demás está en el Mercadito completo.
     supabase.from('productos_tienda').select('id, nombre, precio_venta, imagen_url, stock, categoria')
-      .eq('activo', true).eq('mostrar_en_mercadito', true).gt('stock', 0).order('id', { ascending: false }).limit(40)
+      .eq('activo', true).eq('mostrar_en_mercadito', true).gt('stock', 0).order('id', { ascending: false }).limit(300)
       .then(({ data }) => {
         const todos = data || []
-        const conFoto = todos.filter((p) => p.imagen_url)
-        const sinFoto = todos.filter((p) => !p.imagen_url)
-        setCategorias([...new Set(todos.map((p) => p.categoria).filter(Boolean))].slice(0, 4))
-        // Etiquetas: "Nuevo" a los 2 más recientes con foto; "Últimas piezas"
-        // solo a lo que queda de 1 en existencia (máximo 2 tarjetas).
-        let ultimas = 0
-        setProductosMercadito([...conFoto, ...sinFoto].slice(0, 5).map((p, k) => {
-          let etiqueta = null
-          if (p.imagen_url && k < 2) etiqueta = { t: 'Nuevo', c: '' }
-          else if (p.stock <= 1 && ultimas < 2) { ultimas++; etiqueta = { t: 'Últimas piezas', c: 'b' } }
-          return { ...p, etiqueta }
-        }))
+        const cuantosHay = {}
+        todos.forEach((p) => { if (p.categoria) cuantosHay[p.categoria] = (cuantosHay[p.categoria] || 0) + 1 })
+        setCategorias(Object.keys(cuantosHay).sort((a, b) => cuantosHay[b] - cuantosHay[a]).slice(0, 5))
+        const orden = [...todos.filter((p) => fotoDe(p.id, p.imagen_url)?.linda), ...todos.filter((p) => !fotoDe(p.id, p.imagen_url)?.linda && p.imagen_url)]
+        const vistas = new Set()
+        const primero = orden.filter((p) => !vistas.has(p.categoria) && vistas.add(p.categoria))
+        setProductosMercadito([...primero, ...orden.filter((p) => !primero.includes(p))].slice(0, 5))
       })
   }, [])
 
@@ -272,41 +268,20 @@ export default function Portada() {
 
         {/* ============ ESCENA 2 ============ */}
         <section className="scene" id="s2" data-label="Mercadito" data-n="02">
-          <div className="wrap">
-            <div className="head">
-              <div style={{ position: 'relative' }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img className="dog" data-dog="senalar" alt="El perrito señala los productos" width="150" height="141" />
-              </div>
-              <div><h2>🛍️ Mercadito</h2><p>Productos listos para agregar a tu próxima entrega o de entrega inmediata</p></div>
-              <a className="btn big" href="/mercadito" onClick={irAMercadito}>Ver todo el Mercadito →</a>
+          <div className="wrap"><div className="cn merca">
+            <div className="mh">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className="dog" data-dog="senalar" alt="Chapo señala los productos" width="150" height="141" />
+              <div><h2>Mercadito</h2><p>Ya está en Hermosillo, llévatelo hoy</p></div>
+              <a className="btn" href="/mercadito" onClick={irAMercadito}>Ver todo</a>
             </div>
-            {productosMercadito.length > 0 && (
-              <div className="chips">
-                <a className="chip on" href="/mercadito" onClick={irAMercadito}>✨ Lo nuevo</a>
-                {categorias.map((c) => (
-                  <a key={c} className="chip" href={`/mercadito?categoria=${encodeURIComponent(c)}`}
-                    onClick={(e) => { e.preventDefault(); router.push(`/mercadito?categoria=${encodeURIComponent(c)}`) }}>{emojiPara(c)} {c}</a>
-                ))}
-                <a className="chip" href="/mercadito" onClick={irAMercadito}>+ más categorías</a>
-              </div>
+            {categorias.length > 0 && (
+              <div className="chs">{categorias.map((c) => (
+                <a key={c} className="ch" href={`/mercadito?categoria=${encodeURIComponent(c)}`} onClick={(e) => { e.preventDefault(); router.push(`/mercadito?categoria=${encodeURIComponent(c)}`) }}>{c}</a>
+              ))}</div>
             )}
-            <div className="grid" id="grid">{productosMercadito.map((p, k) => (
-              <a key={p.id} className="prod glass" style={{ '--k': k }} href={`/mercadito/producto/${p.id}`}
-                onClick={(e) => { e.preventDefault(); router.push(`/mercadito/producto/${p.id}`) }}>
-                {p.etiqueta && <span className={'tag ' + p.etiqueta.c}>{p.etiqueta.t}</span>}
-                {p.imagen_url
-                  ? <i style={{ backgroundImage: `url("${p.imagen_url}")` }}></i>
-                  : <i className="ph">🛍️</i>}
-                <small>{p.nombre}</small>
-                <b>${Number(p.precio_venta).toLocaleString('es-MX')}</b>
-                <em className="go" aria-hidden="true">→</em>
-              </a>
-            ))}</div>
-            {productosMercadito.length > 0 && (
-              <div className="perks"><span><i>💬</i>Pide por WhatsApp o desde tu cuenta</span><span><i>🆕</i>Productos nuevos cada semana</span></div>
-            )}
-          </div>
+            <div className="mg" id="grid">{productosMercadito.map((p, k) => <div key={p.id} className="cae" style={{ '--k': k }}><TarjetaProducto producto={p} /></div>)}</div>
+          </div></div>
         </section>
 
         {/* ============ ESCENA 3 ============ */}

@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import bcrypt from 'bcryptjs'
 import { NextResponse } from 'next/server'
 import { requerirDuenoOStaff } from '@/lib/auth/session'
+import { RECIBIR } from '@/lib/mercadito/recibir'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -119,7 +120,9 @@ export async function POST(req) {
       }
     })
 
-    const actorLabel = cliente_id ? 'Pedido recibido desde el sitio web' : 'Pedido recibido desde el sitio web (invitado)'
+    // Cómo lo quiere recibir se guarda en el historial, que el equipo ya ve.
+    const actorLabel = (cliente_id ? 'Pedido recibido desde el sitio web' : 'Pedido recibido desde el sitio web (invitado)')
+      + (RECIBIR[body.recibir] ? `. ${RECIBIR[body.recibir]}` : '')
 
     // Si es invitado, se vincula (o se crea) su cliente automáticamente para
     // que el pedido no quede fuera del alcance del punto de venta.

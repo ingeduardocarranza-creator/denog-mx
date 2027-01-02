@@ -1,4 +1,5 @@
 'use client'
+import { MapPin } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import 'leaflet/dist/leaflet.css'
 
@@ -94,7 +95,7 @@ export default function ConfirmarPunto({ lat, lng, confirmado, direccion, coloni
       <div style={{ margin: '4px 0 12px' }}>
         <button type="button" onClick={ubicar} disabled={buscando}
           style={{ width: '100%', background: claro ? '#fff' : 'var(--w05)', border: `2px dashed ${claro ? 'rgba(193,85,58,0.5)' : 'var(--w20)'}`, borderRadius: 14, padding: '14px 16px', color: tinta, fontSize: claro ? 16 : 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
-          {buscando ? 'Buscando en el mapa…' : '📍 Ubicar en el mapa'}
+          {buscando ? 'Buscando en el mapa…' : 'Ubicar en el mapa'}
         </button>
         <div style={{ color: suave, fontSize: claro ? 13 : 11, marginTop: 6 }}>Hay que confirmar el punto exacto en el mapa para guardar.</div>
         {nota && <div style={{ color: suave, fontSize: claro ? 13 : 11, marginTop: 4 }}>{nota}</div>}
@@ -105,12 +106,12 @@ export default function ConfirmarPunto({ lat, lng, confirmado, direccion, coloni
   return (
     <div style={{ margin: '4px 0 12px' }}>
       <div style={{ color: tinta, fontWeight: 800, fontSize: claro ? 15 : 12, marginBottom: 6 }}>
-        {confirmado ? '✅ Punto confirmado' : 'Mueve el mapa hasta que el pin quede en la casa'}
+        {confirmado ? 'Punto confirmado' : 'Mueve el mapa hasta que el pin quede en la casa'}
       </div>
       <div style={{ position: 'relative', height: claro ? 280 : 240, borderRadius: 16, overflow: 'hidden', border: `2px solid ${confirmado ? '#3f9d5a' : 'rgba(193,85,58,0.55)'}` }}>
         <div ref={caja} style={{ position: 'absolute', inset: 0 }} />
         {/* Pin fijo al centro: la punta queda justo en el centro del mapa */}
-        <div style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -100%)', zIndex: 500, pointerEvents: 'none', fontSize: 38, lineHeight: 1, filter: 'drop-shadow(0 3px 3px rgba(0,0,0,0.35))' }}>📍</div>
+        <div style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -100%)', zIndex: 500, pointerEvents: 'none', filter: 'drop-shadow(0 3px 3px rgba(0,0,0,0.35))' }}><MapPin size={42} fill="#c1553a" color="#fff" strokeWidth={1.6} style={{ display: 'block', marginBottom: -3 }} /></div>
       </div>
       {nota && <div style={{ color: suave, fontSize: claro ? 13 : 11, marginTop: 6 }}>{nota}</div>}
       <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>

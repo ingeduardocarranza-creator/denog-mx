@@ -36,7 +36,7 @@ export async function GET(req) {
     data.map(async (d) => {
       const { data: pedidos } = await supabase
         .from('pedidos')
-        .select('descripcion, precio_venta, cantidad, entrega_id, entregas(fecha_entrega)')
+        .select('id, estado, descripcion, precio_venta, cantidad, entrega_id, entregas(fecha_entrega)')
         .eq('cliente_id', d.cliente_id)
         .in('entrega_id', d.entrega_ids || [])
         // Borradores de WhatsApp y descartados no son mercancía: no se cobran

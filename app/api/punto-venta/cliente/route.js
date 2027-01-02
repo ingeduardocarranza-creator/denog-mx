@@ -96,7 +96,7 @@ export async function GET(req) {
       supabase.from('pagos')
         .select('entrega_id, monto')
         .eq('cliente_id', cliente_id)
-        .neq('tipo', 'Envío')
+        .not('tipo', 'in', '("Envío","Envío Foráneo")')
         .in('entrega_id', idsEntregas),
     ])
     const yaEnt = {}, pagEnt = {}

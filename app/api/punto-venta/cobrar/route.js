@@ -144,7 +144,7 @@ export async function POST(req) {
           supabase.from('pagos')
             .select('entrega_id, monto')
             .eq('cliente_id', clienteId)
-            .neq('tipo', 'Envío')
+            .not('tipo', 'in', '("Envío","Envío Foráneo")')
             .in('entrega_id', idsBloques),
         ])
         for (const x of (pedsEntrega || [])) {

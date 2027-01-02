@@ -60,7 +60,7 @@ export async function GET(req) {
         .from('pagos')
         .select('monto, entrega_id')
         .eq('cliente_id', d.cliente_id)
-        .neq('tipo', 'Envío')
+        .not('tipo', 'in', '("Envío","Envío Foráneo")')
         .in('entrega_id', d.entrega_ids || [])
       const pagado_por_entrega = {}
       for (const g of (pagosEntregas || [])) {

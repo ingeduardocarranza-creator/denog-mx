@@ -1,527 +1,294 @@
 'use client'
-import { useState, useEffect, useMemo, useRef } from 'react'
-import { destinoIncompleto } from '@/lib/comprobantes/destino'
-import {
-  fmt, fechaEntrega, ESTADO, MARCA, card, input, tenue,
-  Cifra, BarraDinero, BarraEstados, Bandeja, Modal, Renglon, Comprobante,
-} from './piezas'
-import PestanaApartados from './PestanaApartados'
-import SelectorEntrega from './SelectorEntrega'
-import { RepartoCtx } from './Reparto'
+// Anticipos: el dinero que entra antes de recoger. Tres pestañas: Pedidos (por
+// entrega), Apartados (artículos de tienda) y Transferencias (las que llegan
+// por WhatsApp y todavía no se aplican, agrupadas por cuenta para revisarlas
+// app por app). En el celular la ficha se abre en una ventana.
+//
+// Reglas de la sección (es dinero, solo admin):
+//  · aplicar una transferencia crea el pago y cierra el comprobante en un paso;
+//  · un pago no se borra, se cancela con motivo (queda en la bitácora);
+//  · un abono igual el mismo día pide confirmación antes de guardarse.
+// Cómo se calcula cada cuenta: lib/anticipos/servidor.js. A dónde se propone
+// cada transferencia: lib/anticipos/reparto.js.
+import '@/app/components/pos/vidrio.css'
+import '@/app/components/catalogo/catalogo.css'
+import '@/app/components/caja/caja.css'
+import '@/app/components/domicilios/domicilios.css'
+import '@/app/components/pedidos/pedidos.css'
+import '@/app/components/estados-cuenta/estados.css'
+import '@/app/components/cobranza/cobranza.css'
+import '@/app/components/anticipos/anticipos.css'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { RefreshCw } from 'lucide-react'
+import Encabezado from '@/app/components/catalogo/Encabezado'
+import { Cerrar, Ventana } from '@/app/components/catalogo/Piezas'
+import { Espera } from '@/app/components/caja/Piezas'
+import { useAvisos } from '@/app/components/pedidos/Piezas'
+import { FILTROS, Ficha, Franja, Lista, fmt, larga, pedir } from '@/app/components/anticipos/Partes'
+import { FranjaT, Revisar, Transferencias } from '@/app/components/anticipos/Transferencias'
+import { Aplicadas, CualPago, Entregas, Historial, Motivo } from '@/app/components/anticipos/Ventanas'
+import { deudas, descontar, duda, proponer, r2, suma } from '@/lib/anticipos/reparto'
 
-// ---------------------------------------------------------------------------
-// Anticipos — sesión de captura por entrega.
-//
-// El trabajo real es: se elige una entrega y se recorre en orden alfabético a
-// quienes compraron en ella, abonando uno por uno. La pantalla es esa lista,
-// no un formulario suelto. Al lado va la bandeja de comprobantes que llegaron
-// por WhatsApp, para aplicarlos sin volver a teclear el monto.
-//
-// Reglas de la sección (es dinero, solo admin la ve):
-//  · aplicar un comprobante crea el pago y cierra el comprobante en un paso;
-//  · un anticipo no se borra, se cancela con motivo (queda en bitácora);
-//  · un abono repetido el mismo día pide confirmación antes de guardarse.
-//
-// Dos pestañas: Pedidos (encargos, por entrega) y Apartados (artículos de
-// tienda, sin fecha de entrega). Sus totales nunca se suman entre sí.
-//
-// Sobre el color: verde / ámbar / gris son estados, no series. Cada segmento
-// del gráfico lleva su etiqueta y su conteo — el color nunca carga el dato solo.
-// ---------------------------------------------------------------------------
+const PESTANAS = [['ped', 'Pedidos'], ['ap', 'Apartados'], ['tr', 'Transferencias']]
+const ANGOSTA = '(max-width: 860px)'
+// `clave` distingue cada renglón: en una entrega es la persona; en Apartados,
+// el artículo (alguien puede tener varios).
+const preparar = (l, tab) => l.map(c => ({ ...c, clave: tab === 'ap' ? c.id : c.cliente_id }))
 
 export default function Anticipos() {
-  const [pestana, setPestana] = useState('pedidos')
-  const [apartados, setApartados] = useState(null) // null mientras carga
-  const [clienteInicial, setClienteInicial] = useState(null)
-  const [entregas, setEntregas] = useState([])
+  const [tab, setTab] = useState('ped')
+  const [entregas, setEntregas] = useState(null)
   const [entregaId, setEntregaId] = useState('')
-  const [datos, setDatos] = useState(null)
-  const [cargando, setCargando] = useState(false)
-  const [busqueda, setBusqueda] = useState('')
-  const [filtro, setFiltro] = useState('todos')
-  const [abierto, setAbierto] = useState(null)
-  const enfocar = useRef(null) // a quién se vino a abonar desde Cobranza
-  const [aviso, setAviso] = useState(null)
-  const [confirmando, setConfirmando] = useState(null)
-  const [cancelando, setCancelando] = useState(null)
-  const [motivo, setMotivo] = useState('')
-  const [filtroBandeja, setFiltroBandeja] = useState('todos')
-  // Con 159 comprobantes sin aplicar, los filtros por estado no alcanzan:
-  // cuando buscas UNA transferencia de alguien, buscas por su nombre.
-  const [busquedaBandeja, setBusquedaBandeja] = useState('')
+  const [listas, setListas] = useState({})      // { ped: { de, l }, ap: { l } }
+  const [trans, setTrans] = useState(null)      // { transferencias, cuentas }
+  const [errores, setErrores] = useState({})
+  const [sel, setSel] = useState(null)
+  const [fil, setFil] = useState('deb')
+  const [abierta, setAbierta] = useState(false) // la ficha en ventana, en el celular
+  const [angosta, setAngosta] = useState(false)
+  const [ventana, setVentana] = useState(null)  // { t, ... }
+  const [revisa, setRevisa] = useState(null)    // id de la transferencia abierta
+  const [cambios, setCambios] = useState({})    // { [transferencia]: { cliente, cuentas } } elegido a mano
+  const [vuelta, setVuelta] = useState(0)
+  const [ocupado, setOcupado] = useState(false)
+  const [avance, setAvance] = useState(null)
+  const [hecho, setHecho] = useState(null)      // lo último aplicado, para Deshacer
+  const [leyendo, setLeyendo] = useState(false)
+  const pide = useRef({ ped: 0, ap: 0, tr: 0 })
+  const llego = useRef(null)                    // a quién se vino a abonar desde otra sección
+  const { avisar, preguntar, mensajes } = useAvisos()
+  const falla = (k, t) => setErrores(e => ({ ...e, [k]: t }))
 
-  useEffect(() => {
-    fetch('/api/entregas').then(r => r.json()).then(d => {
-      const lista = (d.entregas || []).slice().sort((a, b) => (b.fecha_entrega || '').localeCompare(a.fecha_entrega || ''))
-      setEntregas(lista)
-      // Desde Cobranza se llega con ?entrega=ID&cliente=ID: abre ahí mismo.
-      const q = new URLSearchParams(window.location.search)
-      const pedida = lista.find(e => e.id === q.get('entrega'))
-      if (pedida) { setAbierto(q.get('cliente')); enfocar.current = q.get('cliente') }
-      if (lista[0] && !entregaId) setEntregaId((pedida || lista[0]).id)
-    })
+  const leerLista = useCallback(async (k, id) => {
+    const turno = ++pide.current[k]
+    const d = await pedir(k === 'ap' ? '/api/anticipos/entrega?apartados=1' : `/api/anticipos/entrega?entrega_id=${id}`)
+    if (turno !== pide.current[k]) return // ya se pidió otra entrega
+    falla(k, d.ok ? '' : d.mensaje)
+    if (d.ok) setListas(x => ({ ...x, [k]: { de: id, l: preparar(d.lista, k) } }))
+  }, [])
+  const leerTrans = useCallback(async () => {
+    const turno = ++pide.current.tr, d = await pedir('/api/anticipos/transferencias')
+    if (turno !== pide.current.tr) return null
+    falla('tr', d.ok ? '' : d.mensaje)
+    if (d.ok) setTrans(d)
+    return d.ok ? d : null
   }, [])
 
-  useEffect(() => { if (entregaId) cargar() }, [entregaId])
-
-  // Al llegar la lista, deja a la vista solo a quien se vino a abonar.
-  useEffect(() => {
-    const fila = enfocar.current && datos?.roster?.find(r => r.cliente_id === enfocar.current)
-    if (!fila) return
-    enfocar.current = null
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setBusqueda(fila.nombre || '')
-  }, [datos])
-
-  const cargar = async ({ callado = false } = {}) => {
-    if (!callado) setCargando(true)
-    const r = await fetch(`/api/anticipos/entrega?entrega_id=${entregaId}`).then(r => r.json())
-    if (!callado) setCargando(false)
-    if (r.ok) { setDatos(r); if (!callado) releerDestinos(r.bandeja) }
-    else if (!callado) notificar('error', r.mensaje || 'No se pudo cargar la entrega')
-  }
-
-  // Comprobantes viejos que no dicen quién recibió ni en qué banco: se le
-  // pide al servidor que los vuelva a leer, en segundo plano, y al terminar
-  // se recarga sin parpadeo para que aparezcan las etiquetas. Cada
-  // comprobante se lee una sola vez (el servidor lo marca).
-  const releyendo = useRef(false)
-  const releerDestinos = async (bandeja) => {
-    if (releyendo.current) return
-    const ids = (bandeja || [])
-      .filter(b => b.imagen_url && !b.detalle?.destino_leido?.en && destinoIncompleto(b.detalle))
-      .map(b => b.id)
+  // A las que les falta la cuenta o la fecha se les pide leerse otra vez, en
+  // segundo plano. Cada una se lee una sola vez (el servidor la marca).
+  const releer = useCallback(async d => {
+    const ids = (d?.transferencias || []).filter(t => t.porLeer).map(t => t.id)
     if (!ids.length) return
-    releyendo.current = true
-    try {
-      let total = 0
-      for (let vuelta = 0; vuelta < 8; vuelta++) {
-        const res = await fetch('/api/anticipos/releer-destino', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ids }),
-        }).then(x => x.json()).catch(() => null)
-        if (!res?.ok) break
-        total += res.leidos || 0
-        if (res.leidos) await cargar({ callado: true })
-        if (!res.pendientes || !res.leidos) break
-      }
-    } finally {
-      releyendo.current = false
+    setLeyendo(true)
+    for (let v = 0; v < 8; v++) {
+      const r = await pedir('/api/anticipos/releer-destino', { ids })
+      if (r.leidos) await leerTrans()
+      if (!r.ok || !r.leidos || !r.pendientes) break
     }
-  }
+    setLeyendo(false)
+  }, [leerTrans])
 
-  const notificar = (tipo, texto) => { setAviso({ tipo, texto }); setTimeout(() => setAviso(null), 4000) }
-
-  // Se cargan desde el principio para que la pestaña enseñe cuántos hay.
-  const cargarApartados = async () => {
-    const r = await fetch('/api/apartados').then(r => r.json()).catch(() => ({ ok: false }))
-    if (r.ok) setApartados(r.apartados)
-    else notificar('error', r.mensaje || 'No se pudieron cargar los apartados')
-  }
-  useEffect(() => { cargarApartados() }, [])
-  // Desde la sección Apartados se llega con ?pestana=apartados&cliente=ID.
-  useEffect(() => {
+  const leerEntregas = useCallback(async () => {
+    const d = await pedir('/api/entregas')
+    falla('ent', d.ok ? '' : d.mensaje)
+    if (!d.ok) return
+    const l = (d.entregas || []).filter(e => e.fecha_entrega).sort((a, b) => b.fecha_entrega.localeCompare(a.fecha_entrega))
+    setEntregas(l)
+    // Desde Cobranza se llega con ?entrega=ID&cliente=ID: abre ahí mismo.
     const q = new URLSearchParams(window.location.search)
-    if (q.get('pestana') !== 'apartados') return
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setClienteInicial(q.get('cliente')); setPestana('apartados')
+    setEntregaId(x => x || (l.find(e => e.id === q.get('entrega')) || l[0])?.id || '')
   }, [])
 
-  const guardar = async (cuerpo, { confirmar = false } = {}) => {
-    const res = await fetch('/api/anticipos', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...cuerpo, confirmar_duplicado: confirmar }),
-    }).then(r => r.json())
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search), cliente = q.get('cliente')
+    const ap = q.get('pestana') === 'apartados'
+    /* eslint-disable react-hooks/set-state-in-effect */
+    if (ap) setTab('ap')
+    if (q.get('pestana') === 'transferencias') setTab('tr')
+    if (cliente) { llego.current = { k: ap ? 'ap' : 'ped', cliente }; setFil('tod') }
+    leerEntregas()
+    leerLista('ap')
+    leerTrans().then(releer)
+    const m = window.matchMedia(ANGOSTA), medir = () => setAngosta(m.matches)
+    medir()
+    /* eslint-enable react-hooks/set-state-in-effect */
+    m.addEventListener('change', medir)
+    return () => m.removeEventListener('change', medir)
+  }, [leerEntregas, leerLista, leerTrans, releer])
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { if (entregaId) leerLista('ped', entregaId) }, [entregaId, leerLista])
 
-    if (res.requiere_confirmacion) { setConfirmando({ cuerpo, mensaje: res.mensaje }); return false }
-    if (!res.ok) { notificar('error', res.mensaje || 'No se pudo registrar'); return false }
-    setConfirmando(null)
-    await cargar()
-    return true
+  const datos = tab === 'ped' ? (listas.ped?.de === entregaId ? listas.ped : null) : listas.ap
+  useEffect(() => {
+    const x = llego.current
+    if (!x || x.k !== tab || !datos) return
+    llego.current = null
+    const c = datos.l.find(y => y.cliente_id === x.cliente)
+     
+    if (c) { setSel(c.clave); setAbierta(true) } else { setFil('deb'); avisar('Esa persona no tiene cuenta aquí.', true) }
+  }, [datos, tab, avisar])
+
+  // Lo elegido a mano (de quién es) vive aquí hasta que se aplica.
+  const transferencias = useMemo(() => (trans?.transferencias || []).map(t => {
+    const x = cambios[t.id]
+    return x ? { ...t, cliente: x.cliente, repetida: null, gemela: false } : t
+  }), [trans, cambios])
+  const cuentasDe = useCallback(t => cambios[t.id]?.cuentas || (t.cliente && trans?.cuentas[t.cliente.id]) || [], [cambios, trans])
+  const mandaron = useMemo(() => transferencias.reduce((m, t) => { if (t.cliente) m[t.cliente.id] = (m[t.cliente.id] || 0) + 1; return m }, {}), [transferencias])
+
+  const pasa = FILTROS.find(([k]) => k === fil)[2]
+  const c = datos && (datos.l.find(x => x.clave === sel) || (angosta ? null : datos.l.find(pasa) || datos.l[0])) || null
+  const abiertaT = transferencias.find(t => t.id === revisa) || null
+  const cerrar = () => setVentana(null)
+  const cambiarTab = t => { setTab(t); setSel(null); setFil('deb'); setAbierta(false) }
+
+  const refrescar = () => { setVuelta(v => v + 1); return Promise.all([entregaId && leerLista('ped', entregaId), leerLista('ap'), leerTrans()]) }
+  // Manda algo que cambia dinero; si el servidor duda, pregunta y lo repite.
+  const mandar = async (url, cuerpo, method) => {
+    const r = await pedir(url, cuerpo, method)
+    if (!r.requiere_confirmacion) return r
+    return (await preguntar({ titulo: '¿Es otro dinero?', texto: r.mensaje, si: 'Sí, son dos', no: 'No, es el mismo' })) ? pedir(url, { ...cuerpo, confirmar: true }, method) : { ok: false, callado: true }
+  }
+  const hacer = async (f, bien) => {
+    setOcupado(true)
+    const r = await f()
+    if (r.ok) { await refrescar(); if (bien) avisar(r.aviso || bien, !!r.aviso) } else if (!r.callado) { avisar(r.mensaje || 'No se guardó.', true); await refrescar() }
+    setOcupado(false)
+    return r.ok
   }
 
-  // Lo mismo para un artículo apartado: el dinero se liga al artículo, no a una
-  // entrega. Si viene de un comprobante, el servidor lo cierra en el mismo paso.
-  const guardarApartado = async (cuerpo, { confirmar = false } = {}) => {
-    const res = await fetch('/api/apartados', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...cuerpo, accion: 'anticipo', confirmar_duplicado: confirmar }),
-    }).then(r => r.json()).catch(() => ({ ok: false, mensaje: 'Sin conexión' }))
-    if (res.requiere_confirmacion) { setConfirmando({ cuerpo, mensaje: res.mensaje, enviar: guardarApartado }); return false }
-    if (!res.ok) { notificar('error', res.mensaje || 'No se pudo registrar'); return false }
-    setConfirmando(null)
-    notificar('exito', `${fmt(cuerpo.monto)} abonados al apartado`)
-    await Promise.all([cargarApartados(), entregaId ? cargar({ callado: true }) : null])
-    return true
+  const abonar = (x, monto, como) => {
+    const favor = r2(monto - x.saldo), parte = favor > 0.01 ? x.saldo : monto
+    return hacer(() => mandar('/api/anticipos', {
+      cliente_id: x.cliente_id, partes: [{ cuenta: x.id, monto: parte }], ...(favor > 0.01 ? { a_favor: { cuenta: x.id, monto: favor } } : {}), ...como,
+    }), `${c.nombre}: ${fmt(monto)} ${monto >= x.saldo - 0.5 ? 'y quedó pagado' : 'abonados'}`).then(ok => { if (ok) setSel(c.clave) })
+  }
+  const pasar = (de, a, monto) => hacer(() => pedir('/api/anticipos/pasar-favor', { cliente_id: de.cliente_id, entrega_id: de.id, partes: [{ cuenta: a.id, monto }] }), `${fmt(monto)} ya están en ${a.tipo === 'entrega' ? 'su otra entrega' : 'su apartado'}`)
+  const cancelar = async motivo => { if (await hacer(() => pedir('/api/anticipos', { id: ventana.p.id, motivo }, 'DELETE'), 'Pago cancelado, quedó en la bitácora')) cerrar() }
+  const irA = (x, de) => {
+    setFil('tod')
+    if (x.tipo === 'apartado') { setTab('ap'); setSel(x.id) } else { setTab('ped'); setEntregaId(x.id); setSel(de.cliente_id) }
+    setAbierta(true)
   }
 
-  // "Ya estaba cobrado": el dinero de este comprobante ya entro por otra via
-  // (mostrador, domicilio, venta de tienda). No se crea un pago nuevo — se le
-  // pone el comprobante al que ya existe. Sin esta salida, el unico camino
-  // honesto para esos casos era dejarlos en la bandeja para siempre, y el
-  // atajo era marcarlos "listo" sin registrar nada, que es como se perdieron
-  // $27,785.
-  const ligar = async (pendiente_id, pago_id) => {
-    const res = await fetch('/api/pendientes', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: pendiente_id, accion: 'ligar', pago_id }),
-    }).then(r => r.json())
-    if (!res.ok) { notificar('error', res.mensaje || 'No se pudo ligar'); return false }
-    notificar('exito', 'Comprobante ligado al pago que ya existía')
-    await cargar()
-    return true
-  }
-
-  const cancelar = async () => {
-    if (!motivo.trim()) return
-    const res = await fetch('/api/anticipos', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: cancelando.id, motivo }),
-    }).then(r => r.json())
-    if (!res.ok) { notificar('error', res.mensaje); return }
-    setCancelando(null); setMotivo('')
-    notificar(res.aviso ? 'error' : 'exito', res.aviso || 'Anticipo cancelado — quedó registrado en la bitácora')
-    cargar(); cargarApartados()
-  }
-
-  const descartarComprobante = async (id) => {
-    const razon = prompt('¿Por qué no era un comprobante?')
-    if (razon === null) return
-    await fetch('/api/pendientes', {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, accion: 'descartar', motivo: razon }),
-    })
-    cargar()
-  }
-
-  const roster = datos?.roster || []
-  const visibles = useMemo(() => roster.filter(r => {
-    if (busqueda && !r.nombre.toLowerCase().includes(busqueda.toLowerCase())) return false
-    if (filtro === 'liquidados') return r.estado === 'liquidado' || r.estado === 'a_favor'
-    if (filtro === 'parcial') return r.estado === 'parcial'
-    if (filtro === 'sin_anticipo') return r.estado === 'sin_anticipo'
-    if (filtro === 'con_saldo') return r.saldo > 0.5
-    return true
-  }), [roster, busqueda, filtro])
-
-  const c = datos?.cuadre
-  const conteos = useMemo(() => ({
-    liquidado: roster.filter(r => r.estado === 'liquidado' || r.estado === 'a_favor').length,
-    parcial: roster.filter(r => r.estado === 'parcial').length,
-    sin_anticipo: roster.filter(r => r.estado === 'sin_anticipo').length,
-  }), [roster])
-
-  const bandeja = datos?.bandeja || []
-  const bandejaVisible = useMemo(() => {
-    const q = busquedaBandeja.trim().toLowerCase()
-    return bandeja.filter(b => {
-      if (filtroBandeja === 'huerfanos' && !b.huerfano_resuelto) return false
-      if (filtroBandeja === 'entrega' && !b.en_esta_entrega) return false
-      if (filtroBandeja === 'vencidos' && !b.vencido) return false
-      if (!q) return true
-      // Se busca por el cliente que el sistema sugirió, por el nombre con el
-      // que aparece en WhatsApp (que a veces es el único dato) y por teléfono.
-      const nombre = (b.cliente_sugerido?.nombre || '').toLowerCase()
-      const wa = (b.nombre_whatsapp || '').toLowerCase()
-      const tel = String(b.telefono_whatsapp || '')
-      return nombre.includes(q) || wa.includes(q) || tel.includes(q)
-    })
-  }, [bandeja, filtroBandeja, busquedaBandeja])
-
-  const entregaActual = entregas.find(e => e.id === entregaId)
-
-  // Todo lo que debe una persona: su pedido de esta entrega y cada apartado.
-  const destinosDe = (id) => {
-    const fila = roster.find(x => x.cliente_id === id)
-    const lista = []
-    if (fila?.saldo > 0.5) lista.push({ clave: 'pedido', tipo: 'pedido', entrega_id: entregaId, titulo: `Pedido ${fechaEntrega(entregaActual?.fecha_entrega).toLowerCase()}`, saldo: fila.saldo })
-    for (const a of (apartados || []).filter(a => a.cliente_id === id)) {
-      const saldo = Math.round((a.total - a.anticipado) * 100) / 100
-      if (saldo > 0.5) lista.push({ clave: a.id, tipo: 'apartado', apartado_id: a.id, titulo: a.nombre_producto, saldo, imagen_url: a.imagen_url, categoria: a.categoria })
+  // ── Transferencias ─────────────────────────────────────────────────────
+  // Varias a la vez, pero las de una misma persona en fila: la segunda se
+  // propone con lo que quedó debiendo después de la primera.
+  const aplicar = async l => {
+    setOcupado(true); setHecho(null)
+    if (l.length > 1) setAvance({ ya: 0, total: l.length })
+    const personas = Object.values(l.reduce((m, t) => { (m[t.cliente.id] ||= []).push(t); return m }, {})), listas1 = [], mal = []
+    let corte = false
+    const trabajar = async () => {
+      for (let g; !corte && (g = personas.shift());) {
+        let cuentas = cuentasDe(g[0])
+        for (const t of g) {
+          if (corte) break
+          const partes = proponer(t.monto, cuentas)
+          const r = duda(t, cuentas) ? { mensaje: 'Hay que revisarla' } : await (l.length > 1 ? pedir : mandar)('/api/anticipos', { pendiente_id: t.id, cliente_id: t.cliente.id, partes: deudas(cuentas).filter(x => partes[x.id]).map(x => ({ cuenta: x.id, monto: partes[x.id] })) })
+          if (r.ok) { listas1.push({ t, pagos: r.pagos }); cuentas = descontar(cuentas, partes) } else if (!r.callado) mal.push({ t, r })
+          if (r.sinRed) corte = true
+          setAvance(a => a && { ...a, ya: a.ya + 1 })
+        }
+      }
     }
-    return lista
+    await Promise.all([1, 2, 3, 4].map(trabajar))
+    setAvance(null)
+    terminar(listas1)
+    if (mal.length) avisar(corte ? `Se cortó la conexión. ${listas1.length} quedaron aplicadas, revisa las demás.` : l.length === 1 ? mal[0].r.mensaje : mal.length === 1 ? `La de ${mal[0].t.cliente.nombre} no se aplicó, revísala en la lista.` : `${mal.length} no se aplicaron, revísalas en la lista.`, true)
+    await refrescar()
+    setOcupado(false)
   }
-  const enviarReparto = (ruta, texto) => async (cuerpo, { confirmar = false } = {}) => {
-    const res = await fetch(`/api/anticipos/${ruta}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...cuerpo, confirmar_duplicado: confirmar }),
-    }).then(r => r.json()).catch(() => ({ ok: false, mensaje: 'Sin conexión' }))
-    if (res.requiere_confirmacion) { setConfirmando({ cuerpo, mensaje: res.mensaje, enviar: enviarReparto(ruta, texto) }); return false }
-    if (!res.ok) { notificar('error', res.mensaje || 'No se pudo aplicar'); return false }
-    setConfirmando(null)
-    notificar('exito', texto)
-    await Promise.all([cargarApartados(), cargar({ callado: true })])
-    return true
+  const terminar = l => {
+    if (!l.length) return
+    setTrans(d => d && { ...d, transferencias: d.transferencias.filter(t => !l.some(x => x.t.id === t.id)) })
+    setHecho({
+      texto: l.length > 1 ? `Se aplicaron ${l.length} transferencias, ${fmt(suma(l, x => x.t.monto))}.` : `Aplicada la de ${l[0].t.cliente.nombre}, ${fmt(l[0].t.monto)}.`,
+      transferencias: l.map(x => ({ pendiente_id: x.t.id, pagos: x.pagos })),
+    })
+  }
+  const deshacer = async () => {
+    setOcupado(true)
+    const r = await pedir('/api/anticipos/deshacer', { transferencias: hecho.transferencias })
+    await refrescar()
+    setHecho(null)
+    avisar(r.ok ? 'Listo, regresaron a la lista' : r.mensaje, !r.ok)
+    setOcupado(false)
+  }
+  // Al terminar una dudosa, sale la siguiente dudosa (solo si se vino de esa lista).
+  const siguiente = t => {
+    setVentana(null)
+    if (tab !== 'tr') { setRevisa(null); return }
+    const i = transferencias.findIndex(x => x.id === t.id), resto = [...transferencias.slice(i + 1), ...transferencias.slice(0, i)]
+    setRevisa(duda(t, cuentasDe(t)) ? resto.find(x => duda(x, cuentasDe(x)))?.id || null : null)
+  }
+  const aplicarUna = async (t, d) => {
+    setOcupado(true)
+    const { monto, ...cuerpo } = d
+    const r = await mandar('/api/anticipos', { pendiente_id: t.id, cliente_id: t.cliente.id, ...cuerpo })
+    if (r.ok) { siguiente(t); terminar([{ t: { ...t, monto }, pagos: r.pagos }]); avisar(`${fmt(monto)} de ${t.cliente.nombre}, aplicados`) } else if (!r.callado) avisar(r.mensaje, true)
+    await refrescar()
+    setOcupado(false)
+  }
+  const sacar = async (t, cuerpo, texto) => { if (await hacer(() => pedir('/api/pendientes', { id: t.id, ...cuerpo }, 'PATCH'), texto)) siguiente(t) }
+  const acciones = {
+    cuenta: (t, cuenta) => hacer(() => pedir('/api/anticipos/transferencias', { id: t.id, cuenta }, 'PATCH'), 'Cuenta guardada'),
+    cliente: (t, x) => setCambios(m => ({ ...m, [t.id]: x ? { cliente: { id: x.id, nombre: x.nombre, telefono: x.telefono }, cuentas: x.cuentas } : { cliente: null, cuentas: [] } })),
+    aplicar: aplicarUna,
+    ligar: (t, pago_id) => sacar(t, { accion: 'ligar', pago_id }, 'Listo, es el mismo pago. No se sumó dinero'),
+    quitar: (t, motivo) => sacar(t, { accion: 'descartar', motivo }, 'Ya no aparece en la lista'),
+    yaCobrada: t => setVentana({ t: 'ya', x: t }),
+    noEra: t => setVentana({ t: 'noera', x: t }),
   }
 
+  const error = errores[tab] || (tab === 'ped' && errores.ent)
+  const listo = tab === 'tr' ? trans : datos
+  const ficha = c && tab !== 'tr' && (
+    <Ficha key={`${tab}${c.clave}${c.id}`} f={c} vuelta={vuelta} transferencias={transferencias.filter(t => t.cliente?.id === c.cliente_id)} ocupado={ocupado}
+      acciones={{ abonar, pasar, otra: irA, cancelar: p => setVentana({ t: 'cancelar', p }), transferencia: setRevisa }} />
+  )
   return (
-    <RepartoCtx.Provider value={{ destinosDe, entregaId, tienePedido: id => roster.some(x => x.cliente_id === id),
-      onRepartir: enviarReparto('repartir', 'Transferencia repartida y aplicada'),
-      onPasar: enviarReparto('pasar-a-apartado', 'El dinero a favor ya quedó en su apartado') }}>
-    <div className="anticipos" style={{ minHeight: '100vh', background: 'var(--fondo)', padding: '22px 24px 60px' }}>
-      <style>{`
-        /* La tipografía la pone el panel entero (globals.css). Aquí sólo
-           las cifras, que van con tabular-nums para alinearse en columna. */
-        .cifra-valor, .monto, .anticipos input[type=number] { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1; }
-
-        .cifras { display: grid; grid-template-columns: repeat(6, 1fr); }
-        .cifras > div { padding: 16px 18px; border-right: 1px solid var(--w05); }
-        .cifras > div:nth-child(6n) { border-right: none; }
-        .graficos { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
-        @media (max-width: 1240px) {
-          .cifras { grid-template-columns: repeat(3, 1fr); }
-          .cifras > div:nth-child(3n) { border-right: none; }
-          .cifras > div:nth-child(-n+3) { border-bottom: 1px solid var(--w05); }
-          .graficos { grid-template-columns: 1fr; gap: 20px; }
-        }
-
-        .columnas { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-
-        /* Pestañas: son dos dineros distintos, así que se ven como dos lugares
-           y no como un filtro más. */
-        .pestanas { display: grid; grid-template-columns: repeat(2, minmax(0, 270px)); gap: 6px; width: fit-content; max-width: 100%; padding: 5px; margin-bottom: 16px; background: var(--w05); border: 1px solid var(--w07); border-radius: 16px; }
-        /* El recuadro blanco es una sola pieza que se desliza de una a otra. */
-        .pestanas { position: relative; isolation: isolate; }
-        .pestanas::before { content: ''; position: absolute; z-index: -1; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 16px) / 2); border-radius: 12px; background: var(--sup); border: 1px solid rgba(193,85,58,0.45); box-shadow: 0 2px 8px rgba(42,33,24,0.08); transition: transform .38s cubic-bezier(.3,1.25,.5,1); }
-        .pestanas[data-activa="apartados"]::before { transform: translateX(calc(100% + 6px)); }
-        .contenido-pestana { animation: entra-pestana .28s ease-out; }
-        @keyframes entra-pestana { from { opacity: 0; transform: translateY(8px); } }
-        @media (prefers-reduced-motion: reduce) { .pestanas::before { transition: none; } .contenido-pestana { animation: none; } }
-        .pestana { display: flex; align-items: center; gap: 11px; padding: 10px 14px; border-radius: 12px; border: 1px solid transparent; background: transparent; color: var(--w60); cursor: pointer; transition: background .15s, color .15s; }
-        .pestana:hover { color: var(--tinta); }
-        .pestana[aria-selected="true"] { color: var(--marca-t); }
-        .pestana:focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; }
-        .pestana-titulo { display: block; font-size: 14.5px; font-weight: 800; }
-        .pestana-sub { display: block; font-size: 11.5px; color: var(--w60); margin-top: 1px; }
-        .pestana-n { margin-left: auto; min-width: 26px; padding: 3px 8px; border-radius: 20px; font-size: 11.5px; font-weight: 800; background: var(--w07); font-variant-numeric: tabular-nums; }
-        .pestana[aria-selected="true"] .pestana-n { background: rgba(193,85,58,0.16); }
-        @media (max-width: 760px) {
-          div.anticipos { padding: 14px 12px 90px !important; }
-          .columnas { grid-template-columns: minmax(0, 1fr); }
-          .pestanas { width: 100%; grid-template-columns: 1fr 1fr; }
-          .pestana { padding: 10px; gap: 8px; }
-          .pestana-sub { display: none; }
-          .cifras { grid-template-columns: repeat(2, 1fr) !important; }
-          .cifras > div { border-right: none !important; border-bottom: 1px solid var(--w05); }
-          .cifras > div:nth-child(odd) { border-right: 1px solid var(--w05) !important; }
-          .cifras > div:nth-last-child(-n+2) { border-bottom: none !important; }
-          .abrir-abono { flex-basis: 100%; }
-          .buscador { flex-wrap: wrap; }
-          .buscador > div { flex-basis: 100% !important; }
-        }
-
-        /* Botones: cada acción con su propio color, para que nunca se confunda
-           abonar una parte con liquidar todo, ni aplicar con descartar. */
-        .btn {
-          border-radius: 9px; padding: 9px 16px; font-size: 12px; font-weight: 700;
-          letter-spacing: 0.2px; cursor: pointer; border: 1px solid transparent;
-          white-space: nowrap; transition: filter .15s, background .15s, border-color .15s;
-        }
-        .btn:hover:not(:disabled) { filter: brightness(1.14); }
-        .btn:active:not(:disabled) { transform: translateY(1px); }
-        .btn:disabled { opacity: .45; cursor: not-allowed; filter: none; }
-
-        .btn-abono    { background: #c1553a; color: #fff; }
-        .btn-liquidar { background: #0f9e72; color: #fff; }
-        .btn-aplicar  { background: #c1553a; color: #fff; }
-        .btn-neutro   { background: transparent; border-color: var(--w13); color: var(--w50); }
-        .btn-neutro:hover { background: var(--w05); color: var(--w75); }
-        .btn-cancelar {
-          background: transparent; border-color: rgba(var(--rojo-rgb),0.28); color: #f87171;
-          padding: 4px 11px; font-size: 10.5px; border-radius: 7px;
-        }
-        .btn-cancelar:hover { background: rgba(var(--rojo-rgb),0.12); border-color: rgba(var(--rojo-rgb),0.5); }
-
-        /* Foco visible: es una pantalla que se opera a teclado. */
-        .anticipos input:focus, .anticipos select:focus {
-          border-color: rgba(193,85,58,0.65) !important;
-          box-shadow: 0 0 0 3px rgba(193,85,58,0.13);
-        }
-        .anticipos input[type=number]::-webkit-outer-spin-button,
-        .anticipos input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-        .anticipos input[type=number] { -moz-appearance: textfield; }
-
-        .fila:hover { border-color: var(--w14) !important; }
-      `}</style>
-      <div style={{ maxWidth: 1440, margin: '0 auto' }}>
-
-        {/* ── Encabezado ─────────────────────────────────────────────── */}
-        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 20, marginBottom: 16 }}>
-          <div>
-            <div style={{ color: 'var(--tinta)', fontSize: 25, fontWeight: 800, letterSpacing: -0.6 }}>Anticipos</div>
-            <div style={{ color: tenue, fontSize: 13, marginTop: 3 }}>
-              {pestana === 'pedidos' ? 'Elige la entrega y ve abonando en orden alfabético' : 'Artículos de tienda que el cliente va pagando. No dependen de una entrega'}
-            </div>
-          </div>
-        </div>
-
-        {/* ── Pestañas ───────────────────────────────────────────────── */}
-        <div className="pestanas" data-activa={pestana} role="tablist" aria-label="Tipo de anticipo">
-          {[
-            ['pedidos', '📦', 'Pedidos', 'Encargos, por entrega', c?.clientes],
-            ['apartados', '🛍️', 'Apartados', 'Artículos de la tienda', apartados ? new Set(apartados.map(a => a.cliente_id)).size : null],
-          ].map(([v, icono, titulo, sub, n]) => (
-            <button key={v} role="tab" aria-selected={pestana === v} className="pestana" onClick={() => setPestana(v)}>
-              <span aria-hidden="true" style={{ fontSize: 20 }}>{icono}</span>
-              <span style={{ textAlign: 'left', minWidth: 0 }}>
-                <span className="pestana-titulo">{titulo}</span>
-                <span className="pestana-sub">{sub}</span>
-              </span>
-              {n != null && <span className="pestana-n" title={`${n} clientes`}>{n}</span>}
-            </button>
-          ))}
-        </div>
-
-        {aviso && (
-          <div style={{ ...card, borderColor: aviso.tipo === 'error' ? 'rgba(var(--rojo-rgb),0.3)' : 'rgba(16,185,129,0.3)', background: aviso.tipo === 'error' ? 'rgba(var(--rojo-rgb),0.08)' : 'rgba(16,185,129,0.08)', padding: '11px 15px', color: aviso.tipo === 'error' ? 'var(--rojo-t)' : '#10b981', fontSize: 13, marginBottom: 14 }}>
-            {aviso.texto}
-          </div>
-        )}
-
-        {pestana === 'apartados' && (
-          <PestanaApartados clienteInicial={clienteInicial} onError={t => notificar('error', t)} apartados={apartados} bandeja={bandeja}
-            onGuardar={guardarApartado}
-            onCancelar={p => { setCancelando(p); setMotivo('') }}
-            onDescartar={descartarComprobante} />
-        )}
-
-        {pestana === 'pedidos' && <div className="contenido-pestana">
-        {/* ── Selector de entrega ────────────────────────────────────── */}
-        <SelectorEntrega entregas={entregas} entregaId={entregaId}
-          onElegir={id => { setEntregaId(id); setAbierto(null); setFiltro('todos'); setBusqueda('') }} />
-
-        {/* ── Panel de cuadre ────────────────────────────────────────── */}
-        {c && (
-          <div style={{ ...card, padding: 0, marginBottom: 16, overflow: 'hidden' }}>
-
-            <div className="cifras">
-              <Cifra etiqueta="Clientes" valor={c.clientes} />
-              <Cifra etiqueta="Vendido" valor={fmt(c.vendido)} />
-              <Cifra etiqueta="Cobrado" valor={fmt(c.cobrado)} tono={ESTADO.liquidado.tono} />
-              <Cifra etiqueta="Por cobrar" valor={fmt(c.saldo)} tono={c.saldo > 0 ? ESTADO.parcial.tono : ESTADO.liquidado.tono} />
-              <Cifra etiqueta="Liquidados" valor={`${c.liquidados} / ${c.clientes}`} />
-              <Cifra etiqueta="Sin aplicar" valor={c.comprobantes_sin_aplicar}
-                tono={c.comprobantes_sin_aplicar > 0 ? MARCA : ESTADO.liquidado.tono} />
-            </div>
-
-            <div className="graficos" style={{ padding: '20px 22px 22px', borderTop: '1px solid var(--w06)' }}>
-              <BarraDinero cobrado={c.cobrado} porCobrar={c.saldo} />
-              <BarraEstados conteos={conteos} total={c.clientes} filtro={filtro} onFiltrar={setFiltro} />
-            </div>
-
-            {c.huerfanos > 0 && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 11, background: 'rgba(var(--rojo-rgb),0.07)', borderTop: '1px solid rgba(var(--rojo-rgb),0.2)', padding: '12px 22px', color: 'var(--rojo-t)', fontSize: 12.5, lineHeight: 1.5 }}>
-                <span style={{ fontSize: 16 }}>⚠️</span>
-                <span>
-                  {c.huerfanos === 1
-                    ? 'Un comprobante quedó marcado como atendido pero nunca generó pago. Está en la bandeja, marcado en rojo — aplícalo para recuperar ese dinero.'
-                    : `${c.huerfanos} comprobantes quedaron marcados como atendidos pero nunca generaron pago. Están en la bandeja, marcados en rojo — aplícalos para recuperar ese dinero.`}
-                </span>
+    <main className="pv ct cj dm pd ec cz an">
+      <div className="pv-marco">
+        <Encabezado seccion="Anticipos" pestanas={PESTANAS} tab={tab} cuenta={trans ? { tr: transferencias.length } : {}} onTab={cambiarTab}>
+          <button type="button" className="pv-claro ec-busca" aria-label="Actualizar" disabled={ocupado} onClick={async () => { setOcupado(true); if (!entregas) await leerEntregas(); await refrescar(); setOcupado(false); avisar('Actualizado') }}><RefreshCw size={19} aria-hidden /><span>Actualizar</span></button>
+        </Encabezado>
+        {error && listo && <p className="dm-msg mal" role="alert">{error} Lo que ves puede no estar al día.</p>}
+        {tab === 'tr' ? (!trans ? <Espera error={errores.tr} texto="Leyendo las transferencias…" onReintentar={leerTrans} /> : (
+          <>
+            <FranjaT lista={transferencias} leyendo={leyendo} onAplicadas={() => setVentana({ t: 'aplicadas' })} />
+            <Transferencias lista={transferencias} cuentasDe={cuentasDe} hecho={hecho} ocupado={ocupado} avance={avance} onAplicar={aplicar} onAbrir={setRevisa} onDeshacer={deshacer} />
+          </>
+        )) : (
+          <>
+            <Franja tab={tab} lista={datos?.l || []} entrega={entregas?.find(e => e.id === entregaId)} onEntregas={() => setVentana({ t: 'entregas' })} onHistorial={() => setVentana({ t: 'historial' })} />
+            {!datos ? <Espera error={error} texto="Cargando las cuentas…" onReintentar={() => { falla(tab, ''); if (!entregas) leerEntregas(); else leerLista(tab, entregaId) }} /> : (
+              <div className="ec-tres">
+                <Lista key={`${tab}${entregaId}`} lista={datos.l} tab={tab} fil={fil} onFiltro={f => { setFil(f); setSel(null) }} sel={c?.clave} mandaron={mandaron} onElegir={k => { setSel(k); setAbierta(true) }} />
+                {!angosta && ficha}
               </div>
             )}
-          </div>
+          </>
         )}
-
-        <div className="columnas">
-
-          {/* ── Lista alfabética ─────────────────────────────────────── */}
-          <div>
-            <div className="buscador" style={{ display: 'flex', gap: 7, marginBottom: 12, alignItems: 'center' }}>
-              <div style={{ position: 'relative', flex: 1 }}>
-                <span style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: 'var(--w25)', fontSize: 13 }}>⌕</span>
-                <input placeholder="Buscar por nombre…" value={busqueda} onChange={e => setBusqueda(e.target.value)}
-                  style={{ ...input, width: '100%', paddingLeft: 30 }} />
-              </div>
-              {[['todos','Todos'],['con_saldo','Con saldo'],['liquidados','Liquidados']].map(([v, t]) => (
-                <button key={v} onClick={() => setFiltro(v)}
-                  style={{ padding: '9px 13px', borderRadius: 9, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap',
-                    border: `1px solid ${filtro === v ? 'rgba(193,85,58,0.5)' : 'var(--w09)'}`,
-                    background: filtro === v ? 'rgba(193,85,58,0.16)' : 'var(--w025)',
-                    color: filtro === v ? 'var(--marca-t)' : 'var(--w45)' }}>{t}</button>
-              ))}
-            </div>
-
-            {['parcial','sin_anticipo'].includes(filtro) && (
-              <div style={{ marginBottom: 10, fontSize: 12, color: tenue }}>
-                Filtrando por <b style={{ color: ESTADO[filtro].tono }}>{ESTADO[filtro].et}</b>{' · '}
-                <span onClick={() => setFiltro('todos')} style={{ cursor: 'pointer', textDecoration: 'underline' }}>quitar</span>
-              </div>
-            )}
-
-            {cargando && <div style={{ ...card, padding: 34, textAlign: 'center', color: 'var(--w30)', fontSize: 13 }}>Cargando…</div>}
-
-            {!cargando && visibles.length === 0 && (
-              <div style={{ ...card, padding: 44, textAlign: 'center', color: 'var(--w28)', fontSize: 13 }}>
-                {roster.length === 0 ? 'Nadie compró en esta entrega todavía' : 'Nadie coincide con este filtro'}
-              </div>
-            )}
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-              {visibles.map(r => (
-                <Renglon key={r.cliente_id} r={r} entregaId={entregaId}
-                  abierto={abierto === r.cliente_id}
-                  onAbrir={() => setAbierto(abierto === r.cliente_id ? null : r.cliente_id)}
-                  onGuardar={guardar}
-                  onCancelar={p => { setCancelando(p); setMotivo('') }}
-                  onDescartar={descartarComprobante}
-                  roster={roster}
-                  onLigar={ligar}
-                  comprobantes={bandeja.filter(b => b.cliente_sugerido?.id === r.cliente_id)} />
-              ))}
-            </div>
-          </div>
-
-          {/* ── Bandeja de comprobantes ──────────────────────────────── */}
-          <Bandeja total={bandeja.length} visibles={bandejaVisible}
-            filtro={filtroBandeja} onFiltrar={setFiltroBandeja}
-            busqueda={busquedaBandeja} onBuscar={setBusquedaBandeja}
-            filtros={[
-              ['todos', 'Todos', bandeja.length, 'var(--w50)'],
-              ['huerfanos', 'Sin pago', c?.huerfanos || 0, 'var(--rojo-t)'],
-              ['vencidos', '+2 días', c?.comprobantes_vencidos || 0, 'var(--rojo-t)'],
-              ['entrega', 'De esta entrega', c?.comprobantes_de_esta_entrega || 0, ESTADO.liquidado.tono],
-            ]}
-            pintar={b => (
-              <Comprobante key={b.id} b={b} entregaId={entregaId} roster={roster}
-                onGuardar={guardar} onLigar={ligar} onDescartar={() => descartarComprobante(b.id)} />
-            )} />
-        </div>
-        </div>}
       </div>
-
-      {confirmando && (
-        <Modal titulo="⚠️ Posible duplicado" onCerrar={() => setConfirmando(null)}>
-          <div style={{ color: 'var(--w70)', fontSize: 13, lineHeight: 1.55, marginBottom: 16 }}>{confirmando.mensaje}</div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button onClick={() => setConfirmando(null)} style={{ flex: 1, ...input, cursor: 'pointer', textAlign: 'center', color: 'var(--w60)' }}>No, cancelar</button>
-            <button onClick={() => (confirmando.enviar || guardar)(confirmando.cuerpo, { confirmar: true })}
-              style={{ flex: 1, background: MARCA, border: 'none', borderRadius: 9, padding: '10px', color: 'var(--tinta)', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
-              Sí, son dos abonos
-            </button>
-          </div>
-        </Modal>
+      {angosta && abierta && ficha && (
+        <Ventana titulo="Su cuenta" onCerrar={() => setAbierta(false)}>
+          <div className="dm-ven ec-ven an-ven cz an"><div className="dm-top"><h2>{tab === 'ap' ? 'Su apartado' : 'Su cuenta'}</h2><Cerrar onClick={() => setAbierta(false)} /></div>{ficha}</div>
+        </Ventana>
       )}
-
-      {cancelando && (
-        <Modal titulo="Cancelar anticipo" onCerrar={() => setCancelando(null)}>
-          <div style={{ color: 'var(--w60)', fontSize: 13, marginBottom: 13, lineHeight: 1.5 }}>
-            {fmt(cancelando.monto)} · {cancelando.metodo}. No se borra: queda en la bitácora con tu motivo.
-          </div>
-          <input autoFocus placeholder="Motivo (ej. capturado dos veces)" value={motivo}
-            onChange={e => setMotivo(e.target.value)} style={{ ...input, width: '100%', marginBottom: 12 }} />
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button onClick={() => setCancelando(null)} style={{ flex: 1, ...input, cursor: 'pointer', textAlign: 'center', color: 'var(--w60)' }}>Volver</button>
-            <button onClick={cancelar} disabled={!motivo.trim()}
-              style={{ flex: 1, background: motivo.trim() ? 'var(--rojo)' : 'var(--w06)', border: 'none', borderRadius: 9, padding: '10px', color: 'var(--tinta)', fontSize: 13, fontWeight: 700, cursor: motivo.trim() ? 'pointer' : 'not-allowed' }}>
-              Cancelar anticipo
-            </button>
-          </div>
-        </Modal>
+      {abiertaT && (
+        <Ventana titulo="Revisar transferencia" ancha onCerrar={() => setRevisa(null)}>
+          <div className="dm-ven an-ven cz an"><div className="dm-top"><h2>{abiertaT.monto ? `Transferencia de ${fmt(abiertaT.monto)}` : 'Transferencia'}</h2><Cerrar onClick={() => setRevisa(null)} /></div>
+            <Revisar key={abiertaT.id} t={abiertaT} cuentas={cuentasDe(abiertaT)} ocupado={ocupado} acciones={acciones} /></div>
+        </Ventana>
       )}
-    </div>
-    </RepartoCtx.Provider>
+      {ventana?.t === 'entregas' && entregas && <Entregas entregas={entregas} actual={entregaId} onElegir={id => { setEntregaId(id); setSel(null); setAbierta(false); cerrar() }} onCerrar={cerrar} />}
+      {ventana?.t === 'historial' && <Historial onCerrar={cerrar} />}
+      {ventana?.t === 'aplicadas' && <Aplicadas onCerrar={cerrar} />}
+      {ventana?.t === 'cancelar' && <Motivo encima titulo="¿Por qué lo cancelas?" texto={`${fmt(ventana.p.monto)} del ${larga(ventana.p.creado_en)}, ${String(ventana.p.metodo || '').toLowerCase()}. No se borra: queda en la bitácora con tu motivo.`} opciones={['Capturado dos veces', 'Era de otra persona', 'Monto equivocado', 'No llegó el dinero']} si="Cancelar este pago" ocupado={ocupado} onSi={cancelar} onCerrar={cerrar} />}
+      {ventana?.t === 'noera' && <Motivo encima titulo="¿Qué era?" opciones={['Otra foto', 'Captura incompleta', 'Transferencia rechazada', 'Repetida']} si="Quitar de la lista" ocupado={ocupado} onSi={m => acciones.quitar(ventana.x, m)} onCerrar={cerrar} />}
+      {ventana?.t === 'ya' && <CualPago t={ventana.x} ocupado={ocupado} onElegir={id => acciones.ligar(ventana.x, id)} onCerrar={cerrar} />}
+      {mensajes}
+    </main>
   )
 }

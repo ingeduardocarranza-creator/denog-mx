@@ -4,6 +4,9 @@
 // a quién llegó el dinero. Lo llama la pantalla de Anticipos sola, en segundo
 // plano, para los comprobantes sin aplicar.
 //
+// Desde el 2 ene 2027 también lee la fecha y la hora: con ellas se busca cada
+// transferencia en la app del banco.
+//
 // Solo AGREGA detalle.destino_leido. No toca monto, estado, cliente ni nada
 // de cómo se aplican las transferencias. Si la IA no alcanza a leer el dato,
 // se guarda null y no se vuelve a intentar (destino_leido.en marca que ya se
@@ -13,7 +16,7 @@ import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { requerirAdmin } from '@/lib/auth/session'
 import { urlsFirmadas } from '@/lib/whatsapp/media'
-import { destinoIncompleto } from '@/lib/comprobantes/destino'
+import { porLeer } from '@/lib/comprobantes/porLeer'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -33,9 +36,12 @@ el dinero (no de quien lo manda), saca:
   "a nombre de", "para", "beneficiario").
 - banco: banco o app donde se recibe (BBVA, HSBC, Nu, Finco Pay, Arcus, Mercado Pago, etc.).
 - cuenta: últimos dígitos de la cuenta, tarjeta o CLABE que recibe.
+Y de la operación:
+- fecha: día en que se hizo la transferencia, como AAAA-MM-DD.
+- hora: su hora, como HH:MM de 24 horas.
 Si un dato no se ve en la imagen, ponlo en null. Nunca lo adivines ni lo copies del lado
 de quien manda.
-Responde SOLO con JSON: {"beneficiario": texto o null, "banco": texto o null, "cuenta": texto o null}`
+Responde SOLO con JSON: {"beneficiario": texto o null, "banco": texto o null, "cuenta": texto o null, "fecha": texto o null, "hora": texto o null}`
 
 function limpio(v) {
   if (v == null) return null
@@ -51,11 +57,11 @@ async function leer(url, esPdf) {
     model: 'claude-haiku-4-5-20251001',
     max_tokens: 200,
     system: PROMPT,
-    messages: [{ role: 'user', content: [bloque, { type: 'text', text: '¿Quién recibe y en qué banco?' }] }],
+    messages: [{ role: 'user', content: [bloque, { type: 'text', text: '¿Quién recibe, en qué banco, qué día y a qué hora?' }] }],
   })
   const raw = r.content[0]?.text?.trim() || ''
   const json = JSON.parse(raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim())
-  return { beneficiario: limpio(json.beneficiario), banco: limpio(json.banco), cuenta: limpio(json.cuenta) }
+  return { beneficiario: limpio(json.beneficiario), banco: limpio(json.banco), cuenta: limpio(json.cuenta), fecha: limpio(json.fecha), hora: limpio(json.hora) }
 }
 
 export async function POST(req) {
@@ -66,14 +72,13 @@ export async function POST(req) {
   if (!ids.length) return NextResponse.json({ ok: true, leidos: 0, pendientes: 0 })
 
   const { data, error } = await supabase.from('pendientes')
-    .select('id, detalle, imagen_url')
+    .select('id, detalle, imagen_url, creado_en')
     .in('id', ids)
     .eq('tipo', 'comprobante')
     .in('estado', ['nuevo', 'visto', 'resuelto'])
   if (error) return NextResponse.json({ ok: false, mensaje: error.message })
 
-  const faltan = (data || []).filter(p =>
-    p.imagen_url && !p.detalle?.destino_leido?.en && destinoIncompleto(p.detalle))
+  const faltan = (data || []).filter(porLeer)
   const vuelta = faltan.slice(0, POR_VUELTA)
   if (!vuelta.length) return NextResponse.json({ ok: true, leidos: 0, pendientes: 0 })
 
@@ -93,7 +98,10 @@ export async function POST(req) {
     }
     // Se vuelve a leer el detalle justo antes de escribir, por si cambió.
     const { data: fila } = await supabase.from('pendientes').select('detalle').eq('id', p.id).single()
-    const detalle = { ...(fila?.detalle || {}), destino_leido: { ...res, en: new Date().toISOString() } }
+    // Lo que ya se sabía (o se eligió a mano) no se pierde si ahora no se leyó.
+    const antes = fila?.detalle?.destino_leido || {}
+    const nuevo = Object.fromEntries(Object.entries(res).filter(([, v]) => v != null))
+    const detalle = { ...(fila?.detalle || {}), destino_leido: { ...res, ...antes, ...nuevo, v: 2, en: new Date().toISOString() } }
     const { error: e2 } = await supabase.from('pendientes').update({ detalle }).eq('id', p.id)
     if (!e2) leidos++
   }))

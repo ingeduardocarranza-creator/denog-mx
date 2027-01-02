@@ -350,3 +350,14 @@
 .cn .cab nav a.on{color:#fff;font-weight:700;border-color:rgba(255,255,255,.4);background:radial-gradient(120% 90% at 50% -30%,rgba(255,255,255,.5),rgba(255,255,255,0) 62%),linear-gradient(180deg,#be5237,#92341b);box-shadow:inset 0 1.5px 1px rgba(255,255,255,.65),0 6px 16px rgba(143,50,25,.28)}
 }
 @media(min-width:761px) and (max-width:900px){.cn .cab nav a{padding:0 11px}}
+
+/* Cómo pagar: cuentas para transferir. */
+.cn .bancos{display:flex;flex-direction:column;gap:12px}
+.cn .bancos h3{font-size:18px}
+.cn .banco{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px 12px;padding:16px;border-radius:22px;background:radial-gradient(120% 90% at 50% -25%,#fff,rgba(255,255,255,.3) 65%),linear-gradient(180deg,#fffdfa,#f9eee2);border:1px solid #fff;box-shadow:inset 0 1.5px 1px #fff,0 0 0 1px rgba(120,80,50,.1),0 8px 20px rgba(120,80,50,.1)}
+.cn .banco .q b{display:block;font-size:17px;color:var(--tinta)}
+.cn .banco .q span{font-size:14px;color:var(--sua)}
+.cn .banco .clabe{grid-column:1/-1;font-size:19px;font-weight:700;letter-spacing:.02em;font-variant-numeric:tabular-nums;color:var(--tinta);user-select:all;-webkit-user-select:all}
+.cn .banco button{grid-column:1/-1;min-height:46px;border-radius:99px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:700;color:var(--ter2);background:#f8e6de;border:1px solid rgba(168,67,42,.18)}
+.cn .banco button.ya{color:#fff;background:#0b6e4f;border-color:transparent}
+.cn .banco small{grid-column:1/-1;font-size:14px;color:var(--ter2)}

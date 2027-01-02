@@ -72,7 +72,7 @@ function ordenar({ c, p, m, d }) {
 
   const domicilios = d.ok ? d.domicilios || [] : []
   return {
-    ok: !!p.ok && !!m.ok, cliente: c, codigo: p.codigo || null, pedidos, pagos, entregas, confirmados, porConfirmar, apartados, saldoMk, saldoAp, historial, domicilios,
+    ok: !!p.ok && !!m.ok, cliente: c, codigo: p.codigo || null, bancos: p.cuentas_banco || [], pedidos, pagos, entregas, confirmados, porConfirmar, apartados, saldoMk, saldoAp, historial, domicilios,
     activos: domicilios.filter((x) => ['pendiente', 'confirmado', 'en_camino'].includes(x.estado)),
     hoy: entregas.filter((e) => e.lista).reduce((s, e) => s + e.falta, 0) + saldoMk + saldoAp,
     luego: entregas.filter((e) => !e.lista).reduce((s, e) => s + e.falta, 0),

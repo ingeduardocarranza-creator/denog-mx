@@ -8,6 +8,7 @@ import {
   Phone, Plane, Receipt, ScrollText, Send, ShoppingBasket, ShoppingCart, Star, Store,
   Tag, TrendingUp, Trophy, Truck, Tv, User, Users, Wallet,
 } from 'lucide-react'
+import CerrarSesion from './CerrarSesion'
 import './menu.css'
 
 const ICONOS = {
@@ -20,6 +21,8 @@ const ICONOS = {
 // En el celular caben cuatro accesos directos en la barra de abajo; el resto de
 // los fijos aparece al abrir "Menú".
 const EN_BARRA = 4
+
+const NOTA_TURNO = 'Si tienes un turno de caja abierto, se queda abierto.'
 
 // Dónde quedó la gota la última vez. Vive fuera del componente porque /admin y
 // /pos montan cada uno su menú: así la gota también se desliza entre los dos.
@@ -137,12 +140,6 @@ export default function MenuLateral({ grupos, fijos, children }) {
     return () => pausas.forEach(clearTimeout)
   }, [fijos, router])
 
-  const salir = async () => {
-    await fetch('/api/auth/logout', { method: 'POST' })
-    localStorage.removeItem('cliente')
-    router.push('/')
-  }
-
   const cuantos = (items) => items.reduce((n, i) => n + ((i.badgeKey && badges[i.badgeKey]) || 0), 0)
   const numero = (n, clase = '') => n > 0 && <span className={`mn-num ${clase}`}>{n > 99 ? '99+' : n}</span>
   const actual = (item) => (pathname === item.href ? 'page' : undefined)
@@ -198,6 +195,7 @@ export default function MenuLateral({ grupos, fijos, children }) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/logo-menu.webp" alt="" width={420} height={264} />
         Denog USA Compras
+        <CerrarSesion className="mn-salir-tope" nota={NOTA_TURNO}><LogOut size={18} strokeWidth={2.2} aria-hidden="true" /> Salir</CerrarSesion>
       </header>
 
       <nav ref={nav} className="mn-riel" aria-label="Menú principal">
@@ -225,6 +223,7 @@ export default function MenuLateral({ grupos, fijos, children }) {
           {numero(pendGrupos, 'mn-compu')}
           {numero(pendGrupos + cuantos(fijos.slice(EN_BARRA)), 'mn-cel')}
         </button>
+        <CerrarSesion className="mn-salir mn-salir-riel" nota={NOTA_TURNO}><LogOut size={19} strokeWidth={2.2} aria-hidden="true" /> Salir</CerrarSesion>
       </nav>
 
       {abierto && (
@@ -241,7 +240,6 @@ export default function MenuLateral({ grupos, fijos, children }) {
                 <div className="mn-tarjetas">{g.items.map(i => tarjeta(i, g.tono))}</div>
               </section>
             ))}
-            <button type="button" onClick={salir} className="mn-salir"><LogOut size={17} strokeWidth={2} /> Cerrar sesión</button>
           </div>
         </>
       )}

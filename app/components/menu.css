@@ -89,9 +89,15 @@ html:has(.mn-riel) { --menu-izq: 166px; }
 .mn-tarjeta:hover { background: #fff; }
 .mn-tarjeta > i { flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; color: #5a2412; box-shadow: inset 0 1px 0 rgba(255,255,255,0.7); }
 .mn-tarjeta > span:first-of-type { flex: 1; min-width: 0; }
-.mn-salir { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border-radius: 14px; font-size: 14px; font-weight: 600; color: var(--mn-suave); cursor: pointer; }
+/* Cerrar sesión, siempre a la vista: al pie del riel o arriba a la derecha en el celular. */
+.mn-salir, .mn-salir-tope {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border-radius: 99px; font-size: 15px; font-weight: 700; color: #98391f; cursor: pointer;
+  background: rgba(255,255,255,0.72); border: 1px solid rgba(152,57,31,0.22);
+}
+.mn-salir { position: relative; z-index: 1; flex: none; margin-top: 8px; }
+.mn-salir-tope { margin-left: auto; padding: 0 15px 0 12px; }
 .mn-salir:hover { background: #fff; }
-.mn a:focus-visible, .mn-riel button:focus-visible, .mn-salir:focus-visible { outline: 3px solid #466d9b; outline-offset: 2px; }
+.mn a:focus-visible, .mn-riel button:focus-visible, .mn-salir-tope:focus-visible { outline: 3px solid #466d9b; outline-offset: 2px; }
 
 /* Barra de arriba mientras baja la sección. Espera un momento para no parpadear. */
 .mn-abriendo { position: fixed; z-index: 120; top: 0; left: 0; right: 0; height: 4px; overflow: hidden; background: rgba(193,85,58,0.18); animation: mn-aparece 0.2s 0.25s backwards; }
@@ -103,7 +109,7 @@ html:has(.mn-riel) { --menu-izq: 166px; }
 @media (max-width: 860px) {
   html:has(.mn-riel) { --menu-izq: 0px; --barra-inf: calc(80px + env(safe-area-inset-bottom)); }
 
-  .mn-compu { display: none; }
+  .mn-compu, .mn-salir { display: none; }
   .mn-cel { display: block; }
   .mn-tope {
     position: fixed; z-index: 98; top: 0; left: 0; right: 0; height: 56px; padding: 0 16px;

@@ -371,3 +371,8 @@
 .cn .titu .mas{flex:none;min-height:46px;padding:0 14px 0 20px;border-radius:99px;font-weight:700;color:var(--ter2);background:radial-gradient(120% 90% at 50% -25%,#fff,rgba(255,255,255,.25) 65%),linear-gradient(180deg,#fffdfa,#f9ece0);border:1px solid #fff;box-shadow:inset 0 1.5px 1px #fff,0 0 0 1px rgba(120,80,50,.1),0 8px 20px rgba(120,80,50,.12)}
 @media(max-width:760px){.cn .titu{gap:12px}.cn .titu h2{font-size:28px}.cn .titu p{font-size:15px}.cn .titu .ico{width:48px;height:48px;border-radius:16px}.cn .titu .mas{padding:0 10px 0 15px;min-height:44px}}
 @media(max-width:760px){.cn .titu:has(.mas){gap:10px}.cn .titu:has(.mas) h2{font-size:24px}.cn .titu:has(.mas) p{font-size:14px}.cn .titu:has(.mas) .ico{width:44px;height:44px}}
+
+/* Cerrar sesión, junto al carrito en todas las pantallas del cliente. */
+.cn .salir{flex:none;min-height:46px;padding:0 16px 0 13px;border-radius:99px;display:flex;align-items:center;gap:7px;font-size:15px;font-weight:600;color:var(--ter2);background:linear-gradient(180deg,rgba(255,255,255,.86),rgba(250,240,228,.74));border:1px solid rgba(255,255,255,.95);box-shadow:inset 0 1.5px 1px #fff,0 0 0 1px rgba(120,80,50,.1),0 8px 20px rgba(120,80,50,.1)}
+.cn .cab>.salir+.red{margin-left:-14px}
+@media(max-width:760px){.cn .salir{min-height:44px;padding:0 12px 0 10px;gap:5px;font-size:14px}.cn .cab>.salir+.red{margin-left:-4px}}

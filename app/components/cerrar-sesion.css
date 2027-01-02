@@ -1,0 +1,23 @@
+/* Pregunta de "¿Cerrar sesión?". Colores fijos: sale igual en el panel, el
+   punto de venta y la sección del cliente. */
+dialog.cs {
+  margin: auto; padding: 0; border: 1px solid #fff; border-radius: 28px; width: min(380px, calc(100vw - 32px));
+  color: #2a2118; background: linear-gradient(165deg, #fffdfa, #fbf0e7); font-family: var(--font-plus-jakarta), system-ui, sans-serif;
+  box-shadow: 0 26px 60px rgba(90,55,30,0.32), inset 0 2px 1px #fff;
+}
+dialog.cs[open] { animation: cs-entra 0.22s cubic-bezier(0.2, 0.9, 0.3, 1); }
+dialog.cs::backdrop { background: rgba(90,60,40,0.42); }
+@keyframes cs-entra { from { opacity: 0; transform: translateY(14px) scale(0.97); } }
+.cs .cs-caja { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 26px 22px 20px; text-align: center; }
+.cs .cs-ico { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 4px; border-radius: 19px; color: #98391f; background: #f9ddd0; }
+.cs strong { font-size: 23px; line-height: 1.15; font-weight: 800; letter-spacing: -0.5px; }
+.cs p { margin: 0; font-size: 15.5px; line-height: 1.4; color: #63564a; }
+.cs p b { font-weight: 700; color: #2a2118; }
+.cs p.cs-error { color: #a3241b; font-weight: 700; }
+.cs .cs-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin-top: 12px; }
+.cs .cs-botones button { min-height: 52px; border-radius: 99px; font-size: 16px; font-weight: 700; text-align: center; cursor: pointer; }
+.cs .cs-botones .cs-no { color: #2a2118; background: #fff; border: 1px solid rgba(74,50,32,0.24); }
+.cs .cs-botones .cs-si { color: #fff; background: linear-gradient(180deg, #be5237, #92341b); border: 1px solid rgba(255,255,255,0.4); }
+.cs .cs-botones button:disabled { opacity: 0.6; cursor: default; }
+.cs .cs-botones button:focus-visible { outline: 3px solid #466d9b; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { dialog.cs[open] { animation: none; } }

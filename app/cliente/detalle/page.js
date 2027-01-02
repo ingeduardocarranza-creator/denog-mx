@@ -1,10 +1,9 @@
 'use client'
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { LogOut } from 'lucide-react'
+import CerrarSesion from '../../components/CerrarSesion'
 import Marco, { Cargando } from '../../components/tienda/Marco'
 import { Apartados, PedidoPorConfirmar, Recibiste, SinAlcanzar, SinConexion, TarjetaDomicilio, TarjetaEntrega, TarjetaPago, useAncla, VentanasCuenta } from '../../components/tienda/Cuenta'
-import { LLAVE_SALDO } from '../../components/tienda/Saldo'
 import { useCuenta } from '../../components/tienda/useCuenta'
 
 export default function MiCuenta() {
@@ -15,17 +14,10 @@ function Cuenta() {
   const { cuenta, recargar } = useCuenta()
   const [ver, setVer] = useState(null)
   const [todo, setTodo] = useState(() => typeof window !== 'undefined' && window.location.hash === '#historial')
-  const router = useRouter()
   useAncla(!!cuenta)
   const abrir = (v) => (v?.v === 'todo' ? setTodo(true) : setVer(v))
 
-  const salir = async () => {
-    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {})
-    localStorage.removeItem('cliente')
-    localStorage.removeItem(LLAVE_SALDO)
-    router.push('/')
-  }
-  const cerrar = <button type="button" className="cla" onClick={salir}><LogOut size={19} />Cerrar sesión</button>
+  const cerrar = <CerrarSesion className="cla"><LogOut size={19} />Cerrar sesión</CerrarSesion>
 
   if (!cuenta) return <Cargando />
   if (!cuenta.ok) return <><SinConexion onOtra={recargar} />{cerrar}</>

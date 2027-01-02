@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { X } from 'lucide-react';
+import { miniatura } from '@/lib/fotos/miniatura';
 
 const PALETA_CATEGORIAS = ['#38bdf8', '#818cf8', '#34d399', '#f472b6', '#facc15', '#fb7185', '#a78bfa', '#f59e0b'];
 
@@ -15,16 +16,18 @@ export const colorParaCategoria = (categoria) => {
 // Con `onAmpliar`, tocar la foto la abre en grande.
 export default function ProductoFoto({ imagenUrl, categoria, nombre = '', size = 46, onAmpliar }) {
   const [fallo, setFallo] = useState(false);
+  const [original, setOriginal] = useState(false);
+  const chica = miniatura(imagenUrl);
   const color = colorParaCategoria(categoria);
   if (imagenUrl && !fallo) {
     const foto = (
       <img
-        src={imagenUrl}
+        src={original ? imagenUrl : chica}
         alt=""
         // El catálogo es largo: solo se bajan las fotos que se alcanzan a ver.
         loading="lazy"
         decoding="async"
-        onError={() => setFallo(true)}
+        onError={() => (original || chica === imagenUrl ? setFallo(true) : setOriginal(true))}
         style={{ flex: 'none', width: size, height: size, borderRadius: Math.round(size * 0.24), objectFit: 'cover', background: '#fff', border: `1px solid ${color}55` }}
       />
     );

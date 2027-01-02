@@ -48,6 +48,17 @@ const nextConfig = {
       './public/assets/wordmark-v2.png',
     ],
   },
+  // Las fotos del catálogo se sirven chicas en las listas (lib/fotos/miniatura.js).
+  // Nunca cambian: una foto nueva estrena nombre, así que se guardan 31 días.
+  images: {
+    remotePatterns: [new URL('https://sepcucddwbxqmppuqqha.supabase.co/storage/v1/object/public/productos/**')],
+    minimumCacheTTL: 2678400,
+  },
+
+  // Las pantallas son fijas y piden sus datos aparte: la pantalla guardada sirve
+  // media hora y cambiar de sección no espera al internet.
+  experimental: { staleTimes: { static: 1800 } },
+
   async headers() {
     return [
       {

@@ -4,6 +4,8 @@ import { construirVentaItems, evaluarDescuento } from '@/lib/pos/tiendaUtils'
 import { supabaseConSesion } from '@/lib/auth/supabaseConSesion'
 import { registrarComisionVenta } from '@/lib/jarvis/comisiones'
 import { TIPO_ANTICIPO_TIENDA, totalApartado } from '@/lib/pos/apartadosUtils'
+import { dejaViejo } from '@/lib/recogidas/regla'
+import { VIVAS } from '@/lib/recogidas/servidor'
 
 // Hora de Hermosillo en el formato que guarda la base (timestamp sin zona).
 // `new Date().toISOString()` guardaria UTC y los cobros de la tarde saldrian
@@ -50,6 +52,8 @@ export async function POST(req) {
       autorizadoDescuentoPor,
       // El colaborador marcó que esta venta es de un cliente suyo (comisión).
       ventaPropia,
+      // Pedidos de entregas anteriores que no aparecieron en la tienda.
+      noEncontradas,
     } = await req.json()
 
     const colaboradorId = sesion.id
@@ -174,6 +178,30 @@ export async function POST(req) {
             ok: false,
             mensaje: `No se puede cobrar: la entrega del ${fechas} todavía no está en tienda. Marca la entrega como "En tienda" antes de cobrarla.`,
           }, { status: 409 })
+        }
+      }
+
+      // ── Primero sale lo más antiguo ───────────────────────────────────
+      // No se llevan cosas nuevas dejando las de una entrega anterior, salvo
+      // que de plano no aparezcan. La pantalla ya lo cuida; esto lo asegura.
+      if (todosLosPedidoIds.length > 0) {
+        const { data: suyos, error: errorSuyos } = await supabase
+          .from('pedidos')
+          .select('id, descripcion, entrega_id, entregas(fecha_entrega, estado)')
+          .eq('cliente_id', clienteId)
+          .eq('pendiente_aprobacion', false)
+          .not('estado', 'in', '("Pagado","Entregado","Cancelado","no_llego","pendiente","descartado")')
+        if (!errorSuyos) {
+          const porEntrega = {}
+          for (const p of (suyos || [])) {
+            if (p.entregas?.estado !== 'en_tienda') continue
+            ;(porEntrega[p.entrega_id] ||= { fecha: p.entregas.fecha_entrega || '', pedidos: [] }).pedidos.push(p.id)
+          }
+          const deja = dejaViejo(Object.values(porEntrega), new Set(todosLosPedidoIds), new Set(noEncontradas || []))
+          if (deja.length > 0) {
+            const nombres = suyos.filter(p => deja.includes(p.id)).slice(0, 3).map(p => p.descripcion).join(', ')
+            return NextResponse.json({ ok: false, mensaje: `Primero se entrega lo más antiguo. Falta: ${nombres}${deja.length > 3 ? ` y ${deja.length - 3} más` : ''}.` }, { status: 409 })
+          }
         }
       }
 
@@ -329,6 +357,16 @@ export async function POST(req) {
       const todosLosIds = (bloquesOrdenados || []).flatMap(b => b.pedidoIds || [])
       for (const id of todosLosIds) {
         await supabase.from('pedidos').update({ estado: 'Entregado', entregado_en: entregadoEn }).eq('id', id)
+      }
+
+      // Si había avisado que venía, su lugar del mostrador queda libre. El cobro
+      // ya quedó: una falla aquí nunca debe tumbarlo.
+      const entregoAlgo = todosLosIds.length > 0 || (mercadito || []).length > 0
+      if (entregoAlgo) {
+        const { error: errorRecogida } = await supabase.from('recogidas')
+          .update({ estado: 'entregado', entregado_en: new Date().toISOString() })
+          .eq('cliente_id', clienteId).in('estado', VIVAS)
+        if (errorRecogida) console.error('[cobrar] no se cerró la recogida:', errorRecogida.message)
       }
 
       // Update stock for tienda items in encargo — re-query DB stock to avoid client manipulation

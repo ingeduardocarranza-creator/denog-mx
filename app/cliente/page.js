@@ -5,6 +5,7 @@ import { createClient } from '@supabase/supabase-js'
 import { MessageCircle, Truck } from 'lucide-react'
 import Marco, { Cargando, useMarco } from '../components/tienda/Marco'
 import { PedidoPorConfirmar, SinConexion, TarjetaDomicilio, TarjetaEntrega, TarjetaPago, VentanasCuenta } from '../components/tienda/Cuenta'
+import Recoger from '../components/tienda/Recoger'
 import { cuantos, Seccion, TarjetaProducto, VerMas } from '../components/tienda/Piezas'
 import { useCarrito } from '../components/tienda/useCarrito'
 import { useCuenta } from '../components/tienda/useCuenta'
@@ -36,6 +37,7 @@ function Inicio() {
         <div className="dosc">
           <div className="pila">
             <TarjetaPago cuenta={cuenta} onVer={setVer} />
+            <Recoger cuenta={cuenta} onVer={setVer} onEntregado={recargar} />
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               <Link className="cla" href="/cliente/domicilio"><Truck size={20} />Domicilio</Link>
               <a className="cla wa" href="https://wa.me/526625486432" target="_blank" rel="noreferrer"><MessageCircle size={20} />WhatsApp</a>

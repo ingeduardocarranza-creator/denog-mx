@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { AlertTriangle, ArrowLeft, Banknote, Check, CreditCard, Landmark, Lock, RefreshCw } from 'lucide-react'
 import { QuienPos } from '../../components/pos/EncabezadoPos'
@@ -9,6 +9,8 @@ import '../../components/catalogo/catalogo.css'
 import '../../components/caja/caja.css'
 import AvisoRetiro from '../../components/caja/AvisoRetiro'
 import { MOTIVOS_FALTA } from '@/lib/caja/motivos'
+import AlAbrir from '../../components/turno/AlAbrir'
+import AlCerrar from '../../components/turno/AlCerrar'
 
 const fmt = (n) => `$${(n || 0).toLocaleString('es-MX', { minimumFractionDigits: Number.isInteger(n || 0) ? 0 : 2, maximumFractionDigits: 2 })}`
 
@@ -57,6 +59,10 @@ export default function CajaPage() {
   const router = useRouter()
   const [colaborador, setColaborador] = useState(null)
   const [paso, setPaso] = useState('cargando')
+  // Tomar una foto desde las tareas del turno manda la página al fondo: al
+  // volver no hay que sacarlo de esa pantalla.
+  const enTareas = useRef(false)
+  useEffect(() => { enTareas.current = paso === 'plan' || paso === 'resumen' }, [paso])
   const [ultimoCorte, setUltimoCorte] = useState(null)
   const [turnoActual, setTurnoActual] = useState(null)
   const [denominaciones, setDenominaciones] = useState({
@@ -89,7 +95,7 @@ export default function CajaPage() {
 
   useEffect(() => {
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible' && colaborador) {
+      if (document.visibilityState === 'visible' && colaborador && !enTareas.current) {
         // Re-verificar estado al volver a la página (puede haber cambiado el día)
         cargarEstado(colaborador.id)
       }
@@ -237,6 +243,10 @@ export default function CajaPage() {
   const diferenciaCorte = totalContado - totalEsperadoCorte
   const hayDiferenciaCorte = Math.abs(diferenciaCorte) > 0.01
 
+  // Las tareas del turno son solo de los colaboradores; un admin abre y cierra igual que siempre.
+  const esColaborador = colaborador?.rol === 'vendedor'
+  const entrarAlPuntoDeVenta = () => { window.location.assign(colaborador?.rol === 'admin' ? '/admin/punto-venta' : '/pos/punto-venta') }
+
   const registrarApertura = async () => {
     if (hayDiferencia && !justificacion.trim()) {
       setError('Escribe una justificación para la diferencia'); return
@@ -268,7 +278,8 @@ export default function CajaPage() {
     })
     const data = await res.json()
     setGuardando(false)
-    if (data.ok) window.location.href = colaborador?.rol === 'admin' ? '/admin/punto-venta' : '/pos/punto-venta'
+    if (data.ok && esColaborador) setPaso('plan')
+    else if (data.ok) entrarAlPuntoDeVenta()
     else setError(data.mensaje)
   }
 
@@ -353,6 +364,8 @@ export default function CajaPage() {
 
   const titulos = {
     apertura: ['Abrir turno', 'Cuenta el efectivo antes de empezar'],
+    plan: ['Caja abierta', 'Esto es lo de tu turno'],
+    resumen: ['Así quedó tu turno', 'Revísalo antes de contar la caja'],
     turno: ['Turno abierto', turnoActual?.creado_en ? `Desde el ${formatearFecha(turnoActual.creado_en).toLowerCase()}` : ''],
     haciendo_corte: ['Corte de turno', 'Cuenta el efectivo para cerrar'],
     corte_hecho: ['Turno cerrado', 'Ya se puede abrir otro turno'],
@@ -439,6 +452,10 @@ export default function CajaPage() {
           </div>
         )}
 
+        {/* TAREAS DEL TURNO (colaboradores) */}
+        {paso === 'plan' && <AlAbrir onSeguir={entrarAlPuntoDeVenta} />}
+        {paso === 'resumen' && <AlCerrar onSeguir={() => { cargarResumenTurno(turnoActual); setPaso('haciendo_corte') }} onCancelar={() => setPaso('turno')} />}
+
         {/* TURNO ACTIVO */}
         {paso === 'turno' && (
           <div className="pv-dos">
@@ -467,7 +484,7 @@ export default function CajaPage() {
                   <div className="pv-total">{fmt(totalEsperadoCorte)}</div>
                 </div>
                 <button type="button" className="pv-btn pv-cobrar" onClick={() => {
-                  setPaso('haciendo_corte')
+                  setPaso(esColaborador ? 'resumen' : 'haciendo_corte')
                   setDenominaciones({ b1000: 0, b500: 0, b200: 0, b100: 0, b50: 0, b20: 0, m20: 0, m10: 0, m5: 0, m2: 0, m1: 0, m50c: 0 })
                   setJustificacion('')
                   setError('')

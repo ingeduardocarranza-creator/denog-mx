@@ -1,0 +1,64 @@
+/* Cotizador: se apoya en pos/vidrio.css, catalogo/ y pedidos/; aquí todo
+   empieza con .cz- */
+.cz-datos { display:flex;gap:9px;flex-wrap:wrap }
+.cz-dato { display:flex;align-items:center;gap:11px;min-height:54px;padding:0 18px 0 14px;border-radius:19px;background:rgba(255,255,255,.75);border:1px solid #fff;text-align:left;cursor:pointer }
+.cz-dato:hover { background:#fff }
+.cz-dato svg { flex:none;color:#98391f }
+.cz-dato small { display:block;font-size:13px;font-weight:600;color:var(--pv-suave) }
+.cz-dato b { font-weight:800;white-space:nowrap }
+.cz-dos { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:start }
+.cz-col { display:flex;flex-direction:column;gap:18px;min-width:0 }
+.cz-t { padding:20px 22px;display:flex;flex-direction:column;gap:16px;min-width:0 }
+.cz-t h2 { font-size:19px;font-weight:800;letter-spacing:-.4px }
+.cz-ren { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap }
+.cz-et { display:block;font-size:14px;font-weight:700;color:var(--pv-suave) }
+.cz-su { font-size:14px;font-weight:600;color:var(--pv-suave) }
+.cz-usd { display:flex;align-items:center;gap:6px;padding:6px 20px;border-radius:24px;background:#fff;border:2px solid rgba(193,85,58,.35);font-size:60px;line-height:1.4;font-weight:800;letter-spacing:-2px;color:#8f3219;cursor:text }
+.cz-usd:focus-within { border-color:#c1553a;box-shadow:0 0 0 5px rgba(193,85,58,.14) }
+.cz-usd input { flex:1;width:100%;min-width:0;border:0;outline:0;background:none;font:inherit;letter-spacing:inherit;color:inherit }
+.cz-usd small { font-size:16px;letter-spacing:0;color:var(--pv-suave) }
+.cz-chs { display:flex;gap:7px;flex-wrap:wrap;margin-top:6px }
+.cz-ran { width:100%;height:44px;accent-color:#98391f;cursor:pointer }
+.cz-pre { font-size:96px;line-height:.95;font-weight:800;letter-spacing:-5px;color:#8f3219 }
+.cz-pre.cz-largo { font-size:72px;letter-spacing:-3.5px }
+.cz-aj { display:flex;align-items:center;gap:6px }
+.cz-aj button { width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:#fff;color:#98391f;box-shadow:0 3px 9px rgba(120,80,50,.14);cursor:pointer }
+.cz-aj button:disabled { opacity:.35;cursor:default }
+.cz-aj b { min-width:34px;text-align:center;font-size:19px;font-weight:800 }
+.cz-nota { display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;margin-top:-8px }
+.cz-nota button { min-height:44px;font-weight:800;color:#a3241b;cursor:pointer }
+.cz-bal { font-weight:700;font-size:16px }
+.cz-bal .cz-ren { margin-bottom:8px }
+.cz-bal b { font-size:21px;font-weight:800;letter-spacing:-.5px }
+.cz-gana { color:#0b6e4f }
+.cz-pierde { color:#a3241b }
+.cz-par { height:16px;border-radius:9px;background:#0b6e4f;overflow:hidden }
+.cz-par i { display:block;height:100%;background:#e3a993;border-right:3px solid #fff }
+.cz-par.cz-mal i { background:#a3241b }
+.cz-tx { width:100%;min-height:50px;margin-top:6px;border-radius:16px;border:1.5px solid rgba(42,33,24,.14);background:#fff;padding:0 15px;font-size:16px;font-weight:600;color:var(--tinta);outline:0 }
+.cz-tx:focus { border-color:#c1553a;box-shadow:0 0 0 4px rgba(193,85,58,.15) }
+.cz-msj { background:#dfe7d9;border:1px solid #fff;border-radius:22px;padding:14px }
+.cz-msj span { display:block;font-size:14px;font-weight:700;color:#3c4a33;margin-bottom:9px }
+.cz-msj p { background:#fff;border-radius:5px 18px 18px 18px;padding:12px 15px;white-space:pre-line;font-size:15px;line-height:1.5;overflow-wrap:anywhere;box-shadow:0 4px 12px rgba(60,70,40,.14) }
+.cz-botones { display:grid;grid-template-columns:1fr 1fr;gap:9px }
+.cz-botones button { min-height:56px;font-size:16px;padding:0 10px }
+.cz .pv-btn.cz-ve:not(:disabled) { background:linear-gradient(180deg,#178a66,#0a5a41) }
+.cz-hi { display:flex;align-items:center;gap:13px;width:100%;min-height:62px;padding:7px 2px;text-align:left;cursor:pointer }
+.cz-hi + .cz-hi { border-top:1px solid rgba(42,33,24,.1) }
+.cz-hi span { flex:1;min-width:0 }
+.cz-hi b { display:block;font-weight:800;line-height:1.25;overflow-wrap:anywhere }
+.cz-hi strong { font-size:17px;font-weight:800;white-space:nowrap }
+@media (max-width: 820px) {
+  .cz-dos { grid-template-columns:minmax(0,1fr) }
+  .cz-col { display:contents }
+  .cz-hist { order:3 }
+}
+@media (max-width: 640px) {
+  .cz-t { padding:16px 14px }
+  .cz-datos { width:100% }
+  .cz-dato { flex:1;padding:0 12px;gap:8px }
+  .cz-dato svg:last-child { display:none }
+  .cz-usd { font-size:46px }
+  .cz-pre { font-size:76px }
+  .cz-pre.cz-largo { font-size:54px;letter-spacing:-2.5px }
+}

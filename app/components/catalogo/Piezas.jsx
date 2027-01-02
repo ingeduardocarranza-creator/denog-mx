@@ -5,10 +5,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Camera, Images, X } from 'lucide-react';
 import { esCodigoReal, masFotos } from '@/lib/catalogo/api';
 import { IMPUESTOS } from '@/lib/catalogo/costo';
+import { miniatura } from '@/lib/fotos/miniatura';
 
 export function Foto({ url, children = 'Sin foto' }) {
+  // Lo último que no cargó: primero se intenta la versión chica y luego la original.
   const [fallo, setFallo] = useState(null);
-  if (url && fallo !== url) return <img src={url} alt="" loading="lazy" decoding="async" onError={() => setFallo(url)} />;
+  const chica = miniatura(url, 640);
+  const src = fallo === chica ? url : chica;
+  if (url && fallo !== url) return <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFallo(src)} />;
   return <span className="ct-vacia"><Camera size={22} aria-hidden />{children}</span>;
 }
 

@@ -10,6 +10,7 @@ import MenuUsuario from '../../../components/mercadito/MenuUsuario';
 import { leerCarrito, guardarCarrito, agregarAlCarrito, calcularTotales, CARRITO_EVENTO } from '../../../../lib/mercadito/carritoUtils';
 import { irAInicio, volverSeguro } from '../../../../lib/mercadito/navegacion';
 import { tituloDe, agruparPublicaciones } from '../../../../lib/mercadito/variantes';
+import { COLUMNAS_PUBLICAS } from '../../../../lib/mercadito/columnas';
 import { emojiPara } from '../../../../lib/mercadito/categorias';
 
 const supabase = createClient(
@@ -53,14 +54,14 @@ export default function FichaProducto() {
     if (datos) setCliente(JSON.parse(datos));
 
     (async () => {
-      const { data } = await supabase.from('productos_tienda').select('*').eq('id', id).eq('mostrar_en_mercadito', true).single();
+      const { data } = await supabase.from('productos_tienda').select(COLUMNAS_PUBLICAS).eq('id', id).eq('mostrar_en_mercadito', true).single();
       if (!data) { setProducto(null); setCargando(false); return; }
 
       // ¿Es parte de un grupo de variantes? Se cargan las hermanas publicadas y con stock:
       // lo agotado no se muestra (y vuelve solo cuando se repone).
       const grupo = data.grupo_id ?? data.id;
       const { data: hermanas } = await supabase
-        .from('productos_tienda').select('*')
+        .from('productos_tienda').select(COLUMNAS_PUBLICAS)
         .or(`id.eq.${grupo},grupo_id.eq.${grupo}`)
         .eq('activo', true).eq('mostrar_en_mercadito', true).gt('stock', 0)
         .order('id', { ascending: true });
@@ -70,7 +71,7 @@ export default function FichaProducto() {
       // aunque él mismo esté agotado.
       let cabeza = lista.find((m) => m.grupo_id == null);
       if (!cabeza) {
-        const { data: h } = await supabase.from('productos_tienda').select('*').eq('id', grupo).single();
+        const { data: h } = await supabase.from('productos_tienda').select(COLUMNAS_PUBLICAS).eq('id', grupo).single();
         cabeza = h || lista[0];
       }
       // Si llegó a una variante concreta, esa; si no, la primera.
@@ -95,7 +96,7 @@ export default function FichaProducto() {
     if (!producto?.categoria) return;
     (async () => {
       const { data } = await supabase
-        .from('productos_tienda').select('*')
+        .from('productos_tienda').select(COLUMNAS_PUBLICAS)
         .eq('categoria', producto.categoria)
         .eq('activo', true).eq('mostrar_en_mercadito', true).gt('stock', 0)
         .order('id', { ascending: false }).limit(60);

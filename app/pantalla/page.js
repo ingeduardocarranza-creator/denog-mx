@@ -21,6 +21,7 @@ import { createClient } from '@supabase/supabase-js';
 import { embedYoutube } from '../../lib/pantalla/youtube';
 import { create as crearMatrizQR } from 'qrcode/lib/core/qrcode.js';
 import { agruparPublicaciones } from '../../lib/mercadito/variantes';
+import { COLUMNAS_PUBLICAS } from '../../lib/mercadito/columnas';
 import { emojiPara } from '../../lib/mercadito/categorias';
 import Mascota, { elegirAccion } from './Mascota';
 import { TRANSICIONES } from './transiciones';
@@ -241,7 +242,7 @@ export default function PantallaTienda({ conVideo = false }) {
       try {
         const { data } = await supabase
           .from('productos_tienda')
-          .select('*')
+          .select(COLUMNAS_PUBLICAS)
           .eq('activo', true)
           .eq('mostrar_en_mercadito', true)
           .gt('stock', 0)

@@ -302,7 +302,7 @@ export function iniciarPortada() {
   }
   var cl=function(x){return Math.max(0,Math.min(1,x))},ez=function(t){return t*t*(3-2*t)};
   function render(){
-    var h=window.innerHeight,p=Math.max(0,Math.min(3,scrollY/h));
+    var h=window.innerHeight,p=fijo?0:Math.max(0,Math.min(3,scrollY/h));
     scenes.forEach(function(s,i){
       var t=ez(cl(p-(i-1))),o=ez(cl(p-i)),st=s.style;
       st.opacity=1;st.transform='none';st.filter='none';st.zIndex=i+1;st.boxShadow='none';st.visibility=(Math.abs(p-i)<1.001)?'visible':'hidden';
@@ -324,8 +324,65 @@ export function iniciarPortada() {
   LS('scroll',function(){if(!ticking){ticking=true;requestAnimationFrame(function(){ticking=false;render()})}},{passive:true});
   LS('resize',render);
   function typing(){var a=document.activeElement;return !!a&&/INPUT|TEXTAREA/.test(a.tagName)}
+  // Con el teclado del celular abierto, el navegador desliza la página para enseñar
+  // el campo, y aquí deslizar es cambiar de sección: el Mercadito subía y tapaba el
+  // formulario. Mientras se escribe, la escena 1 queda fija y se acomoda el
+  // formulario en el espacio libre arriba del teclado.
+  var fijo=false,tfoco=0,tacomoda=[],s1=$('s1'),vv=window.visualViewport;
+  var tactil=window.matchMedia('(pointer:coarse)').matches;
+  var alto=window.innerHeight,ancho=window.innerWidth;
+  function visible(){return vv?vv.height*(vv.scale||1):window.innerHeight}
+  function enFormulario(){return typing()&&$('login').contains(document.activeElement)}
+  function teclado(){return alto-visible()>120}
+  function fija(){
+    if(fijo)return;
+    fijo=true;idx=0;clearTimeout(sdeb);
+    document.documentElement.classList.add('escribiendo');
+    window.scrollTo(0,0);render();
+  }
+  function suelta(){
+    if(!fijo)return;
+    fijo=false;tacomoda.forEach(clearTimeout);
+    document.documentElement.classList.remove('escribiendo');
+    s1.style.paddingBottom='';
+    window.scrollTo(0,0);render();
+  }
+  function acomoda(){
+    if(!fijo||!enFormulario())return;
+    var a=document.activeElement,arriba=vv?vv.offsetTop:0,libre=vv?vv.height:window.innerHeight;
+    s1.style.paddingBottom=Math.max(56,s1.clientHeight-libre+40)+'px';
+    var ini=$('login').querySelector('label'),fin=$('login').querySelector('button[type=submit]');
+    var c=a.getBoundingClientRect(),y0=ini?ini.getBoundingClientRect().top:c.top,y1=fin?fin.getBoundingClientRect().bottom:c.bottom;
+    if(y1-y0>libre-16){y0=c.top;y1=c.bottom}
+    s1.scrollTop+=(y0+y1)/2-(arriba+libre/2);
+  }
+  function revisa(){
+    if(window.innerWidth!==ancho){ancho=window.innerWidth;alto=window.innerHeight}
+    else if(!typing())alto=Math.max(window.innerHeight,visible());
+    if(!tactil)return;
+    if(enFormulario()&&teclado()){fija();acomoda()}
+    // En Android el teclado se puede cerrar sin salir del campo.
+    else if(fijo&&performance.now()-tfoco>900)suelta();
+  }
+  LS('focusin',function(){
+    if(!tactil||!enFormulario())return;
+    tfoco=performance.now();fija();
+    tacomoda.forEach(clearTimeout);
+    tacomoda=[setTimeout(acomoda,350),setTimeout(acomoda,700),setTimeout(revisa,1000)];
+  });
+  LS('focusout',function(){
+    // Se espera por si solo pasó de usuario a contraseña, o tocó Entrar.
+    setTimeout(function(){
+      if(dead||typing())return;
+      suelta();
+      if(!anim)goTo(cur());
+    },250);
+  });
+  LS('resize',revisa);
+  if(vv)vv.addEventListener('resize',revisa);
   var dead=false,idx=0,anim=false,lastWheel=0,acc=0,sdeb;
   function goTo(i,dur,ease){
+    if(fijo)return;
     i=Math.max(0,Math.min(3,i));
     var from=window.scrollY,to=i*window.innerHeight;idx=i;
     if(reduce||Math.abs(to-from)<2){window.scrollTo(0,to);return}
@@ -334,7 +391,7 @@ export function iniciarPortada() {
     anim=true;var t0=performance.now();
     (function tick(now){
       var k=Math.min(1,(now-t0)/D),e=ef(k);
-      if(dead)return;window.scrollTo(0,from+(to-from)*e);
+      if(dead)return;if(fijo){anim=false;return}window.scrollTo(0,from+(to-from)*e);
       if(k<1)requestAnimationFrame(tick);else{anim=false;window.scrollTo(0,to)}
     })(t0);
   }
@@ -373,7 +430,7 @@ export function iniciarPortada() {
   LS('touchend',function(e){
     if(ty===null||!e.changedTouches.length)return;
     var dy=ty-e.changedTouches[0].clientY; ty=null;
-    if(Math.abs(dy)<30||anim)return;
+    if(Math.abs(dy)<30||anim||fijo)return;
     if(dy>0&&atBot)goTo(idx+1,320,easeOut);
     else if(dy<0&&atTop)goTo(idx-1,320,easeOut);
   },{passive:true});
@@ -384,7 +441,7 @@ export function iniciarPortada() {
     else if(k==='Home'){e.preventDefault();goTo(0)}else if(k==='End'){e.preventDefault();goTo(3)}
   });
   LS('scroll',function(){clearTimeout(sdeb);if(anim||typing())return;sdeb=setTimeout(function(){if(!anim)goTo(cur())},140)},{passive:true});
-  LS('resize',function(){if(typing())return;window.scrollTo(0,cur()*window.innerHeight)});
+  LS('resize',function(){if(fijo||typing())return;window.scrollTo(0,cur()*window.innerHeight)});
   document.querySelectorAll('[data-go]').forEach(function(b){b.addEventListener('click',function(e){e.preventDefault();goTo(['s1','s2','s3','s4'].indexOf(b.dataset.go))})});
   if($('modes'))$('modes').addEventListener('click',function(e){var m=e.target.dataset&&e.target.dataset.m;if(!m)return;mode=m;[].forEach.call(this.querySelectorAll('button'),function(x){x.classList.toggle('on',x.dataset.m===m)});render()});
   window.scrollTo(0,0);
@@ -398,6 +455,9 @@ export function iniciarPortada() {
     relayout: function () { if (current === 's1') { Tear.reset(); Tear.start(250) } },
     destroy: function () {
       dead = true; current = ''
+      if (vv) vv.removeEventListener('resize', revisa)
+      tacomoda.forEach(clearTimeout)
+      document.documentElement.classList.remove('escribiendo')
       L.forEach(function (r) { window.removeEventListener(r[0], r[1], r[2]) })
       clearTimeout(sdeb)
       try { Tear.reset() } catch (e) {}

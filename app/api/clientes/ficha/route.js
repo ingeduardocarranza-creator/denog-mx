@@ -30,7 +30,7 @@ export async function GET(req) {
       traerTodo((a, b) => supabase.from('pedidos').select('id, entrega_id, descripcion, cantidad, precio_venta, estado, imagen_url')
         .eq('cliente_id', id).eq('pendiente_aprobacion', false).order('creado_en').order('id').range(a, b)),
       traerTodo((a, b) => supabase.from('pagos').select('entrega_id, apartado_id, monto, tipo, creado_en')
-        .eq('cliente_id', id).neq('tipo', 'Envío').order('creado_en').order('id').range(a, b)),
+        .eq('cliente_id', id).not('tipo', 'in', '("Envío","Envío Foráneo")').order('creado_en').order('id').range(a, b)),
       lee(supabase.from('entregas').select('id, fecha_entrega, fecha_limite, estado')),
       lee(supabase.from('direcciones_clientes').select('id, alias, direccion, colonia').eq('cliente_id', id).order('creado_en', { ascending: false })),
       lee(supabase.from('apartados_tienda').select('id, cantidad, precio_unitario').eq('cliente_id', id).eq('estado', 'apartado')),

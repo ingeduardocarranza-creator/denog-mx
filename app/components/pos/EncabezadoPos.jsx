@@ -48,7 +48,7 @@ export function SeccionPos({ modo, children }) {
 
 // Encabezado del punto de venta, el mismo para admin y colaboradores. El
 // "estás en" se queda porque sirve para saber en qué sección se está cobrando.
-export default function EncabezadoPos({ modo, modos, onModo, porRecoger = 0, quien, detalle, onSalir }) {
+export default function EncabezadoPos({ modo, modos, onModo, porRecoger = 0, quien, detalle }) {
   const { nombre, desc } = SECCIONES[modo];
 
   // La gota terracota que se desliza de una pestaña a otra. Se mide porque cada
@@ -94,7 +94,6 @@ export default function EncabezadoPos({ modo, modos, onModo, porRecoger = 0, qui
           <button type="button" className="pv-claro" onClick={() => { window.location.href = '/pos/caja' }}>
             <Wallet size={18} aria-hidden /> Caja
           </button>
-          {onSalir && <button type="button" className="pv-claro" style={{ padding: '0 14px' }} onClick={onSalir}>Salir</button>}
         </div>
       </div>
     </header>

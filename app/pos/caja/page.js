@@ -1,7 +1,8 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { AlertTriangle, ArrowLeft, Banknote, Check, CreditCard, Landmark, Lock, RefreshCw } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Banknote, Check, CreditCard, Landmark, Lock, LogOut, RefreshCw } from 'lucide-react'
+import CerrarSesion from '../../components/CerrarSesion'
 import { QuienPos } from '../../components/pos/EncabezadoPos'
 import ConteoEfectivo from '../../components/pos/ConteoEfectivo'
 import { Chips } from '../../components/caja/SacarDinero'
@@ -351,11 +352,6 @@ export default function CajaPage() {
   }
 
 
-  const salir = async () => {
-    await fetch('/api/auth/logout', { method: 'POST' })
-    localStorage.removeItem('cliente')
-    window.location.href = '/'
-  }
   const irAlPuntoDeVenta = () => router.push(colaborador?.rol === 'admin' ? '/admin/punto-venta' : '/pos/punto-venta')
 
   if (paso === 'cargando') return (
@@ -412,7 +408,7 @@ export default function CajaPage() {
             <QuienPos quien={colaborador?.nombre || 'Colaborador'} />
             <div className="pv-cab-botones">
               <button type="button" className="pv-claro" onClick={irAlPuntoDeVenta}><ArrowLeft size={18} aria-hidden /> Punto de venta</button>
-              <button type="button" className="pv-claro" style={{ padding: '0 14px' }} onClick={salir}>Salir</button>
+              <CerrarSesion className="pv-claro" style={{ padding: '0 14px' }} nota="Si tienes un turno de caja abierto, se queda abierto."><LogOut size={18} aria-hidden /> Salir</CerrarSesion>
             </div>
           </div>
         </header>

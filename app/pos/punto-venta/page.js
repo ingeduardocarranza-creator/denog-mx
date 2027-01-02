@@ -10,6 +10,7 @@ import EncabezadoPos, { AvisosPos, SeccionPos } from '../../components/pos/Encab
 import { calcularCuentaEntrega, indicePrimerBloqueCobrable } from '../../../lib/pos/cuentaEntrega';
 import { calcularTotalesCarrito, evaluarDescuento } from '../../../lib/pos/tiendaUtils';
 import { AvisoPedidos, useReservas, VentanaReserva } from '../../components/pos/Reservas';
+import CerrarSesion from '../../components/CerrarSesion';
 import AvisoRetiro from '../../components/caja/AvisoRetiro';
 import PantallaClienteEnlace from '../../components/pos/PantallaClienteEnlace';
 import { armarEstadoPantalla } from '../../../lib/pantallaCliente/estado';
@@ -583,12 +584,11 @@ export default function PuntoDeVenta() {
               </button>
             </div>
             <div style={{ textAlign: 'center' }}>
-              <button
-                onClick={() => { localStorage.removeItem('colaborador'); window.location.href = '/' }}
+              <CerrarSesion
                 style={{ background: 'transparent', border: 'none', color: 'var(--w35)', fontSize: '13px', padding: '8px', cursor: 'pointer', marginTop: '12px' }}
               >
                 🚪 Cerrar sesión
-              </button>
+              </CerrarSesion>
             </div>
           </div>
         </div>
@@ -600,10 +600,10 @@ export default function PuntoDeVenta() {
       <div style={{ fontSize: 50, marginBottom: 16 }}>✅</div>
       <div style={{ color: 'var(--tinta)', fontSize: 18, fontWeight: 700, marginBottom: 8 }}>Turno cerrado</div>
       <div style={{ color: 'var(--w40)', fontSize: 13, marginBottom: 24 }}>Hasta luego, {colaborador?.nombre?.split(' ')[0]}</div>
-      <button onClick={() => { localStorage.removeItem('cliente'); window.location.href = '/' }}
+      <CerrarSesion
         style={{ width: '100%', background: 'var(--w05)', border: '1px solid var(--w08)', borderRadius: 12, padding: '11px 24px', color: 'var(--w50)', fontSize: 13, cursor: 'pointer', marginBottom: 8 }}>
         Cerrar sesión
-      </button>
+      </CerrarSesion>
       <button onClick={() => window.location.href = '/pos/caja?nuevo=true'}
         style={{ width: '100%', background: 'rgba(193,85,58,0.08)', border: '1px solid rgba(193,85,58,0.15)', borderRadius: 12, padding: '11px 24px', color: 'var(--marca)', fontSize: 13, cursor: 'pointer' }}>
         🔓 Abrir nuevo turno
@@ -634,8 +634,7 @@ export default function PuntoDeVenta() {
           <div className="pv-marco">
             <EncabezadoPos modo={modo} modos={['modo1', 'modo2', 'modo3']} porRecoger={recogidas.pendientes} onModo={cambiarDeModoLimpiandoTodo}
               quien={colaborador?.nombre?.split(' ')[0] || 'Colaborador'}
-              detalle={`Turno abierto ${getTiempoTurno()}`}
-              onSalir={async () => { await fetch('/api/auth/logout', { method: 'POST' }); localStorage.removeItem('cliente'); window.location.href = '/' }} />
+              detalle={`Turno abierto ${getTiempoTurno()}`} />
 
             <AvisoRetiro ocupado={mostrarModalCobro || !!cobroListo} />
             <AvisoPedidos pendientes={reservas.pendientes} />

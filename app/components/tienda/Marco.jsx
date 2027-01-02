@@ -3,10 +3,11 @@ import './tienda.css'
 import Link from 'next/link'
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, House, ShoppingBag, Truck, Wallet } from 'lucide-react'
+import { ArrowLeft, House, LogOut, ShoppingBag, Truck, Wallet } from 'lucide-react'
 import { volverSeguro } from '../../../lib/mercadito/navegacion'
 import { cuantos, dinero, Mini, Ventana } from './Piezas'
 import { useCarrito } from './useCarrito'
+import CerrarSesion from '../CerrarSesion'
 import Carrito from './Carrito'
 import Entrar from './Entrar'
 
@@ -80,6 +81,7 @@ export default function Marco({ tab, titulo = '', inicio = false, ficha = false,
             <Link className="logo" href={destino('/cliente')} aria-label="Denog, inicio"><img src="/logo-denog.webp" alt="Denog" /></Link>
             {inicio ? <h1 aria-hidden="true">&nbsp;</h1> : <h1>{titulo}</h1>}
             <nav aria-label="Secciones">{TABS.map(([k, x, I, r]) => <Link key={k} href={destino(r)} className={k === tab ? 'on' : ''} aria-current={k === tab ? 'page' : undefined} onClick={(e) => alTocar(e, r)}><I size={19} strokeWidth={k === tab ? 2.2 : 1.8} aria-hidden="true" />{x}</Link>)}</nav>
+            {cliente && <CerrarSesion className="salir"><LogOut size={18} strokeWidth={2} aria-hidden="true" />Salir</CerrarSesion>}
             {carrito()}
           </header>
           {ficha && <button type="button" className="red atr2" onClick={() => volverSeguro(router, '/mercadito')} aria-label="Regresar"><ArrowLeft size={22} /></button>}

@@ -3,26 +3,23 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import ChapoOrbe from '../../components/ChapoOrbe'
 import Link from 'next/link'
+import { CalendarDays, ClipboardCheck, Ellipsis, ListChecks, Megaphone } from 'lucide-react'
 import { PanelConfirmar, VistaEnTienda, subirFoto } from './EnTienda'
 import { VistaResumen } from './Resumen'
 import { TarjetaCoach, CierresEquipo } from './Coach'
 import MetaVenta from './MetaVenta'
-import AlertaInsistente from './Alerta'
 import VistaPlan from './Plan'
 import VistaEstadisticas from './Estadisticas'
 import VistaEquipoNueva from './Equipo'
-import MiRetro from './MiRetro'
+import MiTurno from '../../components/turno/MiTurno'
+import Cierres from '../../components/turno/Cierres'
 
-// Jarvis: el tablero de actividades del día. Una sola pantalla para el
-// colaborador (su turno) y para el admin (sus misiones + cómo va el equipo).
-// Hecha para verse y entenderse al instante: una tarea grande "toca ahora",
-// una ruta con el resto, y un aro de progreso.
+// Chapo. El colaborador ve MiTurno (la lista que se le arma al abrir la caja) y
+// el admin, cómo cerró cada quien, las listas, el plan y sus propias misiones.
 
 const VERDE = '#58a700', VERDE_SOMBRA = '#3f7a00'
 const AZUL = '#1cb0f6'
 const NARANJA = '#ff9600'
-
-const ANIMOS = [{ v: 1, e: '😟', t: 'Difícil' }, { v: 2, e: '😐', t: 'Normal' }, { v: 3, e: '😀', t: 'Muy bien' }]
 
 function Aro({ hechas, total }) {
   const pct = total ? hechas / total : 0
@@ -59,17 +56,14 @@ export default function JarvisPage() {
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
-  const [vistaElegida, setVista] = useState('inicio') // el admin arranca en Equipo y el colaborador en Mi día
+  const [vistaElegida, setVista] = useState('inicio') // el admin arranca en Cierres
   const [festejo, setFestejo] = useState('')
-  const [retro, setRetro] = useState({ animo: 0, dificil: '', ayuda: '' })
-  const [retroEnviada, setRetroEnviada] = useState(false)
   const [monedero, setMonedero] = useState(null)
   const [verHistorial, setVerHistorial] = useState(false)
   const [comisiones, setComisiones] = useState(null)
   const [seguim, setSeguim] = useState(null)
   const [relevos, setRelevos] = useState([])
   const [avisosAdmin, setAvisosAdmin] = useState(null)
-  const [verMas, setVerMas] = useState(false) // el colaborador ve una sola acción; lo demás queda en "Más"
 
   const cargar = useCallback(async () => {
     try {
@@ -78,7 +72,7 @@ export default function JarvisPage() {
     } catch { setError('Sin conexión') }
   }, [])
 
-  const vista = vistaElegida === 'inicio' ? (datos?.usuario?.rol === 'admin' ? 'equipo' : 'dia') : vistaElegida
+  const vista = vistaElegida === 'inicio' ? (datos?.usuario?.rol === 'admin' ? 'turnos' : 'dia') : vistaElegida
 
   const cargarMonedero = useCallback(async () => {
     const res = await fetch('/api/jarvis/comisiones').then(r => r.json()).catch(() => null)
@@ -114,22 +108,23 @@ export default function JarvisPage() {
     abrioRef.current = true
     if (datos.usuario.rol !== 'admin') fetch('/api/jarvis', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion: 'abrir' }) }).catch(() => {})
   }, [datos])
+  const soloTurno = !!datos && datos.usuario.rol !== 'admin' // MiTurno se refresca por su cuenta
   // Se refresca solo cada 15 segundos y al volver a la pestaña: así Jarvis detecta
   // lo que ya hiciste y te muestra lo siguiente sin que tengas que picar nada.
   useEffect(() => {
-    const refrescar = () => { if (document.hidden) return; cargar(); if (vista === 'comisiones') cargarComisiones() }
+    const refrescar = () => { if (document.hidden || soloTurno) return; cargar(); if (vista === 'comisiones') cargarComisiones() }
     const t = setInterval(refrescar, 15000)
     const alVolver = () => { if (document.visibilityState === 'visible') refrescar() }
     document.addEventListener('visibilitychange', alVolver)
     window.addEventListener('focus', alVolver)
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', alVolver); window.removeEventListener('focus', alVolver) }
-  }, [cargar, cargarComisiones, vista])
+  }, [cargar, cargarComisiones, vista, soloTurno])
   useEffect(() => { if (vista === 'comisiones') cargarComisiones() }, [vista, cargarComisiones])
   useEffect(() => { if (datos && datos.usuario.rol !== 'admin') cargarMonedero() }, [datos, cargarMonedero])
   useEffect(() => { if (datos && datos.usuario.rol !== 'admin') cargarRelevos() }, [datos, cargarRelevos])
   useEffect(() => { if (vista === 'avisos') cargarAvisosAdmin() }, [vista, cargarAvisosAdmin])
   useEffect(() => { if (datos?.usuario.rol === 'admin') cargarAvisosAdmin() }, [datos, cargarAvisosAdmin])
-  const hayTareaSeguim = !!datos && datos.tareas.some(t => t.verif === 'seguimientos' && t.estado !== 'hecha')
+  const hayTareaSeguim = datos?.usuario.rol === 'admin' && datos.tareas.some(t => t.verif === 'seguimientos' && t.estado !== 'hecha')
   useEffect(() => { if (hayTareaSeguim) cargarSeguim() }, [hayTareaSeguim, cargarSeguim])
 
   const atrasadas = datos ? datos.tareas.filter(t => t.estado === 'pendiente' && t.toca) : []
@@ -164,15 +159,6 @@ export default function JarvisPage() {
     finally { setGuardando(false) }
   }
 
-  const enviarRetro = async () => {
-    await fetch('/api/jarvis', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ accion: 'retro', ...retro }),
-    })
-    setRetroEnviada(true)
-    cargar()
-  }
-
   if (error && !datos) return <div style={{ padding: 24, color: '#b91c1c', fontWeight: 800 }}>{error}</div>
   if (!datos) return <div style={{ padding: 24 }}>Cargando…</div>
 
@@ -180,59 +166,76 @@ export default function JarvisPage() {
   const { tareas, resumen } = datos
   // Lo saltado no cuenta como hecho: vuelve a salir cuando ya no queda nada pendiente.
   const siguiente = tareas.find(t => t.estado === 'pendiente' && t.toca) || tareas.find(t => t.estado === 'pendiente') || tareas.find(t => t.estado === 'saltada')
-  const pendientesLuego = tareas.filter(t => t.estado === 'pendiente' && t !== siguiente)
   const todoListo = tareas.length > 0 && tareas.every(t => t.estado === 'hecha')
   const nombre = (datos.usuario.nombre || '').split(' ')[0]
   const ayer = datos.ayer
   const vsAyer = ayer ? resumen.xp_hoy - ayer.xp : null
-  const retroDone = datos.retro_hecha || retroEnviada
 
   const tarjeta = { background: 'var(--sup, #fff)', border: '2px solid rgba(42,33,24,0.10)', borderRadius: 20, padding: 16 }
-  const detalle = esAdmin || verMas
 
-  return (
-    <div style={{ maxWidth: 560, margin: '0 auto', padding: '20px 16px 80px', fontFamily: 'inherit', color: 'var(--tinta, #2a2118)' }}>
-      {/* Encabezado */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <ChapoOrbe tamano={72} estado={chapoHabla ? 'tecleando' : 'escuchando'} />
-        <div>
-          <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 1.5, opacity: .55 }}>{esAdmin ? 'MIS MISIONES' : 'MI TURNO'}{datos.turno ? ` · ${datos.turno.desde}–${datos.turno.hasta}` : ''}</div>
-          <h1 style={{ margin: 0, fontSize: 26, fontWeight: 900 }}>Hola, {nombre} 👋</h1>
+  if (!esAdmin) return (
+    <MiTurno nombre={nombre} tarjeta={tarjeta}>
+      {relevos.map(r => (
+        <div key={r.id} style={{ ...tarjeta, marginBottom: 14, border: `2px solid ${AZUL}`, background: 'rgba(28,176,246,0.08)' }}>
+          <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 1.5, color: AZUL }}>📝 NOTA DE {r.autor.toUpperCase()} PARA TI</div>
+          <div style={{ fontSize: 15, fontWeight: 700, margin: '6px 0 10px', lineHeight: 1.4 }}>{r.texto}</div>
+          <Boton color={AZUL} sombra="#1899d6" onClick={() => leerRelevo(r.id)}>Entendido</Boton>
         </div>
-        </div>
-        <div style={{ display: esAdmin && vista !== 'dia' ? 'none' : 'flex', gap: 8 }}>
-          <div style={{ ...tarjeta, padding: '8px 12px', textAlign: 'center' }}>
-            <div style={{ fontSize: 20, fontWeight: 900, color: NARANJA }}>🔥 {datos.racha}</div>
-            <div style={{ fontSize: 10, fontWeight: 800, opacity: .6 }}>RACHA</div>
+      ))}
+      <MetaVenta venta={datos.venta} />
+      {monedero && (
+        <div style={{ ...tarjeta, marginBottom: 14, border: `2px solid ${NARANJA}` }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ fontSize: 34 }}>👛</div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 1.5, opacity: .55 }}>MI MONEDERO DE COMISIONES</div>
+              <div style={{ fontSize: 28, fontWeight: 900, color: '#b45309' }}>${monedero.saldo.toLocaleString('es-MX', { minimumFractionDigits: 2 })}</div>
+              <div style={{ fontSize: 12, fontWeight: 700, opacity: .6 }}>
+                {monedero.en_revision > 0 ? `${monedero.en_revision} venta${monedero.en_revision > 1 ? 's' : ''} en revisión · ` : ''}Ya cobrado: ${monedero.pagado.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
+              </div>
+            </div>
+            <button onClick={() => setVerHistorial(v => !v)} style={{ border: 0, background: 'transparent', color: AZUL, fontWeight: 800, fontSize: 12, cursor: 'pointer' }}>
+              {verHistorial ? 'Cerrar' : 'Ver'}
+            </button>
           </div>
-          {esAdmin && (
-            <div style={{ ...tarjeta, padding: '8px 12px', textAlign: 'center' }}>
-              <div style={{ fontSize: 20, fontWeight: 900, color: AZUL }}>⚡ {resumen.xp_hoy}</div>
-              <div style={{ fontSize: 10, fontWeight: 800, opacity: .6 }}>XP HOY</div>
+          {verHistorial && (
+            <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {monedero.historial.length === 0 && <div style={{ fontSize: 13, opacity: .6 }}>Aún no tienes ventas propias. En el punto de venta activa &quot;Es mi cliente&quot; cuando vendas a alguien que tú conseguiste.</div>}
+              {monedero.historial.map(h => (
+                <div key={h.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 700 }}>
+                  <span>{h.origen === 'domicilio' ? '🚚' : '🛍️'} {new Date(h.fecha).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', timeZone: 'America/Hermosillo' })} · venta ${Number(h.total_venta).toLocaleString('es-MX')}</span>
+                  <span style={{ color: h.estado === 'rechazada' ? '#b91c1c' : h.estado === 'pendiente' ? '#b45309' : VERDE }}>
+                    {h.estado === 'pendiente' ? '⏳ en revisión' : h.estado === 'rechazada' ? 'No aplicó' : `+$${Number(h.monto).toLocaleString('es-MX', { minimumFractionDigits: 2 })}${h.estado === 'pagada' ? ' ✓ pagada' : ''}`}
+                  </span>
+                </div>
+              ))}
             </div>
           )}
         </div>
-      </div>
-
-      {esAdmin && (
-        <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-          {[['equipo', '👥 Equipo'], ['plan', '🗓️ Plan'], ['avisos', `📣 Avisos${avisosAdmin?.pendientes?.length ? ` (${avisosAdmin.pendientes.length})` : ''}`], ['mas', '⋯ Más']].map(([k, t]) => {
-            const activo = vista === k || (k === 'mas' && ['dia', 'resumen', 'numeros', 'comisiones', 'entienda', 'cierres'].includes(vista))
-            return (
-              <button key={k} onClick={() => setVista(k)} style={{
-                flex: 1, minHeight: 46, borderRadius: 12, fontWeight: 900, fontSize: 14, cursor: 'pointer',
-                border: `2px solid ${activo ? AZUL : 'rgba(42,33,24,0.12)'}`,
-                background: activo ? 'rgba(28,176,246,0.12)' : 'var(--sup, #fff)', color: 'inherit',
-              }}>{t}</button>
-            )
-          })}
-        </div>
       )}
+      <PanelAvisar tarjeta={tarjeta} alEnviar={cargarRelevos} />
+    </MiTurno>
+  )
 
-      {vista === 'equipo' && esAdmin ? (
+  const secciones = [
+    ['turnos', 'Cierres', ClipboardCheck], ['equipo', 'Tareas', ListChecks], ['plan', 'Plan', CalendarDays],
+    ['avisos', `Avisos${avisosAdmin?.pendientes?.length ? ` (${avisosAdmin.pendientes.length})` : ''}`, Megaphone], ['mas', 'Más', Ellipsis],
+  ]
+  return (
+    <div className="pv tn">
+      <div className="pv-marco">
+      <header className="pv-vidrio pv-cab">
+        <div className="tn-cab"><ChapoOrbe tamano={72} estado={chapoHabla ? 'tecleando' : 'escuchando'} /><div><h1>Chapo</h1><p>Cómo va el equipo</p></div></div>
+        <nav className="pv-tabs tn-tabs" aria-label="Secciones de Chapo">
+          {secciones.map(([k, t, Icono]) => (
+            <button key={k} type="button" className="pv-tab" aria-pressed={vista === k || (k === 'mas' && !secciones.some(x => x[0] === vista))} onClick={() => setVista(k)}><Icono size={18} aria-hidden /> {t}</button>
+          ))}
+        </nav>
+      </header>
+      {vista === 'turnos' ? <Cierres /> : <div className="tn-viejas">
+      {vista === 'equipo' ? (
         <VistaEquipoNueva tarjeta={tarjeta} />
-      ) : vista === 'mas' && esAdmin ? (
+      ) : vista === 'mas' ? (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           {[['dia', '🎯', 'Mis misiones'], ['resumen', '📈', 'Resumen del negocio'], ['numeros', '📊', 'Números y uso'], ['comisiones', '💰', 'Comisiones'], ['entienda', '📦', 'En tienda'], ['cierres', '🧾', 'Cierres de turno']].map(([k, e, t]) => (
             <button key={k} onClick={() => setVista(k)} style={{ ...tarjeta, cursor: 'pointer', textAlign: 'center', padding: '18px 10px', color: 'inherit' }}>
@@ -241,74 +244,33 @@ export default function JarvisPage() {
             </button>
           ))}
         </div>
-      ) : vista === 'cierres' && esAdmin ? (
+      ) : vista === 'cierres' ? (
         <CierresEquipo tarjeta={tarjeta} />
-      ) : vista === 'resumen' && esAdmin ? (
+      ) : vista === 'resumen' ? (
         <VistaResumen tarjeta={tarjeta} irA={setVista} />
-      ) : vista === 'plan' && esAdmin ? (
+      ) : vista === 'plan' ? (
         <VistaPlan tarjeta={tarjeta} />
-      ) : vista === 'numeros' && esAdmin ? (
+      ) : vista === 'numeros' ? (
         <VistaEstadisticas tarjeta={tarjeta} />
-      ) : vista === 'entienda' && esAdmin ? (
+      ) : vista === 'entienda' ? (
         <VistaEnTienda tarjeta={tarjeta} />
-      ) : vista === 'avisos' && esAdmin ? (
+      ) : vista === 'avisos' ? (
         <VistaAvisos datos={avisosAdmin} recargar={cargarAvisosAdmin} tarjeta={tarjeta} />
-      ) : vista === 'comisiones' && esAdmin ? (
+      ) : vista === 'comisiones' ? (
         <VistaComisiones datos={comisiones} recargar={cargarComisiones} tarjeta={tarjeta} />
       ) : (
         <>
-          {!esAdmin && <MiRetro tarjeta={tarjeta} />}
-          <MetaVenta venta={datos.venta} esAdmin={esAdmin} irAPlan={() => setVista('plan')} />
-          {detalle && <TarjetaCoach esAdmin={esAdmin} />}
+          <MetaVenta venta={datos.venta} esAdmin irAPlan={() => setVista('plan')} />
+          <TarjetaCoach esAdmin />
           {tareas.length === 0 ? (
             <div style={{ ...tarjeta, textAlign: 'center', padding: 28 }}>
               <div style={{ fontSize: 44 }}>🌴</div>
-              <div style={{ fontSize: 18, fontWeight: 900, marginTop: 6 }}>Hoy no tienes turno</div>
-              <div style={{ fontSize: 14, opacity: .65, marginTop: 4 }}>Cuando te toque, aquí aparecen tus actividades.</div>
+              <div style={{ fontSize: 18, fontWeight: 900, marginTop: 6 }}>Hoy no tienes misiones</div>
+              <div style={{ fontSize: 14, opacity: .65, marginTop: 4 }}>Cuando haya, aquí aparecen.</div>
             </div>
           ) : (
             <>
-              {!esAdmin && verMas && monedero && (
-                <div style={{ ...tarjeta, marginBottom: 14, border: `2px solid ${NARANJA}` }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <div style={{ fontSize: 34 }}>👛</div>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 1.5, opacity: .55 }}>MI MONEDERO DE COMISIONES</div>
-                      <div style={{ fontSize: 28, fontWeight: 900, color: '#b45309' }}>${monedero.saldo.toLocaleString('es-MX', { minimumFractionDigits: 2 })}</div>
-                      <div style={{ fontSize: 12, fontWeight: 700, opacity: .6 }}>
-                        {monedero.en_revision > 0 ? `${monedero.en_revision} venta${monedero.en_revision > 1 ? 's' : ''} en revisión · ` : ''}Ya cobrado: ${monedero.pagado.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
-                      </div>
-                    </div>
-                    <button onClick={() => setVerHistorial(v => !v)} style={{ border: 0, background: 'transparent', color: AZUL, fontWeight: 800, fontSize: 12, cursor: 'pointer' }}>
-                      {verHistorial ? 'Cerrar' : 'Ver'}
-                    </button>
-                  </div>
-                  {verHistorial && (
-                    <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      {monedero.historial.length === 0 && <div style={{ fontSize: 13, opacity: .6 }}>Aún no tienes ventas propias. En el punto de venta activa &quot;Es mi cliente&quot; cuando vendas a alguien que tú conseguiste.</div>}
-                      {monedero.historial.map(h => (
-                        <div key={h.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 700 }}>
-                          <span>{h.origen === 'domicilio' ? '🚚' : '🛍️'} {new Date(h.fecha).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', timeZone: 'America/Hermosillo' })} · venta ${Number(h.total_venta).toLocaleString('es-MX')}</span>
-                          <span style={{ color: h.estado === 'rechazada' ? '#b91c1c' : h.estado === 'pendiente' ? '#b45309' : VERDE }}>
-                            {h.estado === 'pendiente' ? '⏳ en revisión' : h.estado === 'rechazada' ? 'No aplicó' : `+$${Number(h.monto).toLocaleString('es-MX', { minimumFractionDigits: 2 })}${h.estado === 'pagada' ? ' ✓ pagada' : ''}`}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {!esAdmin && relevos.map(r => (
-                <div key={r.id} style={{ ...tarjeta, marginBottom: 14, border: `2px solid ${AZUL}`, background: 'rgba(28,176,246,0.08)' }}>
-                  <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 1.5, color: AZUL }}>📝 NOTA DE {r.autor.toUpperCase()} PARA TI</div>
-                  <div style={{ fontSize: 15, fontWeight: 700, margin: '6px 0 10px', lineHeight: 1.4 }}>{r.texto}</div>
-                  <Boton color={AZUL} sombra="#1899d6" onClick={() => leerRelevo(r.id)}>Entendido</Boton>
-                </div>
-              ))}
-
               {/* Progreso + mejor que ayer */}
-              {detalle && (
               <div style={{ ...tarjeta, display: 'flex', alignItems: 'center', gap: 16, marginBottom: 14 }}>
                 <Aro hechas={resumen.hechas} total={resumen.total} />
                 <div style={{ flex: 1 }}>
@@ -324,9 +286,8 @@ export default function JarvisPage() {
                   </div>
                 </div>
               </div>
-              )}
 
-              {detalle && atrasadas.length > 1 && !todoListo && (
+              {atrasadas.length > 1 && !todoListo && (
                 <div style={{ background: 'rgba(255,150,0,0.14)', border: '2px solid rgba(255,150,0,0.4)', borderRadius: 14, padding: '10px 14px', fontSize: 13, fontWeight: 800, marginBottom: 14 }}>
                   ⏰ Chapo: llevas {atrasadas.length} actividades por hacer. Empieza por la de abajo.
                 </div>
@@ -399,27 +360,6 @@ export default function JarvisPage() {
                 <PanelConfirmar key={seguim.clientes[0].cliente_id} seguim={seguim} tarjeta={tarjeta} meta={siguiente?.meta} restan={siguiente ? siguiente.meta - siguiente.actual : 0} alTerminar={() => Promise.all([cargarSeguim(), cargar()])} />
               )}
 
-              {!esAdmin && (
-                <>
-                  {todoListo && (
-                    <div style={{ ...tarjeta, textAlign: 'center', padding: 24, border: `2px solid ${VERDE}` }}>
-                      <div style={{ fontSize: 44 }}>🎉</div>
-                      <div style={{ fontSize: 22, fontWeight: 900, marginTop: 4 }}>Terminaste por hoy</div>
-                    </div>
-                  )}
-                  <div style={{ display: 'flex', justifyContent: 'center', gap: 6, margin: '16px 0 6px', flexWrap: 'wrap' }}>
-                    {tareas.map(t => (
-                      <span key={t.id} title={t.titulo} style={{ width: 11, height: 11, borderRadius: 6, background: t.estado === 'hecha' ? VERDE : t.estado === 'saltada' ? 'rgba(42,33,24,0.25)' : t === siguiente ? AZUL : 'rgba(42,33,24,0.12)' }} />
-                    ))}
-                  </div>
-                  <div style={{ textAlign: 'center', fontSize: 13, fontWeight: 800, opacity: .65 }}>{resumen.hechas} de {resumen.total} hechas</div>
-                  <button onClick={() => setVerMas(v => !v)} style={{ display: 'block', margin: '14px auto 4px', border: 0, background: 'transparent', color: AZUL, fontWeight: 900, fontSize: 14, cursor: 'pointer', minHeight: 40 }}>
-                    {verMas ? 'Ocultar' : 'Más'}
-                  </button>
-                </>
-              )}
-
-              {detalle && (<>
               {/* Ruta del día */}
               <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 1.5, opacity: .55, margin: '18px 0 8px' }}>TU RUTA DE HOY</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -453,40 +393,10 @@ export default function JarvisPage() {
                   )
                 })}
               </div>
-              </>)}
-
-              {!esAdmin && verMas && <PanelAvisar tarjeta={tarjeta} alEnviar={cargar} />}
-
-              {/* Mini retro: 2 preguntas al terminar */}
-              {!esAdmin && (todoListo || pendientesLuego.length === 0) && !retroDone && (
-                <div style={{ ...tarjeta, marginTop: 18, border: `2px solid ${AZUL}` }}>
-                  <div style={{ fontSize: 16, fontWeight: 900, marginBottom: 8 }}>🗣️ Ayúdame a conocerte</div>
-                  <div style={{ fontSize: 13, fontWeight: 700, opacity: .7, marginBottom: 8 }}>¿Cómo estuvo tu turno?</div>
-                  <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-                    {ANIMOS.map(a => (
-                      <button key={a.v} onClick={() => setRetro(r => ({ ...r, animo: a.v }))} style={{
-                        flex: 1, padding: '8px 0', borderRadius: 12, cursor: 'pointer', fontWeight: 800, fontSize: 12,
-                        border: `2px solid ${retro.animo === a.v ? AZUL : 'rgba(42,33,24,0.12)'}`,
-                        background: retro.animo === a.v ? 'rgba(28,176,246,0.12)' : 'transparent', color: 'inherit',
-                      }}><div style={{ fontSize: 24 }}>{a.e}</div>{a.t}</button>
-                    ))}
-                  </div>
-                  <input value={retro.dificil} onChange={e => setRetro(r => ({ ...r, dificil: e.target.value }))} placeholder="¿Qué se te hizo difícil?"
-                    style={{ width: '100%', height: 42, borderRadius: 10, border: '2px solid rgba(42,33,24,0.12)', padding: '0 12px', marginBottom: 8, fontSize: 14, background: 'transparent', color: 'inherit' }} />
-                  <input value={retro.ayuda} onChange={e => setRetro(r => ({ ...r, ayuda: e.target.value }))} placeholder="¿Qué te ayudaría mañana?"
-                    style={{ width: '100%', height: 42, borderRadius: 10, border: '2px solid rgba(42,33,24,0.12)', padding: '0 12px', marginBottom: 12, fontSize: 14, background: 'transparent', color: 'inherit' }} />
-                  <Boton color={AZUL} sombra="#1899d6" disabled={!retro.animo} onClick={enviarRetro}>Enviar</Boton>
-                </div>
-              )}
-              {!esAdmin && retroDone && (
-                <div style={{ textAlign: 'center', fontSize: 13, fontWeight: 800, opacity: .6, marginTop: 16 }}>Gracias por tu respuesta de hoy 🙌</div>
-              )}
             </>
           )}
         </>
       )}
-
-      {!esAdmin && vista === 'dia' && <AlertaInsistente tareas={tareas} onIr={() => window.scrollTo({ top: 0, behavior: 'smooth' })} />}
 
       {festejo && (
         <div style={{ position: 'fixed', left: '50%', top: '38%', transform: 'translateX(-50%)', background: VERDE, color: '#fff', padding: '14px 28px', borderRadius: 999, fontSize: 26, fontWeight: 900, boxShadow: '0 6px 0 ' + VERDE_SOMBRA, zIndex: 50 }}>
@@ -494,6 +404,8 @@ export default function JarvisPage() {
         </div>
       )}
       {error && datos && <div style={{ marginTop: 12, fontSize: 13, color: '#b91c1c', fontWeight: 800 }}>{error}</div>}
+      </div>}
+      </div>
     </div>
   )
 }

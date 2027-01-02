@@ -1,7 +1,7 @@
 'use client'
 import { useState, useEffect } from 'react'
 import MenuLateral from '../components/MenuLateral'
-import JarvisBurbuja from '../components/JarvisBurbuja'
+import JarvisRegistro from '../components/JarvisRegistro'
 import { FIJOS_COLABORADOR, GRUPOS_COLABORADOR } from '../../lib/menuColaborador'
 import { useTema } from '../../lib/tema'
 
@@ -106,7 +106,7 @@ export default function AdminLayout({ children }) {
   return (
     <div className={clase} style={{ minHeight: '100vh' }}>
       <MenuLateral fijos={esAdmin ? fijos : FIJOS_COLABORADOR} grupos={esAdmin ? grupos : GRUPOS_COLABORADOR}>{children}</MenuLateral>
-      <JarvisBurbuja />
+      <JarvisRegistro />
     </div>
   )
 }

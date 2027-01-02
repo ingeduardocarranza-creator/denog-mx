@@ -128,6 +128,15 @@ export default function MenuLateral({ grupos, fijos, children }) {
     return () => relojes.forEach(clearInterval)
   }, [])
 
+  // Con internet lento, cada sección tardaba en bajar hasta que se tocaba. Las de
+  // todos los días se bajan de una en una cuando la pantalla ya terminó de cargar.
+  useEffect(() => {
+    if (navigator.connection?.saveData) return
+    const pausas = fijos.filter(i => i.href !== window.location.pathname)
+      .map((i, n) => setTimeout(() => router.prefetch(i.href), 2500 + n * 700))
+    return () => pausas.forEach(clearTimeout)
+  }, [fijos, router])
+
   const salir = async () => {
     await fetch('/api/auth/logout', { method: 'POST' })
     localStorage.removeItem('cliente')
@@ -173,7 +182,7 @@ export default function MenuLateral({ grupos, fijos, children }) {
   const tarjeta = (item, tono) => {
     const Icono = ICONOS[item.icono] || Package
     return (
-      <Link key={item.href} href={item.href} prefetch={false} onClick={e => irA(e, item)} className="mn-tarjeta" aria-current={actual(item)}>
+      <Link key={item.href} href={item.href} prefetch={false} onTouchStart={() => router.prefetch(item.href)} onMouseEnter={() => router.prefetch(item.href)} onClick={e => irA(e, item)} className="mn-tarjeta" aria-current={actual(item)}>
         <i style={{ background: tono }}><Icono size={19} strokeWidth={2} /></i>
         <span>{item.label}</span>
         {numero(cuantos([item]))}
@@ -183,6 +192,8 @@ export default function MenuLateral({ grupos, fijos, children }) {
 
   return (
     <div className="mn">
+      {/* Si la sección tarda, que se note que sí se tocó. */}
+      {destino && destino !== pathname && <div className="mn-abriendo" role="status" aria-label="Abriendo la sección" />}
       <header className="mn-tope">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/logo-menu.webp" alt="" width={420} height={264} />
@@ -196,7 +207,7 @@ export default function MenuLateral({ grupos, fijos, children }) {
         {fijos.map(item => {
           const Icono = ICONOS[item.icono] || Package
           return (
-            <Link key={item.href} href={item.href} prefetch={false} onClick={e => irA(e, item)} className="mn-boton" aria-current={actual(item)} data-activo={activa === item.href || undefined}>
+            <Link key={item.href} href={item.href} prefetch={false} onTouchStart={() => router.prefetch(item.href)} onMouseEnter={() => router.prefetch(item.href)} onClick={e => irA(e, item)} className="mn-boton" aria-current={actual(item)} data-activo={activa === item.href || undefined}>
               <Icono size={26} strokeWidth={2} />
               <span>{item.corto || item.label}</span>
               {numero(cuantos([item]))}
